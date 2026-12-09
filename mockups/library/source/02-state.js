@@ -1,7 +1,7 @@
 /* ---------- state ---------- */
 const D = {
   lib: {layout:'shelf', sort:'title', dir:1, group:'category', f:{fmt:[], status:[], rating:0, len:[], moods:[], drm:false, audio:false}, sv:'all', q:'', gs:138},
-  prefs: {anim:{lift:true, open:true, turn:'curl', speed:'normal', hover:true}, followMotion:true, perf:false, eink:false, appTheme:'library', hc:false, myThemes:[],
+  prefs: {anim:{lift:true, open:true, turn:'curl', speed:'normal', hover:true}, followMotion:true, perf:false, eink:false, appTheme:'library', hc:false, myThemes:[], libOpen:{layout:'last', sv:'all', sort:'last', group:'last'},
     col:{tint:null, acc:null, acc2:null, strength:null, bg:'glow', side:'match', pureBlack:false, wall:null, wood:'theme', foil:'book', hl:{y:'#ffd400', g:'#50c878', b:'#5aa0ff', p:'#ff6eaa'}, page:'#fbf3e4', pageInk:'#2b2420'},
     textSize:100, density:'comfortable', spine:'cloth', start:'home', sync:'webdav', autoCheck:'daily', channel:'stable', autoDl:false, lockOn:false, lockKind:'pin',
     kids:false, voice:'Ava (natural, offline)', ttsSpeed:1, sound:true, metaSrc:'openlibrary', askReplace:true, dupes:true, autoImport:true, notifyShare:true, lang:'English'},
@@ -101,7 +101,7 @@ function spine(b) {
   const avail = h * .64 - (w > 34 ? 40 : 0), fs = Math.max(8.5, Math.min(15, w * .44, avail / (b.t.length * (b.sf === 'Bebas Neue' || b.sf === 'Oswald' ? .46 : .58))));
   const sur = b.a.split(' ').pop();
   const label = `${b.t} by ${b.a}. ${b.pages} pages${mid ? ', ' + Math.round(b.prog * 100) + '% read' : b.prog === 1 ? ', finished' : ''}`;
-  return `<button class="spine" data-book="${b.id}" style="width:${w}px;height:${h}px;--sp:${bg};--st:${c3};--fo:${c3};--sf:'${b.sf}';--fs:${fs}px;--fw:${b.sf === 'Bebas Neue' || b.sf === 'Oswald' ? 400 : 700}" aria-label="${esc(label)}" title="${esc(b.t)}">
+  return `<button class="spine ${b.isNew ? 'isnew' : ''}" data-book="${b.id}" style="width:${w}px;height:${h}px;--sp:${bg};--st:${c3};--fo:${c3};--sf:'${b.sf}';--fs:${fs}px;--fw:${b.sf === 'Bebas Neue' || b.sf === 'Oswald' ? 400 : 700}" aria-label="${esc(label)}" title="${esc(b.t)}">
     <span class="foil"></span><span class="st">${esc(b.t)}</span>${w > 34 ? `<span class="sa">${esc(sur)}</span>` : ''}<span class="mark"></span>
     ${mid ? `<span class="rib" style="--b1:${d.c1};--b2:${d.c2}"></span>` : ''}</button>`;
 }
@@ -183,6 +183,7 @@ function themePal(tint, k, mode, acc2, pure) {
   const base = pure ? '#000' : '#0b0c0f';
   return {bg: mix(tint, 13 * k, base), bg2: mix(tint, 19 * k, pure ? '#0d0d0f' : '#16171b'), bg3: mix(tint, 27 * k, '#202227'), line: mix(tint, 32 * k, '#2a2c32'), ink: mix(tint, 8 * Math.min(k, 1), '#f3f3f5'), ink2: mix(tint, 26 * Math.min(k, 1), '#a2a7b1'), g2: mix(acc2, 24 * k, base), wall: mix(tint, 18 * k, '#14110e')};
 }
+function applyLibOpen() { const o = Object.assign({layout: 'last', sv: 'all', sort: 'last', group: 'last'}, S.prefs.libOpen); S.prefs.libOpen = o; Object.entries(o).forEach(([k, v]) => { if (v !== 'last') S.lib[k] = v; }); save('lib'); }
 function applyLook() {
   const root = document.documentElement;
   S.prefs.col = Object.assign(clone(D.prefs.col), S.prefs.col || {}); S.prefs.col.hl = Object.assign(clone(D.prefs.col.hl), S.prefs.col.hl || {});

@@ -140,7 +140,7 @@ const CH = [
 /* ---------- state ---------- */
 const D = {
   lib: {layout:'shelf', sort:'title', dir:1, group:'category', f:{fmt:[], status:[], rating:0, len:[], moods:[], drm:false, audio:false}, sv:'all', q:'', gs:138},
-  prefs: {anim:{lift:true, open:true, turn:'curl', speed:'normal', hover:true}, followMotion:true, perf:false, eink:false, appTheme:'library', hc:false, myThemes:[],
+  prefs: {anim:{lift:true, open:true, turn:'curl', speed:'normal', hover:true}, followMotion:true, perf:false, eink:false, appTheme:'library', hc:false, myThemes:[], libOpen:{layout:'last', sv:'all', sort:'last', group:'last'},
     col:{tint:null, acc:null, acc2:null, strength:null, bg:'glow', side:'match', pureBlack:false, wall:null, wood:'theme', foil:'book', hl:{y:'#ffd400', g:'#50c878', b:'#5aa0ff', p:'#ff6eaa'}, page:'#fbf3e4', pageInk:'#2b2420'},
     textSize:100, density:'comfortable', spine:'cloth', start:'home', sync:'webdav', autoCheck:'daily', channel:'stable', autoDl:false, lockOn:false, lockKind:'pin',
     kids:false, voice:'Ava (natural, offline)', ttsSpeed:1, sound:true, metaSrc:'openlibrary', askReplace:true, dupes:true, autoImport:true, notifyShare:true, lang:'English'},
@@ -240,7 +240,7 @@ function spine(b) {
   const avail = h * .64 - (w > 34 ? 40 : 0), fs = Math.max(8.5, Math.min(15, w * .44, avail / (b.t.length * (b.sf === 'Bebas Neue' || b.sf === 'Oswald' ? .46 : .58))));
   const sur = b.a.split(' ').pop();
   const label = `${b.t} by ${b.a}. ${b.pages} pages${mid ? ', ' + Math.round(b.prog * 100) + '% read' : b.prog === 1 ? ', finished' : ''}`;
-  return `<button class="spine" data-book="${b.id}" style="width:${w}px;height:${h}px;--sp:${bg};--st:${c3};--fo:${c3};--sf:'${b.sf}';--fs:${fs}px;--fw:${b.sf === 'Bebas Neue' || b.sf === 'Oswald' ? 400 : 700}" aria-label="${esc(label)}" title="${esc(b.t)}">
+  return `<button class="spine ${b.isNew ? 'isnew' : ''}" data-book="${b.id}" style="width:${w}px;height:${h}px;--sp:${bg};--st:${c3};--fo:${c3};--sf:'${b.sf}';--fs:${fs}px;--fw:${b.sf === 'Bebas Neue' || b.sf === 'Oswald' ? 400 : 700}" aria-label="${esc(label)}" title="${esc(b.t)}">
     <span class="foil"></span><span class="st">${esc(b.t)}</span>${w > 34 ? `<span class="sa">${esc(sur)}</span>` : ''}<span class="mark"></span>
     ${mid ? `<span class="rib" style="--b1:${d.c1};--b2:${d.c2}"></span>` : ''}</button>`;
 }
@@ -322,6 +322,7 @@ function themePal(tint, k, mode, acc2, pure) {
   const base = pure ? '#000' : '#0b0c0f';
   return {bg: mix(tint, 13 * k, base), bg2: mix(tint, 19 * k, pure ? '#0d0d0f' : '#16171b'), bg3: mix(tint, 27 * k, '#202227'), line: mix(tint, 32 * k, '#2a2c32'), ink: mix(tint, 8 * Math.min(k, 1), '#f3f3f5'), ink2: mix(tint, 26 * Math.min(k, 1), '#a2a7b1'), g2: mix(acc2, 24 * k, base), wall: mix(tint, 18 * k, '#14110e')};
 }
+function applyLibOpen() { const o = Object.assign({layout: 'last', sv: 'all', sort: 'last', group: 'last'}, S.prefs.libOpen); S.prefs.libOpen = o; Object.entries(o).forEach(([k, v]) => { if (v !== 'last') S.lib[k] = v; }); save('lib'); }
 function applyLook() {
   const root = document.documentElement;
   S.prefs.col = Object.assign(clone(D.prefs.col), S.prefs.col || {}); S.prefs.col.hl = Object.assign(clone(D.prefs.col.hl), S.prefs.col.hl || {});
@@ -396,7 +397,7 @@ views.home = () => {
         <div style="display:flex;gap:8px"><button class="btn sm" data-act="goal">Edit goal</button><button class="btn sm ghost" data-go="stats">See stats</button></div>
       </section>
     </div>
-    <button class="wrapban" data-act="wrapped">${ico('spark', 30)}<span style="flex:1"><b>Your 2026 Wrapped is ready</b><span style="opacity:.9">19 books, 6,204 pages and the line you highlighted most. Takes about a minute.</span></span>${ico('play', 26)}</button>
+    <button class="wrapban" data-act="wrapped">${ico('spark', 30)}<span style="flex:1"><b>Your 2026 Reading Rewind is ready</b><span style="opacity:.9">19 books, 6,204 pages and the line you highlighted most. Takes about a minute.</span></span>${ico('play', 26)}</button>
     ${cur.length > 1 ? `<div class="secthead"><h2>Also reading</h2></div><div class="hscroll">${cur.slice(1).map(mini).join('')}</div>` : ''}
     ${upNext.length ? `<div class="secthead"><h2>Up next in your series</h2></div><div class="hscroll">${upNext.map(mini).join('')}</div>` : ''}
     <div class="secthead"><h2>Shared with you</h2><span class="grow"></span></div>
@@ -413,7 +414,7 @@ function banners() {
 }
 function emptyLibrary() {
   return `<div class="empty"><div class="drop" id="drop">${logo(64)}<h2 style="margin-top:10px">Bring your books in</h2><p class="muted">Drop EPUB, PDF, MOBI, AZW3, CBZ, CBR, FB2, DJVU or TXT files here. They stay on this device, and nothing needs an account.</p>
-    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><label class="btn pri">${ico('plus', 18)}Choose files<input type="file" multiple hidden data-files></label><button class="btn" data-act="import">Watched folder, Calibre or OPDS</button></div></div>
+    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn pri" data-act="fakepick">${ico('plus', 18)}Choose files</button><button class="btn" data-act="import">Watched folder, Calibre or OPDS</button></div></div>
     <p class="muted sm">Already use FluidLibrary on another device? <a href="#prefs-devices">Link it</a> and your library syncs here.</p></div>`;
 }
 
@@ -488,7 +489,7 @@ views.library = () => {
     <p class="muted sm" style="margin:0 clamp(14px,3cqw,32px) 20px">Spines use each cover's colors, and longer books have thicker spines. A ribbon in your bookmark design sticks out of books you're partway through. Tap a spine to lift it out. For very big libraries, Grid and List load faster.</p>`;
   return {title: 'Library', actions: `<button class="ib hide-sm" data-act="select" aria-label="Select books">${ico('check')}</button>`, body};
 };
-const tile = b => `<button class="tile" data-book="${b.id}" aria-label="${esc(b.t)} by ${esc(b.a)}"><div class="cvw">${cover(b)}${b.prog === 1 ? `<span class="badge pill ok">${ico('check', 12)}Read</span>` : ''}</div><b>${esc(b.t)}</b><small>${esc(b.a)}</small>${b.prog > 0 && b.prog < 1 ? `<div class="bar"><i style="width:${b.prog * 100}%"></i></div>` : ''}</button>`;
+const tile = b => `<button class="tile" data-book="${b.id}" aria-label="${esc(b.t)} by ${esc(b.a)}"><div class="cvw">${cover(b)}${b.prog === 1 ? `<span class="badge pill ok">${ico('check', 12)}Read</span>` : b.isNew ? '<span class="badge pill new">New</span>' : ''}</div><b>${esc(b.t)}</b><small>${esc(b.a)}</small>${b.prog > 0 && b.prog < 1 ? `<div class="bar"><i style="width:${b.prog * 100}%"></i></div>` : ''}</button>`;
 function filtersSheet() {
   const f = S.lib.f;
   const chipset = (k, opts) => `<div class="chips">${opts.map(v => { const val = Array.isArray(v) ? v[0] : v, l = Array.isArray(v) ? v[1] : v; return `<button class="chip ${f[k].includes(val) ? 'on' : ''}" data-f="${k}" data-v="${val}">${l}</button>`; }).join('')}</div>`;
@@ -1117,7 +1118,7 @@ views.stats = per => {
   const heat = Array.from({length: 182}, (_, i) => { const v = hash(i + 3); return v > .8 ? 'l3' : v > .58 ? 'l2' : v > .38 ? 'l1' : ''; });
   return {title: 'Goals & stats', body: `<div class="ltool">${seg('per', [['week','Week'],['month','Month'],['year','Year'],['all','All time']], per)}<span class="grow"></span><button class="btn sm" data-act="goal">${ico('target', 16)}Goals</button><button class="btn sm" data-act="reminders">${ico('bell', 16)}Reminders</button></div>
   <div class="pad">
-    <button class="wrapban" data-act="wrapped" style="margin-top:0">${ico('spark', 30)}<span style="flex:1"><b>2026 Wrapped</b><span style="opacity:.9">Your year in books, story by story.</span></span>${ico('play', 26)}</button>
+    <button class="wrapban" data-act="wrapped" style="margin-top:0">${ico('spark', 30)}<span style="flex:1"><b>2026 Reading Rewind</b><span style="opacity:.9">Your year in books, story by story.</span></span>${ico('play', 26)}</button>
     <div class="cards" style="margin-top:16px">
       <div class="card"><div class="ringw">${ring(18 / g, '18 min', 'of ' + g)}<div><b>Today</b><div class="muted sm">${esc(goalText())}</div><div class="sm" style="margin-top:4px">12 min to go</div></div></div></div>
       <div class="card"><div class="muted sm">Streak</div><div class="big">${ico('flame', 26)} 12 days</div><div class="muted sm" style="margin-top:6px">Best: 31 days · 1 streak freeze left this month</div></div>
@@ -1168,7 +1169,7 @@ function remSheet() {
 
 /* ---------- wrapped ---------- */
 const WS = [
-  {bg:'linear-gradient(160deg,#ff3d6e,#ff8a3d)', blobs:[['#ffd23f',220,-40,-40],['#7b2cbf',260,180,520]], html:`<div class="k in">FluidLibrary Wrapped</div><div class="huge in2">Your 2026 in books</div><p class="in3">Tap to keep going.</p>`},
+  {bg:'linear-gradient(160deg,#ff3d6e,#ff8a3d)', blobs:[['#ffd23f',220,-40,-40],['#7b2cbf',260,180,520]], html:`<div class="k in">FluidLibrary Reading Rewind</div><div class="huge in2">Your 2026 in books</div><p class="in3">Tap to keep going.</p>`},
   {bg:'linear-gradient(160deg,#1d1bd8,#5b2cd8)', blobs:[['#2ee6a6',240,200,-30],['#ff4f8b',180,-60,560]], html:`<div class="k in">You spent</div><div class="huge in2">94 hours</div><p class="in3">reading this year. That's 5,640 minutes, more than a full day every month.</p>`},
   {bg:'linear-gradient(160deg,#0d9488,#14532d)', blobs:[['#fde047',200,220,600]], html:`<div class="k in">You finished</div><div class="big in2">19 books<br>6,204 pages</div><div class="in3" style="display:flex;margin-top:10px">${[1, 4, 8, 14, 17, 18, 10].map((id, i) => `<div style="width:70px;margin-left:${i ? -26 : 0}px;transform:rotate(${(i - 3) * 5}deg)">${cover(books.find(b => b.id === id))}</div>`).join('')}</div>`},
   {bg:'linear-gradient(160deg,#f59e0b,#dc2626)', blobs:[['#fff',160,240,40]], html:`<div class="k in">Your top genre</div><div class="huge in2">Fantasy</div><div class="in3" style="display:grid;gap:8px">${[['Fantasy',34],['Mystery',18],['Romance',14],['Sci-fi',12]].map(([n, v]) => `<div style="display:flex;gap:10px;align-items:center;font-weight:700"><span style="width:80px">${n}</span><span style="flex:1;height:12px;background:rgba(255,255,255,.25);border-radius:9px"><i style="display:block;height:100%;width:${v / 34 * 100}%;background:#fff;border-radius:9px"></i></span>${v}%</div>`).join('')}</div>`},
@@ -1177,12 +1178,12 @@ const WS = [
   {bg:'linear-gradient(160deg,#f3e7cf,#e9cfa0)', fg:'#2a2016', blobs:[['#c2410c',140,260,80]], html:`<div class="k in">The line you highlighted most</div><div class="in2" style="font-family:Literata,serif;font-size:clamp(26px,8cqw,38px);line-height:1.2;font-weight:600">“Write down everything. Every turn.”</div><p class="in3">The Lantern Cartographer · highlighted on 3 devices, shared twice</p>`},
   {bg:'linear-gradient(160deg,#111827,#312e81)', blobs:[['#fde68a',90,280,120],['#a78bfa',260,-80,520]], html:`<div class="k in">Your reading personality</div><div class="big in2">The Night Owl Cartographer</div><p class="in3">68% of your reading happened after 9 PM, and you never skip the maps at the front.</p>`},
   {bg:'linear-gradient(160deg,#16a34a,#065f46)', blobs:[['#bbf7d0',220,200,560]], html:`<div class="k in">Your longest streak</div><div class="huge in2">31 days</div><p class="in3">October 3 to November 2. Your best month was October, with 4 books.</p>`},
-  {bg:'linear-gradient(160deg,#ff3d6e,#1d1bd8)', blobs:[['#ffd23f',200,250,-40]], html:`<div class="k in">2026 Wrapped</div><div class="wcard in2"><div><small>Time reading</small><b>94 h</b></div><div><small>Books</small><b>19</b></div><div><small>Top genre</small><b>Fantasy</b></div><div><small>Top author</small><b>Ilse Varrow</b></div><div><small>Streak</small><b>31 days</b></div><div><small>You are</small><b>Night owl</b></div></div><div class="wshare in3"><button class="btn" data-act="wshare">${ico('share', 16)}Share</button><button class="btn" data-act="wsave">${ico('dl', 16)}Save image</button><button class="btn" data-wgo="0" style="background:rgba(255,255,255,.2);color:#fff">Watch again</button></div>`},
+  {bg:'linear-gradient(160deg,#ff3d6e,#1d1bd8)', blobs:[['#ffd23f',200,250,-40]], html:`<div class="k in">2026 Reading Rewind</div><div class="wcard in2"><div><small>Time reading</small><b>94 h</b></div><div><small>Books</small><b>19</b></div><div><small>Top genre</small><b>Fantasy</b></div><div><small>Top author</small><b>Ilse Varrow</b></div><div><small>Streak</small><b>31 days</b></div><div><small>You are</small><b>Night owl</b></div></div><div class="wshare in3"><button class="btn" data-act="wshare">${ico('share', 16)}Share</button><button class="btn" data-act="wsave">${ico('dl', 16)}Save image</button><button class="btn" data-wgo="0" style="background:rgba(255,255,255,.2);color:#fff">Watch again</button></div>`},
 ];
 let W = null;
 function wrapped() {
-  const ov = document.createElement('div'); ov.className = 'wrapped'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', '2026 Wrapped');
-  ov.innerHTML = `<div class="wstory" tabindex="0"><div class="wbars">${WS.map(() => '<i><b></b></i>').join('')}</div><div class="wtop">${logo(22)}<span>2026 Wrapped</span><span class="grow"></span><button class="ib" data-w="pause" aria-label="Pause">${ico('pause', 18)}</button><button class="ib" data-w="close" aria-label="Close">${ico('x')}</button></div><div id="wsl"></div><button class="wtap l" data-w="prev" aria-label="Previous"></button><button class="wtap r" data-w="next" aria-label="Next"></button></div>`;
+  const ov = document.createElement('div'); ov.className = 'wrapped'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', '2026 Reading Rewind');
+  ov.innerHTML = `<div class="wstory" tabindex="0"><div class="wbars">${WS.map(() => '<i><b></b></i>').join('')}</div><div class="wtop">${logo(22)}<span>2026 Reading Rewind</span><span class="grow"></span><button class="ib" data-w="pause" aria-label="Pause">${ico('pause', 18)}</button><button class="ib" data-w="close" aria-label="Close">${ico('x')}</button></div><div id="wsl"></div><button class="wtap l" data-w="prev" aria-label="Previous"></button><button class="wtap r" data-w="next" aria-label="Next"></button></div>`;
   app().appendChild(ov); W = {ov, i: 0, paused: false}; wShow(0); $('.wstory', ov).focus();
   const st = $('.wstory', ov); let holdT;
   st.addEventListener('pointerdown', e => { if (e.target.closest('.wtop,.wshare')) return; holdT = setTimeout(() => { if (W) { W.held = true; wPause(true); } }, 220); });
@@ -1254,7 +1255,7 @@ const SETS = {
     const colRow = (label, key, def, sub = '') => `<div class="row"><span class="grow">${label}${sub ? `<small>${sub}</small>` : ''}</span><div class="colors"><input type="color" value="${hx(c[key] || def)}" data-col="${key}" aria-label="${label}"><input type="text" value="${c[key] || ''}" placeholder="${def}" data-colhex="${key}" style="width:96px" aria-label="${label} hex code"><button class="btn sm ghost" data-colreset="${key}" ${c[key] ? '' : 'disabled'}>Reset</button></div></div>`;
     return group('Mode', `<div class="row"><span class="grow">White or black<small>Every theme comes in both</small></span>${seg('mode', [['system','Match system'],['light','White'],['dark','Black']], S.theme)}</div>` + sw('prefs.col.pureBlack', c.pureBlack, 'True black', 'Black mode uses pure #000, which saves battery on OLED phones')) +
     group('Color theme', `<p class="sm muted" style="margin:10px 0 0">Tap the white or the black side of a theme.</p><div class="thm">${allThemes().map(themeCard).join('')}<button class="tshuffle" data-act="shufflecol">${ico('spark', 22)}<span>Surprise me</span></button></div>`) +
-    group('Make it yours', colRow('Background color', 'tint', cur.t.tint, 'Tints every surface in the app') + colRow('Accent', 'acc', cur.t.acc, 'Buttons, links, progress') + colRow('Second accent', 'acc2', cur.t.acc2, 'Gradients, Wrapped, goal rings') +
+    group('Make it yours', colRow('Background color', 'tint', cur.t.tint, 'Tints every surface in the app') + colRow('Accent', 'acc', cur.t.acc, 'Buttons, links, progress') + colRow('Second accent', 'acc2', cur.t.acc2, 'Gradients, Reading Rewind, goal rings') +
       `<label class="sl" style="grid-template-columns:8em 1fr 54px"><span>Color strength</span><input type="range" min="0" max="200" step="5" value="${Math.round(cur.k * 100)}" data-colr="strength"><output>${Math.round(cur.k * 100)}%</output></label><p class="xs muted" style="margin:-4px 0 8px">0% is plain white or black, 200% is very colorful.</p>
       <div class="row"><span class="grow">Background</span>${seg('bgs', [['solid','Solid'],['gradient','Gradient'],['glow','Glow']], c.bg)}</div>
       <div class="row"><span class="grow">Sidebar</span>${seg('sidest', [['match','Match'],['tinted','Tinted'],['accent','Accent']], c.side)}</div>
@@ -1279,7 +1280,8 @@ const SETS = {
   listening: () => group('Read aloud', selRow('Voice', 'prefs.voice', ['Ava (natural, offline)', 'Theo (natural, offline)', 'Mira (natural, offline)', 'System voice']) + `<div class="row"><span class="grow">Speed</span>${seg('ttsspeed', [[.75,'0.75×'],[1,'1×'],[1.25,'1.25×'],[1.5,'1.5×'],[2,'2×']], S.prefs.ttsSpeed)}</div>` + sw('x.follow', true, 'Highlight words as they are read') + sw('x.bg', true, 'Keep playing with the screen off')) +
     group('Audiobooks', `<div class="row"><span class="grow">Audiobook folder<small>~/Audiobooks · 2 paired</small></span><button class="btn sm ghost">Change</button></div>` + sw('x.autopair', true, 'Pair audiobooks with books automatically', 'Matched by title and author, then synced sentence by sentence')),
   dictionaries: () => group('Installed', `${[['English pocket dictionary','4 MB',true],['English to Spanish','9 MB',true],['Full English dictionary','38 MB',false],['English to French','11 MB',false],['Japanese to English (for manga)','26 MB',false]].map(([n, s, on]) => `<div class="row"><span class="grow">${n}<small>${on ? 'Installed · ' : ''}${s} · works offline</small></span>${on ? '<button class="btn sm ghost">Remove</button>' : '<button class="btn sm" data-act="dldict">Download</button>'}</div>`).join('')}`) + group('Translation', selRow('Translate into', 'x.tl', ['Spanish', 'French', 'German', 'Japanese'])),
-  library: () => group('Watched folders', `${['~/Books', '~/Downloads'].map(f => `<div class="devrow"><span class="ic">${ico('folder')}</span><span style="flex:1"><b>${f}</b><br><span class="muted sm">New books are added automatically</span></span><button class="ib" aria-label="Remove folder">${ico('trash', 18)}</button></div>`).join('')}<div class="row"><button class="btn sm" data-act="addfolder">${ico('plus', 16)}Add a folder</button></div>` + sw('prefs.autoImport', S.prefs.autoImport, 'Import new books automatically')) +
+  library: () => group('When the library opens', selRow('View', 'prefs.libOpen.layout', [['last','The one I used last'],['shelf','Shelf'],['grid','Grid'],['list','List']]) + selRow('Shelf', 'prefs.libOpen.sv', [['last','The one I used last']].concat(SVIEWS)) + selRow('Sort by', 'prefs.libOpen.sort', [['last','The one I used last']].concat(SORTS)) + selRow('Group by', 'prefs.libOpen.group', [['last','The one I used last']].concat(GROUPS)) + `<p class="xs muted" style="margin:4px 0 12px">You can still switch any of these in the library. This is only where it starts.</p>`) +
+    group('Watched folders', `${['~/Books', '~/Downloads'].map(f => `<div class="devrow"><span class="ic">${ico('folder')}</span><span style="flex:1"><b>${f}</b><br><span class="muted sm">New books are added automatically</span></span><button class="ib" aria-label="Remove folder">${ico('trash', 18)}</button></div>`).join('')}<div class="row"><button class="btn sm" data-act="addfolder">${ico('plus', 16)}Add a folder</button></div>` + sw('prefs.autoImport', S.prefs.autoImport, 'Import new books automatically')) +
     group('Other sources', btnRow('Calibre library', 'Brings in books, tags, series and ratings', 'Connect', 'calibre') + `<div class="row"><span class="grow">OPDS catalogs<small>Project Gutenberg · Standard Ebooks</small></span><button class="btn sm ghost" data-act="opds">Add catalog</button></div>` + btnRow('Scan an ISBN barcode', 'Log print books you own', 'Scan', 'isbnscan')) +
     group('Details and covers', `<div class="row"><span class="grow">Look up missing details on</span>${seg('meta', [['openlibrary','Open Library'],['google','Google Books']], S.prefs.metaSrc)}</div>` + sw('prefs.askReplace', true, 'Ask before replacing anything I wrote', 'Always on', true) + sw('prefs.dupes', S.prefs.dupes, 'Find duplicate books', 'Same book in two formats stays as one, with both files')) +
     group('Wishlist', sw('x.prices', true, 'Track prices', 'Checks the stores you pick once a day') + `<div class="row"><span class="grow">Library app</span><select><option>Libby</option><option>Hoopla</option><option>None</option></select></div>`),
@@ -1408,7 +1410,7 @@ function recapSheet(q = '') {
   $('#ask', ov).onkeydown = e => { if (e.key === 'Enter') ans(e.target.value); }; if (q) ans(q);
 }
 function importSheet() {
-  sheet('Add books', `<div class="drop" id="drop" style="text-align:center;margin:10px 0">${ico('dl', 30)}<p style="margin:8px 0"><b>Drop files here</b><br><span class="muted sm">EPUB, PDF, MOBI, AZW3, CBZ, CBR, FB2, DJVU, TXT</span></p><label class="btn pri">Choose files<input type="file" multiple hidden data-files></label></div>
+  sheet('Add books', `<div class="drop" id="drop" style="text-align:center;margin:10px 0">${ico('dl', 30)}<p style="margin:8px 0"><b>Drop files here</b><br><span class="muted sm">EPUB, PDF, MOBI, AZW3, CBZ, CBR, FB2, DJVU, TXT</span></p><button class="btn pri" data-act="fakepick">${ico('plus', 18)}Choose files</button><p class="xs muted" style="margin:10px 0 0">Mockup: this pretends you picked a book. <label style="color:var(--acc);cursor:pointer;font-weight:600">Pick a real file instead<input type="file" multiple hidden data-files></label></p></div>
     ${btnRow('Watch a folder', 'New files there are added by themselves', 'Pick folder', 'addfolder')}${btnRow('Calibre library', 'Books, tags, series and ratings', 'Connect', 'calibre')}${btnRow('OPDS catalog', 'Browse and download from catalogs like Standard Ebooks', 'Add', 'opds')}${btnRow('Scan an ISBN barcode', 'Log a print book you own', 'Scan', 'isbnscan')}${btnRow('From another device', 'Linked devices sync your library', 'Link', 'linkqr')}`);
 }
 function palette() {
@@ -1418,7 +1420,7 @@ function palette() {
   let idx = 0, res = [];
   const all = () => [...allBooks().map(b => ({i: 'book', l: b.t, s: b.a, f: () => go('book-' + b.id)})), ...S.hl.map(h => ({i: 'hl', l: hlText(h).slice(0, 60), s: 'Highlight · ' + byId(h.book).t, f: () => go('book-' + h.book)})),
     ...NAV.map(([v, l, i]) => ({i, l, s: 'Go to', f: () => go(v)})), ...SECT.filter(s => s.length > 1).map(s => ({i: s[2], l: s[1], s: 'Settings', f: () => go('prefs-' + s[0])})),
-    {i: 'spark', l: 'Play 2026 Wrapped', s: 'Action', f: wrapped}, {i: 'target', l: 'Edit reading goal', s: 'Action', f: goalSheet}, {i: 'bell', l: 'Reading reminders', s: 'Action', f: remSheet}, {i: 'plus', l: 'Add books', s: 'Action', f: importSheet}, {i: 'spark', l: 'Turn off book animations', s: 'Action', f: () => { S.prefs.anim.lift = S.prefs.anim.open = false; S.prefs.anim.turn = 'none'; save('prefs'); toast('Book animations off'); }}];
+    {i: 'spark', l: 'Play 2026 Reading Rewind', s: 'Action', f: wrapped}, {i: 'target', l: 'Edit reading goal', s: 'Action', f: goalSheet}, {i: 'bell', l: 'Reading reminders', s: 'Action', f: remSheet}, {i: 'plus', l: 'Add books', s: 'Action', f: importSheet}, {i: 'spark', l: 'Turn off book animations', s: 'Action', f: () => { S.prefs.anim.lift = S.prefs.anim.open = false; S.prefs.anim.turn = 'none'; save('prefs'); toast('Book animations off'); }}];
   const draw = () => { const q = $('#palq', ov).value.toLowerCase(); res = all().filter(r => !q || (r.l + ' ' + r.s).toLowerCase().includes(q)).slice(0, 12); idx = Math.min(idx, res.length - 1);
     $('#palr', ov).innerHTML = res.length ? res.map((r, k) => `<button data-pal="${k}" class="${k === idx ? 'on' : ''}">${ico(r.i, 18)}<span>${esc(r.l)}</span><small>${esc(r.s)}</small></button>`).join('') : '<p class="muted" style="padding:12px">Nothing found.</p>'; };
   draw(); $('#palq', ov).focus();
@@ -1427,6 +1429,46 @@ function palette() {
   $('#palr', ov).onclick = e => { const b = e.target.closest('[data-pal]'); if (b) { closeOv(ov); res[+b.dataset.pal].f(); } };
 }
 function keysSheet() { sheet('Keyboard shortcuts', keysTable(), {center: true}); }
+const SAMPLES = [
+  {t:'The Clockwork Orchard', a:'Mira Ashdown', c:['#3b1f4a','#7a3e7f','#f4d38a'], pages:384, genre:'Fantasy', series:['The Orchard Cycle', 1], fmt:'EPUB', pub:'Fernlight Books', year:2025, moods:['cozy','whimsical'], sf:'Cinzel', file:'The Clockwork Orchard - Mira Ashdown.epub', mb:'2.4',
+   blurb:'Every autumn the brass trees of Hollin Vale bear one impossible fruit. This year it is a key, and the orchard keeper\'s apprentice has three days to learn what it opens before the clockmakers\' guild comes to take it.'},
+  {t:'Northbound Static', a:'Jonah Revel', c:['#0e2a3a','#1f5f7a','#9fe8ff'], pages:296, genre:'Science fiction', series:null, fmt:'PDF', pub:'Relay House', year:2026, moods:['tense','short'], sf:'Oswald', file:'northbound_static.pdf', mb:'5.1',
+   blurb:'A night-shift radio operator on an arctic rail line starts picking up a broadcast from a train that was scrapped forty years ago. It is asking for the next station.'},
+  {t:'Salt & Saffron', a:'Leila Moradi', c:['#7a2d12','#c4621d','#fff1d6'], pages:212, genre:'Cooking', series:null, fmt:'EPUB', pub:'Hearth & Table', year:2024, moods:['cozy'], sf:'Playfair Display', file:'Salt_and_Saffron.epub', mb:'18.3',
+   blurb:'Ninety recipes from a family kitchen in Shiraz and a restaurant in Leeds, with the stories that travelled between them.'},
+];
+let sampleN = 0;
+function fakePick() {
+  while ($('#layer > .ov')) closeOv();
+  const smp = SAMPLES[sampleN++ % SAMPLES.length];
+  const steps = [['Reading the file', smp.fmt + ' · ' + smp.mb + ' MB · no DRM'], ['Found the cover and details inside', 'Title, author, ' + (smp.series ? 'series, ' : '') + 'description'], ['Matched by ISBN on Open Library', 'Filled in ' + smp.pages + ' pages, publisher and year'], ['Checked for duplicates', 'Not in your library yet']];
+  const ov = sheet('Adding 1 book', `<div class="impfile">${ico('book', 22)}<span class="grow"><b>${esc(smp.file)}</b><br><span class="muted sm">${smp.mb} MB</span></span></div><div class="impsteps">${steps.map(([a, b]) => `<div class="st"><i></i><span><b>${a}</b><br><small class="muted">${b}</small></span></div>`).join('')}</div>`);
+  const els = $$('.impsteps .st', ov); let k = 0;
+  const tick = () => { if (!ov.isConnected) return; if (k > 0) els[k - 1].classList.replace('run', 'done'); if (k < els.length) { els[k].classList.add('run'); k++; setTimeout(tick, animOn() ? 520 : 150); } else setTimeout(() => ov.isConnected && reviewImport(ov, smp), 250); };
+  tick();
+}
+function reviewImport(prev, smp) {
+  closeOv(prev);
+  const id = 900 + S.imported.length;
+  const b = Object.assign({}, books[0], {id, t: smp.t, a: smp.a, c: smp.c, pages: smp.pages, prog: 0, rating: 0, genre: smp.genre, series: smp.series, fmt: smp.fmt, drm: false, pub: smp.pub, year: smp.year, moods: smp.moods, sf: smp.sf, blurb: smp.blurb, audio: false,
+    size: smp.mb + ' MB', words: smp.pages * 270, added: new Date(), last: null, tags: [smp.genre.toLowerCase(), 'new', ...smp.moods], path: '~/Books/' + smp.a.split(' ').pop() + '/' + smp.file, src: 'From the book file, checked on Open Library', isbn: '978-1-' + (480000 + id * 37) + '-' + (id % 9) + '-' + (id % 7), isNew: true});
+  const ov = sheet('Check the details', `<div class="imprev"><div class="ic">${cover(b)}</div><div class="grow" style="display:grid;gap:8px">
+      <label class="fl"><span>Title</span><input type="text" value="${esc(b.t)}" data-imp="t"></label><label class="fl"><span>Author</span><input type="text" value="${esc(b.a)}" data-imp="a"></label>
+      <div class="pills">${b.series ? `<span class="pill">${esc(b.series[0])} #${b.series[1]}</span>` : ''}<span class="pill">${b.fmt}</span><span class="pill">${b.pages} pages</span><span class="pill">${b.year}</span><span class="pill" style="color:var(--ok)">${ico('check', 14)}No DRM</span></div></div></div>
+    <label class="fl"><span>Description <small class="muted">from the book file</small></span><textarea rows="4" data-imp="blurb">${esc(b.blurb)}</textarea></label>
+    <div class="row"><span class="grow">Category</span><select data-imp="genre" style="width:auto">${[...new Set(books.map(x => x.genre).concat(b.genre))].map(g => `<option ${g === b.genre ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select></div>
+    <div class="row"><span class="grow">Put it on</span><select data-imp="status" style="width:auto"><option value="unread">Not started</option><option value="reading">Currently reading</option><option value="wish">Wishlist</option><option value="finished">Finished</option></select></div>
+    <p class="xs muted">The file is copied into your library folder and stays on this device. Nothing you type here is replaced by online details later unless you say so.</p>`,
+    {foot: `<button class="btn" data-impadd="read">${ico('book', 18)}Add and start reading</button><button class="btn pri" data-impadd="add">Add to library</button>`});
+  ov.querySelector('.foot').onclick = e => {
+    const btn = e.target.closest('[data-impadd]'); if (!btn) return;
+    $$('[data-imp]', ov).forEach(i => { const k = i.dataset.imp; if (k === 'status') { const v = i.value; if (v === 'reading') b.prog = .01; if (v === 'finished') { b.prog = 1; b.last = new Date(); } if (v === 'wish') b.wish = true; } else b[k] = i.value; });
+    b.tags[0] = b.genre.toLowerCase();
+    S.imported.push(b); if (S.demo === 'empty') S.demo = 'normal'; mk(); closeOv(ov);
+    if (btn.dataset.impadd === 'read') { go('book-' + id); setTimeout(() => openReader(b), 60); toast(`“${b.t}” added. Enjoy!`); }
+    else { go('book-' + id); toast(`“${b.t}” added to your library`, 'Show on shelf', () => { S.lib.layout = 'shelf'; S.lib.sv = 'all'; go('library'); }); }
+  };
+}
 function importFiles(files) {
   const names = [...files].map(f => f.name); while ($('#layer > .ov')) closeOv();
   S.demo = 'loading'; mk(); render();
@@ -1601,7 +1643,7 @@ function liveR() {
 function act(a, t) {
   const id = t.dataset.id ? +t.dataset.id : null;
   const A = {
-    palette, goal: goalSheet, reminders: remSheet, wrapped, howshare: howShare, import: importSheet, filters: filtersSheet, keys: keysSheet,
+    palette, goal: goalSheet, reminders: remSheet, wrapped, howshare: howShare, import: importSheet, fakepick: fakePick, filters: filtersSheet, keys: keysSheet,
     acceptshare: () => toast('“Paper Moths” added with Juno\'s notes', 'Open', () => go('book-12')),
     retry: () => { S.demo = 'normal'; mk(); render(); toast('Synced. 3 changes sent, 1 received.'); },
     cancelimport: () => { S.demo = 'normal'; mk(); render(); toast('Import stopped. 4 books were added.'); },
@@ -1681,7 +1723,7 @@ document.addEventListener('change', e => {
   if (t.id === 'mkThm') { S.prefs.appTheme = t.value; Object.assign(S.prefs.col, {tint: null, acc: null, acc2: null, strength: null}); save('prefs'); applyLook(); if (S.view === 'prefs') render(true); return; }
   if (d.colsel) { S.prefs.col[d.colsel] = t.value; save('prefs'); applyLook(); return; }
   if ((d.col || d.colr || d.colhex) && S.view === 'prefs' && !R.el) { render(true); return; }
-  if (d.set && t.tagName === 'SELECT') { if (d.set.startsWith('x.')) return toast('Saved'); setPath(d.set, t.value); applyLook(); if (R.el) buildReader(); return; }
+  if (d.set && t.tagName === 'SELECT') { if (d.set.startsWith('x.')) return toast('Saved'); setPath(d.set, t.value); if (d.set.startsWith('prefs.libOpen')) { applyLibOpen(); toast('The library will open like this from now on'); } applyLook(); if (R.el) buildReader(); return; }
   if (d.rem && t.type !== 'range') { const ov = t.closest('.ov'); ov._r[d.rem] = t.type === 'checkbox' ? t.checked : t.value; if (d.rem === 'on') ov._draw(); return; }
   if (d.rtime) { t.closest('.ov')._r.times[+d.rtime] = t.value; return; }
   if (d.rb) { S.r[d.rb] = t.checked; save('r'); buildReader(); return; }
@@ -1741,6 +1783,6 @@ $('#mkWrap').onclick = () => wrapped();
 $('#mkKeys').onclick = () => keysSheet();
 $('#mkReset').onclick = () => { store.clear(); location.hash = ''; location.reload(); };
 app().innerHTML = shellHTML();
-mk(); applyLook(); route();
+applyLibOpen(); mk(); applyLook(); route();
 addEventListener('hashchange', route);
 }

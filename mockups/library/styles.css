@@ -542,3 +542,20 @@ mark{background:rgba(255,200,0,.5);color:inherit;border-radius:3px}
 .foiled .spine .foil{background:var(--foil);box-shadow:0 3px 0 var(--foil)}
 .foiled .spine :is(.st,.sa){color:var(--foil)}
 .chip.on{background:var(--acc);color:var(--acc-ink)}
+
+/* ---------- pretend import ---------- */
+.impfile{display:flex;gap:12px;align-items:center;background:var(--bg2);border-radius:14px;padding:12px 14px;margin:10px 0 14px}
+.impsteps{display:grid;gap:12px}
+.impsteps .st{display:flex;gap:12px;align-items:flex-start;opacity:.45;transition:opacity .2s}
+.impsteps .st i{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);flex:none;margin-top:1px;position:relative}
+.impsteps .st.run,.impsteps .st.done{opacity:1}
+.impsteps .st.run i{border-color:var(--acc);border-right-color:transparent;animation:spin .7s linear infinite}
+.impsteps .st.done i{background:var(--ok);border-color:var(--ok)}
+.impsteps .st.done i::after{content:"";position:absolute;left:6px;top:2px;width:5px;height:10px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.imprev{display:flex;gap:14px;align-items:flex-start;margin:10px 0 12px}.imprev .ic{width:110px;flex:none}
+.fl{display:grid;gap:4px;font-size:12.5px;font-weight:600;color:var(--ink2);margin:0 0 8px}.fl input,.fl textarea{color:var(--ink);font-weight:400}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.pill.new{background:var(--acc);color:var(--acc-ink)}
+.spine.isnew{box-shadow:0 0 16px color-mix(in srgb,var(--acc) 70%,transparent)}
+.spine.isnew::before{content:"NEW";position:absolute;bottom:22px;left:50%;transform:translateX(-50%) rotate(-90deg);font:800 8px Inter;letter-spacing:.06em;background:var(--acc);color:var(--acc-ink);padding:2px 5px;border-radius:5px;z-index:2}

@@ -75,7 +75,7 @@ function recapSheet(q = '') {
   $('#ask', ov).onkeydown = e => { if (e.key === 'Enter') ans(e.target.value); }; if (q) ans(q);
 }
 function importSheet() {
-  sheet('Add books', `<div class="drop" id="drop" style="text-align:center;margin:10px 0">${ico('dl', 30)}<p style="margin:8px 0"><b>Drop files here</b><br><span class="muted sm">EPUB, PDF, MOBI, AZW3, CBZ, CBR, FB2, DJVU, TXT</span></p><label class="btn pri">Choose files<input type="file" multiple hidden data-files></label></div>
+  sheet('Add books', `<div class="drop" id="drop" style="text-align:center;margin:10px 0">${ico('dl', 30)}<p style="margin:8px 0"><b>Drop files here</b><br><span class="muted sm">EPUB, PDF, MOBI, AZW3, CBZ, CBR, FB2, DJVU, TXT</span></p><button class="btn pri" data-act="fakepick">${ico('plus', 18)}Choose files</button><p class="xs muted" style="margin:10px 0 0">Mockup: this pretends you picked a book. <label style="color:var(--acc);cursor:pointer;font-weight:600">Pick a real file instead<input type="file" multiple hidden data-files></label></p></div>
     ${btnRow('Watch a folder', 'New files there are added by themselves', 'Pick folder', 'addfolder')}${btnRow('Calibre library', 'Books, tags, series and ratings', 'Connect', 'calibre')}${btnRow('OPDS catalog', 'Browse and download from catalogs like Standard Ebooks', 'Add', 'opds')}${btnRow('Scan an ISBN barcode', 'Log a print book you own', 'Scan', 'isbnscan')}${btnRow('From another device', 'Linked devices sync your library', 'Link', 'linkqr')}`);
 }
 function palette() {
@@ -85,7 +85,7 @@ function palette() {
   let idx = 0, res = [];
   const all = () => [...allBooks().map(b => ({i: 'book', l: b.t, s: b.a, f: () => go('book-' + b.id)})), ...S.hl.map(h => ({i: 'hl', l: hlText(h).slice(0, 60), s: 'Highlight · ' + byId(h.book).t, f: () => go('book-' + h.book)})),
     ...NAV.map(([v, l, i]) => ({i, l, s: 'Go to', f: () => go(v)})), ...SECT.filter(s => s.length > 1).map(s => ({i: s[2], l: s[1], s: 'Settings', f: () => go('prefs-' + s[0])})),
-    {i: 'spark', l: 'Play 2026 Wrapped', s: 'Action', f: wrapped}, {i: 'target', l: 'Edit reading goal', s: 'Action', f: goalSheet}, {i: 'bell', l: 'Reading reminders', s: 'Action', f: remSheet}, {i: 'plus', l: 'Add books', s: 'Action', f: importSheet}, {i: 'spark', l: 'Turn off book animations', s: 'Action', f: () => { S.prefs.anim.lift = S.prefs.anim.open = false; S.prefs.anim.turn = 'none'; save('prefs'); toast('Book animations off'); }}];
+    {i: 'spark', l: 'Play 2026 Reading Rewind', s: 'Action', f: wrapped}, {i: 'target', l: 'Edit reading goal', s: 'Action', f: goalSheet}, {i: 'bell', l: 'Reading reminders', s: 'Action', f: remSheet}, {i: 'plus', l: 'Add books', s: 'Action', f: importSheet}, {i: 'spark', l: 'Turn off book animations', s: 'Action', f: () => { S.prefs.anim.lift = S.prefs.anim.open = false; S.prefs.anim.turn = 'none'; save('prefs'); toast('Book animations off'); }}];
   const draw = () => { const q = $('#palq', ov).value.toLowerCase(); res = all().filter(r => !q || (r.l + ' ' + r.s).toLowerCase().includes(q)).slice(0, 12); idx = Math.min(idx, res.length - 1);
     $('#palr', ov).innerHTML = res.length ? res.map((r, k) => `<button data-pal="${k}" class="${k === idx ? 'on' : ''}">${ico(r.i, 18)}<span>${esc(r.l)}</span><small>${esc(r.s)}</small></button>`).join('') : '<p class="muted" style="padding:12px">Nothing found.</p>'; };
   draw(); $('#palq', ov).focus();
@@ -94,6 +94,46 @@ function palette() {
   $('#palr', ov).onclick = e => { const b = e.target.closest('[data-pal]'); if (b) { closeOv(ov); res[+b.dataset.pal].f(); } };
 }
 function keysSheet() { sheet('Keyboard shortcuts', keysTable(), {center: true}); }
+const SAMPLES = [
+  {t:'The Clockwork Orchard', a:'Mira Ashdown', c:['#3b1f4a','#7a3e7f','#f4d38a'], pages:384, genre:'Fantasy', series:['The Orchard Cycle', 1], fmt:'EPUB', pub:'Fernlight Books', year:2025, moods:['cozy','whimsical'], sf:'Cinzel', file:'The Clockwork Orchard - Mira Ashdown.epub', mb:'2.4',
+   blurb:'Every autumn the brass trees of Hollin Vale bear one impossible fruit. This year it is a key, and the orchard keeper\'s apprentice has three days to learn what it opens before the clockmakers\' guild comes to take it.'},
+  {t:'Northbound Static', a:'Jonah Revel', c:['#0e2a3a','#1f5f7a','#9fe8ff'], pages:296, genre:'Science fiction', series:null, fmt:'PDF', pub:'Relay House', year:2026, moods:['tense','short'], sf:'Oswald', file:'northbound_static.pdf', mb:'5.1',
+   blurb:'A night-shift radio operator on an arctic rail line starts picking up a broadcast from a train that was scrapped forty years ago. It is asking for the next station.'},
+  {t:'Salt & Saffron', a:'Leila Moradi', c:['#7a2d12','#c4621d','#fff1d6'], pages:212, genre:'Cooking', series:null, fmt:'EPUB', pub:'Hearth & Table', year:2024, moods:['cozy'], sf:'Playfair Display', file:'Salt_and_Saffron.epub', mb:'18.3',
+   blurb:'Ninety recipes from a family kitchen in Shiraz and a restaurant in Leeds, with the stories that travelled between them.'},
+];
+let sampleN = 0;
+function fakePick() {
+  while ($('#layer > .ov')) closeOv();
+  const smp = SAMPLES[sampleN++ % SAMPLES.length];
+  const steps = [['Reading the file', smp.fmt + ' · ' + smp.mb + ' MB · no DRM'], ['Found the cover and details inside', 'Title, author, ' + (smp.series ? 'series, ' : '') + 'description'], ['Matched by ISBN on Open Library', 'Filled in ' + smp.pages + ' pages, publisher and year'], ['Checked for duplicates', 'Not in your library yet']];
+  const ov = sheet('Adding 1 book', `<div class="impfile">${ico('book', 22)}<span class="grow"><b>${esc(smp.file)}</b><br><span class="muted sm">${smp.mb} MB</span></span></div><div class="impsteps">${steps.map(([a, b]) => `<div class="st"><i></i><span><b>${a}</b><br><small class="muted">${b}</small></span></div>`).join('')}</div>`);
+  const els = $$('.impsteps .st', ov); let k = 0;
+  const tick = () => { if (!ov.isConnected) return; if (k > 0) els[k - 1].classList.replace('run', 'done'); if (k < els.length) { els[k].classList.add('run'); k++; setTimeout(tick, animOn() ? 520 : 150); } else setTimeout(() => ov.isConnected && reviewImport(ov, smp), 250); };
+  tick();
+}
+function reviewImport(prev, smp) {
+  closeOv(prev);
+  const id = 900 + S.imported.length;
+  const b = Object.assign({}, books[0], {id, t: smp.t, a: smp.a, c: smp.c, pages: smp.pages, prog: 0, rating: 0, genre: smp.genre, series: smp.series, fmt: smp.fmt, drm: false, pub: smp.pub, year: smp.year, moods: smp.moods, sf: smp.sf, blurb: smp.blurb, audio: false,
+    size: smp.mb + ' MB', words: smp.pages * 270, added: new Date(), last: null, tags: [smp.genre.toLowerCase(), 'new', ...smp.moods], path: '~/Books/' + smp.a.split(' ').pop() + '/' + smp.file, src: 'From the book file, checked on Open Library', isbn: '978-1-' + (480000 + id * 37) + '-' + (id % 9) + '-' + (id % 7), isNew: true});
+  const ov = sheet('Check the details', `<div class="imprev"><div class="ic">${cover(b)}</div><div class="grow" style="display:grid;gap:8px">
+      <label class="fl"><span>Title</span><input type="text" value="${esc(b.t)}" data-imp="t"></label><label class="fl"><span>Author</span><input type="text" value="${esc(b.a)}" data-imp="a"></label>
+      <div class="pills">${b.series ? `<span class="pill">${esc(b.series[0])} #${b.series[1]}</span>` : ''}<span class="pill">${b.fmt}</span><span class="pill">${b.pages} pages</span><span class="pill">${b.year}</span><span class="pill" style="color:var(--ok)">${ico('check', 14)}No DRM</span></div></div></div>
+    <label class="fl"><span>Description <small class="muted">from the book file</small></span><textarea rows="4" data-imp="blurb">${esc(b.blurb)}</textarea></label>
+    <div class="row"><span class="grow">Category</span><select data-imp="genre" style="width:auto">${[...new Set(books.map(x => x.genre).concat(b.genre))].map(g => `<option ${g === b.genre ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select></div>
+    <div class="row"><span class="grow">Put it on</span><select data-imp="status" style="width:auto"><option value="unread">Not started</option><option value="reading">Currently reading</option><option value="wish">Wishlist</option><option value="finished">Finished</option></select></div>
+    <p class="xs muted">The file is copied into your library folder and stays on this device. Nothing you type here is replaced by online details later unless you say so.</p>`,
+    {foot: `<button class="btn" data-impadd="read">${ico('book', 18)}Add and start reading</button><button class="btn pri" data-impadd="add">Add to library</button>`});
+  ov.querySelector('.foot').onclick = e => {
+    const btn = e.target.closest('[data-impadd]'); if (!btn) return;
+    $$('[data-imp]', ov).forEach(i => { const k = i.dataset.imp; if (k === 'status') { const v = i.value; if (v === 'reading') b.prog = .01; if (v === 'finished') { b.prog = 1; b.last = new Date(); } if (v === 'wish') b.wish = true; } else b[k] = i.value; });
+    b.tags[0] = b.genre.toLowerCase();
+    S.imported.push(b); if (S.demo === 'empty') S.demo = 'normal'; mk(); closeOv(ov);
+    if (btn.dataset.impadd === 'read') { go('book-' + id); setTimeout(() => openReader(b), 60); toast(`“${b.t}” added. Enjoy!`); }
+    else { go('book-' + id); toast(`“${b.t}” added to your library`, 'Show on shelf', () => { S.lib.layout = 'shelf'; S.lib.sv = 'all'; go('library'); }); }
+  };
+}
 function importFiles(files) {
   const names = [...files].map(f => f.name); while ($('#layer > .ov')) closeOv();
   S.demo = 'loading'; mk(); render();
@@ -268,7 +308,7 @@ function liveR() {
 function act(a, t) {
   const id = t.dataset.id ? +t.dataset.id : null;
   const A = {
-    palette, goal: goalSheet, reminders: remSheet, wrapped, howshare: howShare, import: importSheet, filters: filtersSheet, keys: keysSheet,
+    palette, goal: goalSheet, reminders: remSheet, wrapped, howshare: howShare, import: importSheet, fakepick: fakePick, filters: filtersSheet, keys: keysSheet,
     acceptshare: () => toast('“Paper Moths” added with Juno\'s notes', 'Open', () => go('book-12')),
     retry: () => { S.demo = 'normal'; mk(); render(); toast('Synced. 3 changes sent, 1 received.'); },
     cancelimport: () => { S.demo = 'normal'; mk(); render(); toast('Import stopped. 4 books were added.'); },
@@ -348,7 +388,7 @@ document.addEventListener('change', e => {
   if (t.id === 'mkThm') { S.prefs.appTheme = t.value; Object.assign(S.prefs.col, {tint: null, acc: null, acc2: null, strength: null}); save('prefs'); applyLook(); if (S.view === 'prefs') render(true); return; }
   if (d.colsel) { S.prefs.col[d.colsel] = t.value; save('prefs'); applyLook(); return; }
   if ((d.col || d.colr || d.colhex) && S.view === 'prefs' && !R.el) { render(true); return; }
-  if (d.set && t.tagName === 'SELECT') { if (d.set.startsWith('x.')) return toast('Saved'); setPath(d.set, t.value); applyLook(); if (R.el) buildReader(); return; }
+  if (d.set && t.tagName === 'SELECT') { if (d.set.startsWith('x.')) return toast('Saved'); setPath(d.set, t.value); if (d.set.startsWith('prefs.libOpen')) { applyLibOpen(); toast('The library will open like this from now on'); } applyLook(); if (R.el) buildReader(); return; }
   if (d.rem && t.type !== 'range') { const ov = t.closest('.ov'); ov._r[d.rem] = t.type === 'checkbox' ? t.checked : t.value; if (d.rem === 'on') ov._draw(); return; }
   if (d.rtime) { t.closest('.ov')._r.times[+d.rtime] = t.value; return; }
   if (d.rb) { S.r[d.rb] = t.checked; save('r'); buildReader(); return; }
@@ -408,5 +448,5 @@ $('#mkWrap').onclick = () => wrapped();
 $('#mkKeys').onclick = () => keysSheet();
 $('#mkReset').onclick = () => { store.clear(); location.hash = ''; location.reload(); };
 app().innerHTML = shellHTML();
-mk(); applyLook(); route();
+applyLibOpen(); mk(); applyLook(); route();
 addEventListener('hashchange', route);

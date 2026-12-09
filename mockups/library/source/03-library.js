@@ -31,7 +31,7 @@ views.home = () => {
         <div style="display:flex;gap:8px"><button class="btn sm" data-act="goal">Edit goal</button><button class="btn sm ghost" data-go="stats">See stats</button></div>
       </section>
     </div>
-    <button class="wrapban" data-act="wrapped">${ico('spark', 30)}<span style="flex:1"><b>Your 2026 Wrapped is ready</b><span style="opacity:.9">19 books, 6,204 pages and the line you highlighted most. Takes about a minute.</span></span>${ico('play', 26)}</button>
+    <button class="wrapban" data-act="wrapped">${ico('spark', 30)}<span style="flex:1"><b>Your 2026 Reading Rewind is ready</b><span style="opacity:.9">19 books, 6,204 pages and the line you highlighted most. Takes about a minute.</span></span>${ico('play', 26)}</button>
     ${cur.length > 1 ? `<div class="secthead"><h2>Also reading</h2></div><div class="hscroll">${cur.slice(1).map(mini).join('')}</div>` : ''}
     ${upNext.length ? `<div class="secthead"><h2>Up next in your series</h2></div><div class="hscroll">${upNext.map(mini).join('')}</div>` : ''}
     <div class="secthead"><h2>Shared with you</h2><span class="grow"></span></div>
@@ -48,7 +48,7 @@ function banners() {
 }
 function emptyLibrary() {
   return `<div class="empty"><div class="drop" id="drop">${logo(64)}<h2 style="margin-top:10px">Bring your books in</h2><p class="muted">Drop EPUB, PDF, MOBI, AZW3, CBZ, CBR, FB2, DJVU or TXT files here. They stay on this device, and nothing needs an account.</p>
-    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><label class="btn pri">${ico('plus', 18)}Choose files<input type="file" multiple hidden data-files></label><button class="btn" data-act="import">Watched folder, Calibre or OPDS</button></div></div>
+    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn pri" data-act="fakepick">${ico('plus', 18)}Choose files</button><button class="btn" data-act="import">Watched folder, Calibre or OPDS</button></div></div>
     <p class="muted sm">Already use FluidLibrary on another device? <a href="#prefs-devices">Link it</a> and your library syncs here.</p></div>`;
 }
 
@@ -123,7 +123,7 @@ views.library = () => {
     <p class="muted sm" style="margin:0 clamp(14px,3cqw,32px) 20px">Spines use each cover's colors, and longer books have thicker spines. A ribbon in your bookmark design sticks out of books you're partway through. Tap a spine to lift it out. For very big libraries, Grid and List load faster.</p>`;
   return {title: 'Library', actions: `<button class="ib hide-sm" data-act="select" aria-label="Select books">${ico('check')}</button>`, body};
 };
-const tile = b => `<button class="tile" data-book="${b.id}" aria-label="${esc(b.t)} by ${esc(b.a)}"><div class="cvw">${cover(b)}${b.prog === 1 ? `<span class="badge pill ok">${ico('check', 12)}Read</span>` : ''}</div><b>${esc(b.t)}</b><small>${esc(b.a)}</small>${b.prog > 0 && b.prog < 1 ? `<div class="bar"><i style="width:${b.prog * 100}%"></i></div>` : ''}</button>`;
+const tile = b => `<button class="tile" data-book="${b.id}" aria-label="${esc(b.t)} by ${esc(b.a)}"><div class="cvw">${cover(b)}${b.prog === 1 ? `<span class="badge pill ok">${ico('check', 12)}Read</span>` : b.isNew ? '<span class="badge pill new">New</span>' : ''}</div><b>${esc(b.t)}</b><small>${esc(b.a)}</small>${b.prog > 0 && b.prog < 1 ? `<div class="bar"><i style="width:${b.prog * 100}%"></i></div>` : ''}</button>`;
 function filtersSheet() {
   const f = S.lib.f;
   const chipset = (k, opts) => `<div class="chips">${opts.map(v => { const val = Array.isArray(v) ? v[0] : v, l = Array.isArray(v) ? v[1] : v; return `<button class="chip ${f[k].includes(val) ? 'on' : ''}" data-f="${k}" data-v="${val}">${l}</button>`; }).join('')}</div>`;
