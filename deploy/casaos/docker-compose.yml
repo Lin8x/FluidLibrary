@@ -1,0 +1,19 @@
+name: fluidlibrary
+services:
+  fluidlibrary:
+    image: ghcr.io/lin8x/fluidlibrary:latest
+    restart: unless-stopped
+    ports: ["8080:8080"]
+    volumes: ["/DATA/AppData/fluidlibrary:/data"]
+    environment: { FL_INVITE: "" }
+x-casaos:
+  architectures: [amd64, arm64]
+  main: fluidlibrary
+  category: Media
+  author: Lin8x
+  developer: Lin8x
+  icon: https://raw.githubusercontent.com/Lin8x/FluidLibrary/main/docs/images/logo.png
+  tagline: { en_us: Your ebook library and reader, private and offline }
+  description: { en_us: Sync server and web app for FluidLibrary. Your data is encrypted on your devices; the server can't read it. }
+  title: { en_us: FluidLibrary }
+  port_map: "8080"

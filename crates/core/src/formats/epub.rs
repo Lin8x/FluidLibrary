@@ -142,7 +142,10 @@ impl Epub {
         let mut items: HashMap<String, (String, String, String)> = HashMap::new(); // id -> (path, media, props)
         for tok in t.iter().filter(|x| x.is_start("item")) {
             if let (Some(id), Some(href)) = (tok.attr("id"), tok.attr("href")) {
-                items.insert(id.to_string(), (join(&opf_path, href), tok.attr("media-type").unwrap_or("").to_string(), tok.attr("properties").unwrap_or("").to_string()));
+                items.insert(
+                    id.to_string(),
+                    (join(&opf_path, href), tok.attr("media-type").unwrap_or("").to_string(), tok.attr("properties").unwrap_or("").to_string()),
+                );
             }
         }
         info.cover = items
@@ -187,7 +190,12 @@ impl Epub {
                             if let Some(href) = tok.attr("href") {
                                 let path = join(nav, href);
                                 if let Some(&ch) = index.get(path.as_str()) {
-                                    toc.push(TocItem { title: text_of(&nt, i), chapter: ch, anchor: href.split_once('#').map(|x| x.1.to_string()).unwrap_or_default(), depth: depth.saturating_sub(1) });
+                                    toc.push(TocItem {
+                                        title: text_of(&nt, i),
+                                        chapter: ch,
+                                        anchor: href.split_once('#').map(|x| x.1.to_string()).unwrap_or_default(),
+                                        depth: depth.saturating_sub(1),
+                                    });
                                 }
                             }
                         }
@@ -197,7 +205,13 @@ impl Epub {
             }
         }
         if toc.is_empty() {
-            let ncx = t.iter().find(|x| x.is_start("spine")).and_then(|s| s.attr("toc")).and_then(|id| items.get(id)).map(|x| x.0.clone()).or_else(|| items.values().find(|(_, m, _)| m == "application/x-dtbncx+xml").map(|x| x.0.clone()));
+            let ncx = t
+                .iter()
+                .find(|x| x.is_start("spine"))
+                .and_then(|s| s.attr("toc"))
+                .and_then(|id| items.get(id))
+                .map(|x| x.0.clone())
+                .or_else(|| items.values().find(|(_, m, _)| m == "application/x-dtbncx+xml").map(|x| x.0.clone()));
             if let Some(ncx) = ncx {
                 if let Ok(src) = z.read_string(&ncx) {
                     let nt = tokens(&src);
@@ -212,7 +226,12 @@ impl Epub {
                                 if let Some(src) = tok.attr("src") {
                                     let path = join(&ncx, src);
                                     if let Some(&ch) = index.get(path.as_str()) {
-                                        toc.push(TocItem { title: title.clone(), chapter: ch, anchor: src.split_once('#').map(|x| x.1.to_string()).unwrap_or_default(), depth: depth.saturating_sub(1) });
+                                        toc.push(TocItem {
+                                            title: title.clone(),
+                                            chapter: ch,
+                                            anchor: src.split_once('#').map(|x| x.1.to_string()).unwrap_or_default(),
+                                            depth: depth.saturating_sub(1),
+                                        });
                                     }
                                 }
                             }

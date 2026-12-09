@@ -8,10 +8,14 @@
 //!   chapters and pictures). PDFs are rendered by the web layer.
 //! * [`store`] and [`sync`]: the replicated store and end-to-end encrypted sync.
 
+#![allow(clippy::needless_range_loop, clippy::inconsistent_digit_grouping, clippy::field_reassign_with_default, clippy::chunks_exact_to_as_chunks)]
+
 pub mod app;
 pub mod crypto;
+pub mod date;
 pub mod formats;
 pub mod hlc;
+pub mod schedule;
 pub mod store;
 pub mod sync;
 pub mod zip;

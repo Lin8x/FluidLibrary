@@ -68,7 +68,8 @@ impl App {
             Some(b) if !b.is_empty() => {
                 let z = if crate::crypto::is_envelope(b) {
                     let k = key.ok_or("This library is locked with a device key that's missing")?;
-                    crate::crypto::open(&crate::crypto::subkey(&k, "library file"), b, FILE_CONTEXT).map_err(|_| "The library file couldn't be decrypted with this device's key")?
+                    crate::crypto::open(&crate::crypto::subkey(&k, "library file"), b, FILE_CONTEXT)
+                        .map_err(|_| "The library file couldn't be decrypted with this device's key")?
                 } else {
                     b.to_vec()
                 };
@@ -158,7 +159,8 @@ impl App {
                 // The book and everything that belongs to it.
                 let id = s(a, "id").to_string();
                 for k in ["hl", "bm", "ink", "session"] {
-                    let ids: Vec<String> = self.st.store.live(k).filter(|(_, e)| e.fields.get("book").is_some_and(|f| f.value == json!(id))).map(|(i, _)| i.clone()).collect();
+                    let ids: Vec<String> =
+                        self.st.store.live(k).filter(|(_, e)| e.fields.get("book").is_some_and(|f| f.value == json!(id))).map(|(i, _)| i.clone()).collect();
                     for i in ids {
                         self.st.store.delete(now, k, &i);
                     }
@@ -194,7 +196,8 @@ impl App {
                 p.insert("locator".into(), a.get("locator").cloned().unwrap_or(Value::Null));
                 p.insert("progress".into(), json!((frac * 10_000.0).round() / 10_000.0));
                 p.insert("last".into(), json!(now));
-                let status = self.st.store.get("book", &id).and_then(|e| e.fields.get("status")).and_then(|f| f.value.as_str().map(str::to_string)).unwrap_or_default();
+                let status =
+                    self.st.store.get("book", &id).and_then(|e| e.fields.get("status")).and_then(|f| f.value.as_str().map(str::to_string)).unwrap_or_default();
                 if status == "unread" || status == "wish" {
                     p.insert("status".into(), json!("reading"));
                 }
@@ -320,7 +323,7 @@ impl App {
 
     /// Reading time and progress. `tz` is the local offset from UTC in minutes.
     fn stats(&self, now: u64, tz: i64) -> Value {
-        let day = |ms: u64| ((ms as i64 + tz * 60_000).div_euclid(86_400_000)) as i64;
+        let day = |ms: u64| (ms as i64 + tz * 60_000).div_euclid(86_400_000);
         let today = day(now);
         let mut per_day: std::collections::BTreeMap<i64, f64> = Default::default();
         let mut words_total = 0u64;
@@ -388,7 +391,11 @@ impl App {
 
     fn export_notes(&self, book: &str) -> String {
         let t = self.field("book", book, "title").and_then(|v| v.as_str()).unwrap_or("Untitled");
-        let au = self.field("book", book, "authors").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join(", ")).unwrap_or_default();
+        let au = self
+            .field("book", book, "authors")
+            .and_then(|v| v.as_array())
+            .map(|a| a.iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join(", "))
+            .unwrap_or_default();
         let mut hs: Vec<Value> = self.st.store.list_json("hl").into_iter().filter(|h| h.get("book").and_then(|b| b.as_str()) == Some(book)).collect();
         hs.sort_by(|a, b| {
             let k = |h: &Value| (h.get("chapter").and_then(|c| c.as_u64()).unwrap_or(0), h.get("start").and_then(|c| c.as_u64()).unwrap_or(0));
@@ -453,7 +460,11 @@ mod tests {
         let id = r["id"].as_str().unwrap().to_string();
         assert_eq!(call(&mut app, "add_book", json!({"now": 1001, "hash": "abc", "book": {}}))["duplicate"], json!(true));
         call(&mut app, "progress", json!({"now": 2000, "id": id, "fraction": 0.25, "locator": {"chapter": 2, "word": 140}}));
-        call(&mut app, "put", json!({"now": 2100, "kind": "hl", "patch": {"book": id, "chapter": 2, "start": 10, "text": "The tide came in", "note": "lovely"}}));
+        call(
+            &mut app,
+            "put",
+            json!({"now": 2100, "kind": "hl", "patch": {"book": id, "chapter": 2, "start": 10, "text": "The tide came in", "note": "lovely"}}),
+        );
         call(&mut app, "put", json!({"now": 2200, "kind": "session", "patch": {"book": id, "start": 2000, "minutes": 12, "words": 2400}}));
         let data = app.take_data().unwrap();
         assert!(crate::crypto::is_envelope(&data));

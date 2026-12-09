@@ -19,7 +19,8 @@ impl Tok {
         matches!(self, Tok::Start { name, .. } if name.eq_ignore_ascii_case(n))
     }
     pub fn is_end(&self, n: &str) -> bool {
-        matches!(self, Tok::End { name } if name.eq_ignore_ascii_case(n)) || matches!(self, Tok::Start { name, empty: true, .. } if name.eq_ignore_ascii_case(n))
+        matches!(self, Tok::End { name } if name.eq_ignore_ascii_case(n))
+            || matches!(self, Tok::Start { name, empty: true, .. } if name.eq_ignore_ascii_case(n))
     }
 }
 

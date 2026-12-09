@@ -1,0 +1,10 @@
+# TrueNAS SCALE "Custom App" (Apps → Discover → Custom App → Install via YAML)
+services:
+  fluidlibrary:
+    image: ghcr.io/lin8x/fluidlibrary:latest
+    restart: unless-stopped
+    ports: ["8080:8080"]
+    volumes: ["/mnt/tank/apps/fluidlibrary:/data"]
+    environment:
+      FL_INVITE: ""
+      FL_TRUST_PROXY: "false"

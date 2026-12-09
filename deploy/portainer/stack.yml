@@ -1,0 +1,31 @@
+# FluidLibrary server: `docker compose up -d`, then open http://localhost:8080
+# Put it behind HTTPS before using it from other devices (docs/self-hosting.md).
+services:
+  fluidlibrary:
+    image: ghcr.io/lin8x/fluidlibrary:latest
+    container_name: fluidlibrary
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - fluidlibrary-data:/data
+      # Optional: rclone config for backup destinations (SFTP, SMB, Google Drive...)
+      # - ./rclone.conf:/config/rclone.conf:ro
+      # Optional: lets "Update now" in the app pull and restart this container
+      # - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      FL_INVITE: ""            # require this code for every device after the first
+      FL_TRUST_PROXY: "false"  # "true" when behind Caddy/nginx/Traefik
+      FL_METRICS: "false"      # Prometheus metrics at /metrics
+      FL_LOG: "info"
+      FL_LOG_FORMAT: "text"    # or "json"
+      # FL_RCLONE_CONFIG: /config/rclone.conf
+      # FL_BACKUP_REMOTE: "b2:my-bucket/fluidlibrary"
+      # FL_BACKUP_CRON: "0 3 * * *"
+      FL_SELF_UPDATE: "false"
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+volumes:
+  fluidlibrary-data:

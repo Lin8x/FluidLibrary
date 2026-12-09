@@ -32,8 +32,11 @@ impl Fb2 {
                 Tok::Start { name, .. } if in_title_info => match name.as_str() {
                     "book-title" => info.title = text_of(&t, i),
                     "author" => {
-                        let part = |n: &str| t[i..].iter().take_while(|x| !x.is_end("author")).position(|x| x.is_start(n)).map(|p| text_of(&t, i + p)).unwrap_or_default();
-                        let a = [part("first-name"), part("middle-name"), part("last-name")].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" ");
+                        let part = |n: &str| {
+                            t[i..].iter().take_while(|x| !x.is_end("author")).position(|x| x.is_start(n)).map(|p| text_of(&t, i + p)).unwrap_or_default()
+                        };
+                        let a =
+                            [part("first-name"), part("middle-name"), part("last-name")].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" ");
                         if !a.is_empty() {
                             info.authors.push(a);
                         }
