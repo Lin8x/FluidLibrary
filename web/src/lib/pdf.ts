@@ -19,7 +19,7 @@ export async function openPdf(hash: string, bytes: () => Promise<Uint8Array>): P
     if (docs.size > 2) {
       const [k, v] = docs.entries().next().value!;
       docs.delete(k);
-      v.then((x: any) => x.destroy()).catch(() => {});
+      v.then((x: any) => (x.loadingTask ?? x).destroy()).catch(() => {});
     }
   }
   return d;
@@ -69,7 +69,8 @@ export async function pageText(doc: any, n: number): Promise<string[]> {
 /** Title, author, page count, whether it has text, and a cover picture. */
 export async function pdfInfo(bytes: Uint8Array): Promise<{ title: string; authors: string[]; pages: number; hasText: boolean; cover: Blob | null; words: number; year?: number; subjects: string[] }> {
   const m = await pdfjs();
-  const doc = await m.getDocument({ data: bytes.slice() } as any).promise;
+  const task = m.getDocument({ data: bytes.slice() } as any);
+  const doc = await task.promise;
   try {
     const meta: any = await doc.getMetadata().catch(() => ({}));
     const info = meta?.info ?? {};
@@ -97,6 +98,6 @@ export async function pdfInfo(bytes: Uint8Array): Promise<{ title: string; autho
       subjects: String(info.Keywords ?? "").split(/[,;]/).map((s) => s.trim()).filter(Boolean).slice(0, 8),
     };
   } finally {
-    doc.destroy();
+    void task.destroy();
   }
 }
