@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FluidLibrary mockup</title>
+<meta name="claude:search" content="A clickable prototype of FluidLibrary, an ebook reader and library app. Browse a 3D bookshelf of colored spines, pull a book out to see its cover and back-cover blurb, open it into a reader with page curls, read-aloud and focus modes, design printable bookmarks, share books, and check reading stats. Similar to an e-reader app such as a Kindle or Calibre library.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Atkinson+Hyperlegible:wght@400;700&family=Playfair+Display:wght@700;900&family=Bebas+Neue&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app" id="app">
+  <nav class="rail" aria-label="Main">
+    <div class="brand" aria-hidden="true"><svg viewBox="0 0 32 32"><rect x="5" y="6" width="6" height="21" rx="1.5" fill="currentColor"/><rect x="13" y="4" width="5" height="23" rx="1.5" fill="currentColor" opacity=".7"/><rect x="20" y="8" width="7" height="19" rx="1.5" transform="rotate(-12 23 17)" fill="currentColor" opacity=".45"/></svg></div>
+    <a href="#library" data-nav="library"><svg viewBox="0 0 24 24"><path d="M4 4h4v16H4zM10 4h3v16h-3zM15.5 5.2l3-.8 3.6 14.6-3 .8z"/></svg><span>Library</span></a>
+    <a href="#stats" data-nav="stats"><svg viewBox="0 0 24 24"><path d="M4 20V10h3v10zM10.5 20V4h3v16zM17 20v-7h3v7z"/></svg><span>Stats</span></a>
+    <a href="#study" data-nav="study"><svg viewBox="0 0 24 24"><path d="M3 6h13v12H3zM8 3h13v12h-2V5H8z"/></svg><span>Study</span></a>
+    <a href="#bookmarks" data-nav="bookmarks"><svg viewBox="0 0 24 24"><path d="M7 3h10v18l-5-4-5 4z"/></svg><span>Bookmarks</span></a>
+    <a href="#prefs" data-nav="prefs"><svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM10.6 2h2.8l.5 2.6 1.9.8 2.2-1.5 2 2-1.5 2.2.8 1.9 2.6.5v2.8l-2.6.5-.8 1.9 1.5 2.2-2 2-2.2-1.5-1.9.8-.5 2.6h-2.8l-.5-2.6-1.9-.8-2.2 1.5-2-2 1.5-2.2-.8-1.9L2 13.4v-2.8l2.6-.5.8-1.9-1.5-2.2 2-2 2.2 1.5 1.9-.8z" fill-rule="evenodd"/></svg><span>Settings</span></a>
+  </nav>
+  <main id="view" tabindex="-1"></main>
+</div>
+
+<div id="stage" class="stage" hidden></div>
+<div id="sheet" class="sheet-wrap" hidden></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<details class="demo" id="demo">
+  <summary>Mockup states</summary>
+  <p class="muted">Simulated, not real data.</p>
+  <div class="seg" role="group" aria-label="Library state">
+    <button data-state="normal" class="on">Normal</button>
+    <button data-state="empty">Empty</button>
+    <button data-state="loading">Importing</button>
+    <button data-state="error">Sync error</button>
+  </div>
+</details>
+
+<script src="app.js"></script>
+</body>
+</html>
