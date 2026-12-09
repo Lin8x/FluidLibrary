@@ -1728,27 +1728,116 @@ function fakePick() {
   const tick = () => { if (!ov.isConnected) return; if (k > 0) els[k - 1].classList.replace('run', 'done'); if (k < els.length) { els[k].classList.add('run'); k++; setTimeout(tick, animOn() ? 520 : 150); } else setTimeout(() => ov.isConnected && reviewImport(ov, smp), 250); };
   tick();
 }
+const META_SRC = {openlibrary: 'Open Library', google: 'Google Books', isbn: 'ISBN lookup'};
+const LANGS = ['English', 'Spanish', 'French', 'German', 'Japanese', 'Other'];
+// Review screen after a file is added: edit anything, and check the details online before adding.
 function reviewImport(prev, smp) {
   closeOv(prev);
   const id = 900 + S.imported.length;
   const b = Object.assign({}, books[0], {id, t: smp.t, a: smp.a, c: smp.c, pages: smp.pages, prog: 0, rating: 0, genre: smp.genre, series: smp.series, fmt: smp.fmt, drm: false, pub: smp.pub, year: smp.year, moods: smp.moods, sf: smp.sf, blurb: smp.blurb, audio: false,
-    size: smp.mb + ' MB', words: smp.pages * 270, added: new Date(), last: null, tags: [smp.genre.toLowerCase(), 'new', ...smp.moods], path: '~/Books/' + smp.a.split(' ').pop() + '/' + smp.file, src: 'From the book file, checked on Open Library', isbn: '978-1-' + (480000 + id * 37) + '-' + (id % 9) + '-' + (id % 7), isNew: true});
-  const ov = sheet('Check the details', `<div class="imprev"><div class="ic">${cover(b)}</div><div class="grow" style="display:grid;gap:8px">
-      <label class="fl"><span>Title</span><input type="text" value="${esc(b.t)}" data-imp="t"></label><label class="fl"><span>Author</span><input type="text" value="${esc(b.a)}" data-imp="a"></label>
+    size: smp.mb + ' MB', words: smp.pages * 270, added: new Date(), last: null, tags: [smp.genre.toLowerCase(), 'new', ...smp.moods], path: '~/Books/' + smp.a.split(' ').pop() + '/' + smp.file, src: 'From the book file', isbn: '978-1-' + (480000 + id * 37) + '-' + (id % 9) + '-' + (id % 7), lang: 'English', isNew: true});
+  // where each detail came from: the file, an online source, or you
+  b._src = {t: 'file', a: 'file', blurb: 'file', series: smp.series ? 'file' : null, pub: 'online', year: 'online', pages: 'online', isbn: 'file', c: 'file'};
+  // book files often store the author as "Last, First"; an online check fixes that
+  const nm = smp.a.split(' '); b.a = nm.length > 1 ? nm[nm.length - 1] + ', ' + nm.slice(0, -1).join(' ') : smp.a; b._realA = smp.a;
+  b._file = {t: smp.t, a: b.a, blurb: smp.blurb};
+  b._status = 'unread';
+  const ov = sheet('Check the details', '<div id="impb"></div>', {foot: `<button class="btn" data-impadd="read">${ico('book', 18)}Add and start reading</button><button class="btn pri" data-impadd="add">Add to library</button>`});
+  const srcTag = k => { const v = b._src[k]; return v ? `<small class="srct ${v === 'you' ? 'you' : v === 'file' ? '' : 'on'}">${v === 'file' ? 'from the file' : v === 'you' ? 'edited by you' : v === 'online' ? 'from ' + META_SRC[S.prefs.metaSrc || 'openlibrary'] : 'from ' + v}</small>` : ''; };
+  const sync = () => $$('[data-imp]', ov).forEach(i => {
+    const k = i.dataset.imp, v = i.value;
+    if (k === 'status') b._status = v;
+    else if (k === 'series') b.series = v.trim() ? [v.trim(), (b.series && b.series[1]) || 1] : null;
+    else if (k === 'sno') { if (b.series) b.series[1] = +v || 1; }
+    else if (k === 'year' || k === 'pages') b[k] = +v || b[k];
+    else if (k === 'tagstr') b.tags = v.split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+    else b[k] = v;
+  });
+  const draw = () => {
+    const online = Object.values(b._src).some(v => v && v !== 'file' && v !== 'you');
+    $('#impb', ov).innerHTML = `<div class="imprev"><div class="ic">${cover(b)}${b._hiCover ? '<span class="pill hi">HD cover</span>' : ''}</div><div class="grow" style="display:grid;gap:8px">
+      <label class="fl"><span>Title ${srcTag('t')}</span><input type="text" value="${esc(b.t)}" data-imp="t"></label><label class="fl"><span>Author ${srcTag('a')}</span><input type="text" value="${esc(b.a)}" data-imp="a"></label>
       <div class="pills">${b.series ? `<span class="pill">${esc(b.series[0])} #${b.series[1]}</span>` : ''}<span class="pill">${b.fmt}</span><span class="pill">${b.pages} pages</span><span class="pill">${b.year}</span><span class="pill" style="color:var(--ok)">${ico('check', 14)}No DRM</span></div></div></div>
-    <label class="fl"><span>Description <small class="muted">from the book file</small></span><textarea rows="4" data-imp="blurb">${esc(b.blurb)}</textarea></label>
-    <div class="row"><span class="grow">Category</span><select data-imp="genre" style="width:auto">${[...new Set(books.map(x => x.genre).concat(b.genre))].map(g => `<option ${g === b.genre ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select></div>
-    <div class="row"><span class="grow">Put it on</span><select data-imp="status" style="width:auto"><option value="unread">Not started</option><option value="reading">Currently reading</option><option value="wish">Wishlist</option><option value="finished">Finished</option></select></div>
-    <p class="xs muted">The file is copied into your library folder and stays on this device. Nothing you type here is replaced by online details later unless you say so.</p>`,
-    {foot: `<button class="btn" data-impadd="read">${ico('book', 18)}Add and start reading</button><button class="btn pri" data-impadd="add">Add to library</button>`});
+      <div class="metacard ${online ? 'ok' : ''}">${ico('globe', 20)}<span class="grow"><b>${b._checked ? 'Checked on ' + META_SRC[b._checked] : 'Details from the file, plus a quick ISBN match'}</b><small>${b._checked ? 'You picked which details to use. Look again any time.' : 'Search online to fill gaps, fix a wrong title or get a better cover. You pick what changes.'}</small></span><button class="btn sm ${b._checked ? 'ghost' : 'pri'}" data-impmeta>${ico('search', 16)}${b._checked ? 'Search again' : 'Check online'}</button></div>
+      <label class="fl"><span>Description ${srcTag('blurb')}</span><textarea rows="4" data-imp="blurb">${esc(b.blurb)}</textarea></label>
+      <details class="impmore"><summary>More details <small class="muted">series, publisher, year, ISBN, language, tags</small></summary>
+        <div class="impgrid">
+          <label class="fl wide"><span>Series ${srcTag('series')}</span><input type="text" value="${esc(b.series ? b.series[0] : '')}" placeholder="Not part of a series" data-imp="series"></label>
+          <label class="fl"><span>Number</span><input type="number" min="1" value="${b.series ? b.series[1] : ''}" data-imp="sno"></label>
+          <label class="fl wide"><span>Publisher ${srcTag('pub')}</span><input type="text" value="${esc(b.pub)}" data-imp="pub"></label>
+          <label class="fl"><span>Year ${srcTag('year')}</span><input type="number" value="${b.year}" data-imp="year"></label>
+          <label class="fl"><span>Pages ${srcTag('pages')}</span><input type="number" value="${b.pages}" data-imp="pages"></label>
+          <label class="fl wide"><span>ISBN ${srcTag('isbn')}</span><input type="text" value="${esc(b.isbn)}" data-imp="isbn"></label>
+          <label class="fl"><span>Language</span><select data-imp="lang">${LANGS.map(l => `<option ${l === b.lang ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          <label class="fl full"><span>Tags <small class="muted">separate with commas</small></span><input type="text" value="${esc(b.tags.filter(t => t !== 'new').join(', '))}" data-imp="tagstr"></label>
+        </div></details>
+      <div class="row"><span class="grow">Category</span><select data-imp="genre" style="width:auto">${[...new Set(books.map(x => x.genre).concat(b.genre))].map(g => `<option ${g === b.genre ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select></div>
+      <div class="row"><span class="grow">Put it on</span><select data-imp="status" style="width:auto">${[['unread','Not started'],['reading','Currently reading'],['wish','Wishlist'],['finished','Finished']].map(([v, l]) => `<option value="${v}" ${b._status === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <p class="xs muted">The file is copied into your library folder and stays on this device. A search only sends the title, author or ISBN.</p>`;
+  };
+  draw();
+  ov.addEventListener('input', e => { const k = e.target.dataset.imp; if (k && b._src[k] !== undefined && k !== 'status') { b._src[k] = 'you'; const t = e.target.closest('.fl'); const st = t && t.querySelector('.srct'); if (st) { st.className = 'srct you'; st.textContent = 'edited by you'; } } });
+  ov.addEventListener('click', e => { if (e.target.closest('[data-impmeta]')) { sync(); metaSearch(b, () => draw()); } });
   ov.querySelector('.foot').onclick = e => {
     const btn = e.target.closest('[data-impadd]'); if (!btn) return;
-    $$('[data-imp]', ov).forEach(i => { const k = i.dataset.imp; if (k === 'status') { const v = i.value; if (v === 'reading') b.prog = .01; if (v === 'finished') { b.prog = 1; b.last = new Date(); } if (v === 'wish') b.wish = true; } else b[k] = i.value; });
-    b.tags[0] = b.genre.toLowerCase();
+    sync(); const v = b._status;
+    if (v === 'reading') b.prog = .01; if (v === 'finished') { b.prog = 1; b.last = new Date(); } if (v === 'wish') b.wish = true;
+    b.tags = [b.genre.toLowerCase(), 'new', ...b.tags.filter(t => t !== 'new' && t !== b.genre.toLowerCase())];
+    b.src = b._checked ? 'From the book file, checked on ' + META_SRC[b._checked] : 'From the book file';
     S.imported.push(b); if (S.demo === 'empty') S.demo = 'normal'; mk(); closeOv(ov);
     if (btn.dataset.impadd === 'read') { go('book-' + id); setTimeout(() => openReader(b), 60); toast(`“${b.t}” added. Enjoy!`); }
     else { go('book-' + id); toast(`“${b.t}” added to your library`, 'Show on shelf', () => { S.lib.layout = 'shelf'; S.lib.sv = 'all'; go('library'); }); }
   };
+}
+// Online lookup (simulated): search a source, pick the right match, then tick which details to use.
+function metaSearch(b, done) {
+  let src = S.prefs.metaSrc || 'openlibrary', q = b.t + ' ' + b.a, pick = null;
+  const ov = sheet('Find details online', '<div id="msb"></div>', {center: true});
+  ov.classList.add('metaov');
+  const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = c => Math.max(0, Math.min(255, Math.round(c * k))); return '#' + [n >> 16, n >> 8 & 255, n & 255].map(f).map(x => x.toString(16).padStart(2, '0')).join(''); };
+  const extra = {openlibrary: ' Includes a map of the harbor city and a short afterword from the author.', google: ' A story about maps, memory and the places we choose to stay.', isbn: ''};
+  const cands = () => {
+    const isbn = src === 'isbn';
+    const best = {t: b.t, a: b._realA || b.a, series: b.series || (b.t.length > 12 ? null : null), pub: b.pub, year: b.year, pages: b.pages + (src === 'google' ? 4 : 0), isbn: b.isbn, lang: 'English', blurb: b.blurb + (extra[src] || ''), tags: [b.genre.toLowerCase(), ...(b.moods || []), 'fiction'].slice(0, 4), c: [shade(b.c[0], 1.08), shade(b.c[1], 1.08), b.c[2]], hi: true, score: isbn ? 100 : 96, why: isbn ? 'Same ISBN as the file' : 'Title, author and ISBN match'};
+    if (isbn) return [best];
+    return [best,
+      Object.assign({}, best, {pub: b.pub + ' (paperback)', year: b.year + 1, pages: b.pages + 14, isbn: b.isbn.replace(/\d$/, d => (+d + 3) % 10), c: [shade(b.c[0], .8), shade(b.c[1], .9), b.c[2]], hi: false, score: 81, why: 'Same book, a different edition'}),
+      Object.assign({}, best, {t: b.t + ': A Companion', a: b._realA || b.a, pub: 'Fan Atlas Press', year: b.year + 2, pages: 96, blurb: 'Notes, maps and essays about ' + b.t + '.', isbn: '979-8-' + (300000 + b.id) + '-11-2', c: ['#3d4354', '#646c82', '#ffffff'], hi: false, score: 42, why: 'Only the title is close'})];
+  };
+  const resHTML = () => `<div class="brtools"><label class="search">${ico('search', 18)}<input id="mq" type="search" value="${esc(src === 'isbn' ? b.isbn : q)}" aria-label="${src === 'isbn' ? 'ISBN' : 'Title and author'}" placeholder="${src === 'isbn' ? 'ISBN' : 'Title and author'}"></label><button class="btn sm" data-mgo>Search</button></div>
+    <div class="seg wide" role="group" aria-label="Where to look">${Object.entries(META_SRC).map(([k, l]) => `<button type="button" data-msrc="${k}" class="${src === k ? 'on' : ''}" aria-pressed="${src === k}">${l}</button>`).join('')}</div>
+    <div id="mres"><div class="msearching"><span class="spin"></span>Searching ${META_SRC[src]}…</div></div>
+    <p class="xs muted" style="margin-top:12px">Only what's in the search box is sent. Change the default source in Settings › Library &amp; import.</p>`;
+  const list = () => { const L = cands(); $('#mres', ov).innerHTML = `<p class="sm muted" style="margin:10px 0 6px">${L.length} result${L.length > 1 ? 's' : ''} on ${META_SRC[src]}</p>` + L.map((c, i) => `<button class="mcand" data-mpick="${i}">${cover(Object.assign({}, b, {t: c.t, a: c.a, c: c.c}), 'xs')}<span class="grow"><b>${esc(c.t)}</b><small>${esc(c.a)} · ${esc(c.pub)} · ${c.year} · ${c.pages} pages</small><small>${esc(c.why)}</small></span><span class="mscore ${c.score > 90 ? 'hi' : c.score > 70 ? 'mid' : ''}">${i === 0 ? 'Best match' : c.score + '% match'}</span></button>`).join(''); };
+  const search = () => { $('#msb', ov).innerHTML = resHTML(); setTimeout(() => ov.isConnected && $('#mres', ov) && list(), animOn() ? 650 : 150); };
+  const FIELDS = [['t', 'Title'], ['a', 'Author'], ['series', 'Series'], ['c', 'Cover'], ['blurb', 'Description'], ['pub', 'Publisher'], ['year', 'Year'], ['pages', 'Pages'], ['isbn', 'ISBN'], ['lang', 'Language'], ['tags', 'Subjects']];
+  const show = (k, v) => k === 'series' ? (v ? v[0] + ' #' + v[1] : 'None') : k === 'c' ? '' : k === 'tags' ? v.join(', ') : k === 'blurb' ? (String(v).length > 90 ? '…' + String(v).slice(-90) : v) : String(v);
+  const compare = c => {
+    pick = c;
+    $('#msb', ov).innerHTML = `<button class="btn sm ghost" data-mback>${ico('chevl', 16)}Back to results</button>
+      <p class="sm muted" style="margin:10px 0 4px">Tick what to use from ${META_SRC[src]}. Anything you typed yourself starts unticked.</p>
+      <div class="mcmp">${FIELDS.map(([k, l]) => {
+        const now = k === 'c' ? null : b[k], nw = c[k], same = k === 'c' ? !c.hi : JSON.stringify(now) === JSON.stringify(nw), mine = b._src[k] === 'you';
+        return `<label class="row mrow ${same ? 'same' : ''}"><input type="checkbox" data-mf="${k}" ${same || mine ? '' : 'checked'} ${same ? 'disabled' : ''}><span class="grow"><b>${l}</b>${mine ? ' <span class="pill warn">You typed this</span>' : ''}${same ? '<small>Same as now</small>' : k === 'c' ? `<span class="mcov">${cover(b, 'xs')}${ico('chevr', 16)}${cover(Object.assign({}, b, {c: c.c}), 'xs')}<small>Higher resolution cover, 1600 × 2400</small></span>` : `<small class="mnow">Now: ${esc(show(k, now))}</small><small class="mnew">New: ${esc(show(k, nw))}</small>`}</span></label>`;
+      }).join('')}</div>
+      <div class="mfoot"><button class="btn ghost" data-mnone>Keep everything</button><button class="btn pri" data-mapply>Use ticked details</button></div>`;
+  };
+  ov.addEventListener('click', e => {
+    const t = e.target;
+    if (t.closest('[data-msrc]')) { src = t.closest('[data-msrc]').dataset.msrc; return search(); }
+    if (t.closest('[data-mgo]')) { const v = $('#mq', ov).value.trim(); if (src === 'isbn') b.isbn = v || b.isbn; else q = v || q; return search(); }
+    if (t.closest('[data-mpick]')) return compare(cands()[+t.closest('[data-mpick]').dataset.mpick]);
+    if (t.closest('[data-mback]')) return search();
+    if (t.closest('[data-mnone]')) { closeOv(ov); b._checked = src; done(); return toast('Kept your details'); }
+    if (t.closest('[data-mapply]')) {
+      const ks = $$('[data-mf]', ov).filter(x => x.checked).map(x => x.dataset.mf);
+      ks.forEach(k => { if (k === 'c') { b.c = pick.c; b._hiCover = true; } else b[k] = Array.isArray(pick[k]) ? pick[k].slice() : pick[k]; b._src[k] = META_SRC[src]; });
+      b._checked = src; closeOv(ov); done();
+      toast(ks.length ? `Updated ${ks.length} detail${ks.length > 1 ? 's' : ''} from ${META_SRC[src]}` : 'Nothing changed');
+    }
+  });
+  ov.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'mq') { e.preventDefault(); $('[data-mgo]', ov).click(); } });
+  search();
 }
 function importFiles(files) {
   const names = [...files].map(f => f.name); while ($('#layer > .ov')) closeOv();
