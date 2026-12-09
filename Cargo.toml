@@ -1,14 +1,13 @@
 [workspace]
 resolver = "2"
-members = ["crates/core", "crates/wasm", "crates/cli", "server", "apps/desktop/src-tauri", "apps/desktop/plugins/flnative"]
-default-members = ["crates/core", "crates/cli", "server"]
+members = ["crates/core", "crates/wasm", "server", "apps/desktop/src-tauri", "apps/desktop/plugins/flnative"]
+default-members = ["crates/core", "server"]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
 license = "Apache-2.0"
 repository = "https://github.com/Lin8x/FluidLibrary"
-rust-version = "1.89"
 
 [workspace.dependencies]
 fluidlibrary-core = { path = "crates/core" }

@@ -1,0 +1,116 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "FluidLibrary",
+  "mainBinaryName": "fluidlibrary",
+  "identifier": "io.github.lin8x.fluidlibrary",
+  "build": {
+    "frontendDist": "../../../web/dist",
+    "devUrl": "http://localhost:5173",
+    "beforeDevCommand": {
+      "script": "pnpm run dev",
+      "cwd": "../../../web"
+    },
+    "beforeBuildCommand": {
+      "script": "pnpm run build",
+      "cwd": "../../../web"
+    }
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "FluidLibrary",
+        "width": 1180,
+        "height": 780,
+        "minWidth": 380,
+        "minHeight": 520,
+        "transparent": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: asset: https:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self' ipc: http://ipc.localhost https:; object-src 'none'; base-uri 'self'",
+      "freezePrototype": true
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "deb",
+      "rpm",
+      "appimage",
+      "nsis",
+      "msi"
+    ],
+    "createUpdaterArtifacts": true,
+    "category": "Education",
+    "shortDescription": "Your ebook library and reader",
+    "longDescription": "Read EPUB, PDF, comics (CBZ), FB2 and TXT books with highlights, notes, bookmarks, read-aloud and themes. Private and offline, with optional end-to-end encrypted sync through your own server.",
+    "copyright": "Copyright 2026 Lin8x",
+    "license": "Apache-2.0",
+    "homepage": "https://github.com/Lin8x/FluidLibrary",
+    "publisher": "Lin8x",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "linux": {
+      "deb": {
+        "desktopTemplate": null,
+        "section": "text"
+      },
+      "appimage": {
+        "bundleMediaFramework": false
+      }
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      },
+      "wix": {
+        "language": "en-US"
+      }
+    },
+    "android": {
+      "minSdkVersion": 26
+    },
+    "fileAssociations": [
+      {
+        "ext": [
+          "epub"
+        ],
+        "mimeType": "application/epub+zip",
+        "name": "EPUB book",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "cbz"
+        ],
+        "mimeType": "application/vnd.comicbook+zip",
+        "name": "Comic book",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "fb2"
+        ],
+        "mimeType": "application/x-fictionbook+xml",
+        "name": "FictionBook",
+        "role": "Viewer"
+      }
+    ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDdDNjUxMUNFNTEwMzUxNkYKUldSdlVRTlJ6aEZsZkZsOHVabGM5b3g1Sm1TdXFaaWs5V2VPd3NnMnJ6Qy9zNi9FSDhNUnVZaVAK",
+      "endpoints": [
+        "https://github.com/Lin8x/FluidLibrary/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}
