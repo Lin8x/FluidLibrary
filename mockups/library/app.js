@@ -1731,6 +1731,8 @@ function fakePick() {
 const META_SRC = {openlibrary: 'Open Library', google: 'Google Books', isbn: 'ISBN lookup'};
 const LANGS = ['English', 'Spanish', 'French', 'German', 'Japanese', 'Other'];
 // Review screen after a file is added: edit anything, and check the details online before adding.
+// Go to a page, then do something once the page has rendered (the route change would otherwise close a reader opened too early).
+function goThen(h, fn) { if (location.hash === '#' + h) { route(); fn(); return; } addEventListener('hashchange', () => setTimeout(fn, 0), {once: true}); location.hash = h; }
 function reviewImport(prev, smp) {
   closeOv(prev);
   const id = 900 + S.imported.length;
@@ -1785,7 +1787,7 @@ function reviewImport(prev, smp) {
     b.tags = [b.genre.toLowerCase(), 'new', ...b.tags.filter(t => t !== 'new' && t !== b.genre.toLowerCase())];
     b.src = b._checked ? 'From the book file, checked on ' + META_SRC[b._checked] : 'From the book file';
     S.imported.push(b); if (S.demo === 'empty') S.demo = 'normal'; mk(); closeOv(ov);
-    if (btn.dataset.impadd === 'read') { go('book-' + id); setTimeout(() => openReader(b), 60); toast(`“${b.t}” added. Enjoy!`); }
+    if (btn.dataset.impadd === 'read') { goThen('book-' + id, () => openReader(b)); toast(`“${b.t}” added. Enjoy!`); }
     else { go('book-' + id); toast(`“${b.t}” added to your library`, 'Show on shelf', () => { S.lib.layout = 'shelf'; S.lib.sv = 'all'; go('library'); }); }
   };
 }
