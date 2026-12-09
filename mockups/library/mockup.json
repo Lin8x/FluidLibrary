@@ -36,6 +36,7 @@
     "Pen: draw with a stylus while fingers and mouse still turn pages and select text; or let mouse/finger draw and use the side arrows, swipes or keys to turn pages. Drawings are kept per page.",
     "Every book animation can be switched off (Settings > Animations, plus performance and e-ink modes, and the system Reduce motion setting).",
     "Round 3 (2026-12-09): themes now color every surface (17 themes, each in a white and a black version, true black option), Make it yours (background color, accent, second accent, color strength 0-200%, solid/gradient/glow background, sidebar style, shuffle, saved own themes, theme code), shelf wall, wood and spine foil colors, custom highlighter colors, custom reader page colors and a match-app page option.",
-    "Round 3b (2026-12-09): pretend import (Add books > Choose files walks through reading the file, finding details, ISBN match and duplicate check, then a review sheet; the new book gets a NEW mark), Settings > Library & import > When the library opens (view, shelf, sort, group), and Wrapped renamed to Reading Rewind."
+    "Round 3b (2026-12-09): pretend import (Add books > Choose files walks through reading the file, finding details, ISBN match and duplicate check, then a review sheet; the new book gets a NEW mark), Settings > Library & import > When the library opens (view, shelf, sort, group), and Wrapped renamed to Reading Rewind.",
+    "Round 3c (2026-12-09): Settings > Reading defaults sets how every book opens (layout, read mode, comic direction and fit); changing anything while reading is kept for that book only, with Make these my defaults / Reset this book in the reader panel, an Opens in fact on the book page, and a list of books with their own settings."
   ]
 }

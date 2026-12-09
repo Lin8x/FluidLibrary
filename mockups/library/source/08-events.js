@@ -202,6 +202,7 @@ document.addEventListener('click', e => {
   if (d.sendto) { closeOv(); return toast(`Sent to ${d.sendto}. They'll see it next time they open FluidLibrary.`); }
   if (d.thm) { S.prefs.appTheme = d.thm; Object.assign(S.prefs.col, {tint: null, acc: null, acc2: null, strength: null}); if (d.tm) { S.theme = d.tm; store.set('theme', d.tm); } mk(); save('prefs'); applyLook(); return render(true); }
   if (d.delthm) { S.prefs.myThemes = S.prefs.myThemes.filter(t => t.id !== d.delthm); if (S.prefs.appTheme === d.delthm) S.prefs.appTheme = 'library'; save('prefs'); applyLook(); toast('Theme deleted'); return render(true); }
+  if (d.bookr) { delete S.bookR[d.bookr]; store.set('bookR', S.bookR); toast('Back on your defaults'); return render(true); }
   if (d.colreset) { S.prefs.col[d.colreset] = null; save('prefs'); applyLook(); return render(true); }
   if (d.sync) { S.prefs.sync = d.sync; save('prefs'); render(true); return toast(d.sync === 'off' ? 'Sync off. Everything stays on this device.' : 'Sync target changed'); }
   if (d.preset) { S.draft.preset = d.preset; return render(true); }
@@ -249,9 +250,9 @@ function readerClick(t, d, e) {
     const v = d.v;
     if (d.opt === 'layout') { S.r.layout = v; save('r'); buildReader(); return true; }
     if (d.opt === 'turn') { S.prefs.anim.turn = v; save('prefs'); refreshPanel(); turn(1); return true; }
-    if (d.opt === 'focus') { S.r.bionic = v === 'bionic'; save('r'); R.focus = v === 'guide' ? 'guide' : null; buildReader(); if (v === 'rsvp') { R.focus = 'rsvp'; rsvp(); } if (v === 'tele') { R.focus = 'tele'; tele(); } return true; }
-    if (d.opt === 'cdir') { R.cdir = v; buildReader(); return true; }
-    if (d.opt === 'cmode') { R.cmode = v; buildReader(); if (v === 'panel') zoomPanel(0); return true; }
+    if (d.opt === 'focus') { S.r.bionic = v === 'bionic'; S.r.focus = v; save('r'); R.focus = v === 'guide' ? 'guide' : null; buildReader(); if (v === 'rsvp') { R.focus = 'rsvp'; rsvp(); } if (v === 'tele') { R.focus = 'tele'; tele(); } return true; }
+    if (d.opt === 'cdir') { R.cdir = S.r.cdir = v; save('r'); buildReader(); return true; }
+    if (d.opt === 'cmode') { R.cmode = S.r.cmode = v; save('r'); buildReader(); if (v === 'panel') zoomPanel(0); return true; }
   }
   if (d.rt) { if (d.rt === 'eink') { S.prefs.eink = true; } else { S.prefs.eink = false; S.r.theme = d.rt; } save('r', 'prefs'); R.el.className = readerClasses(); refreshPanel(); return true; }
   if (d.fs) { S.r.fs = Math.max(13, Math.min(32, S.r.fs + +d.fs)); save('r'); liveR(); refreshPanel(); return true; }
@@ -331,7 +332,10 @@ function act(a, t) {
     printbm: () => printSheet(), fakeprint: () => toast('In the app this saves a print-ready PDF'),
     fromcover: () => menu(t, mItems(['Use colors from', ...allBooks().slice(0, 10).map(b => [b.id, b.t])]), v => { const b = byId(v); Object.assign(S.draft, {c1: b.c[0], c2: b.c[2], preset: 'cover'}); render(true); }),
     again: () => { S.fi = (S.fi || 0) + 1; render(true); }, gotit: () => { S.fi = (S.fi || 0) + 1; render(true); toast('Nice. You\'ll see it again in 4 days.'); },
-    rdefault: () => toast('These settings are now the default for all books'),
+    rdefault: () => { Object.assign(S.rDef, clone(S.r)); store.set('r', S.rDef); delete S.bookR[R.b.id]; store.set('bookR', S.bookR); refreshPanel(); toast('These are now your defaults for every book'); },
+    rbookreset: () => { delete S.bookR[R.b.id]; store.set('bookR', S.bookR); S.r = clone(S.rDef); R.cdir = S.r.cdir; R.cmode = S.r.cmode; R.focus = S.r.focus === 'guide' ? 'guide' : null; buildReader(); toast('This book is back on your defaults'); },
+    rsetdef: () => { const id = R.b.id; closeReader(); go('prefs-reading'); },
+    bookrall: () => { S.bookR = {}; store.set('bookR', S.bookR); render(true); toast('Every book now uses your defaults'); },
     audiobook: () => toast('Switched to the audiobook at 1:42:10, the same spot. Switch back any time.'),
     recap: () => recapSheet(), pick2: () => toast('Pick any book or a translation for the second pane'),
     wshare: () => toast('Share card ready (simulated)'), wsave: () => toast('In the app this saves an image'),

@@ -144,7 +144,7 @@ const D = {
     col:{tint:null, acc:null, acc2:null, strength:null, bg:'glow', side:'match', pureBlack:false, wall:null, wood:'theme', foil:'book', hl:{y:'#ffd400', g:'#50c878', b:'#5aa0ff', p:'#ff6eaa'}, page:'#fbf3e4', pageInk:'#2b2420'},
     textSize:100, density:'comfortable', spine:'cloth', start:'home', sync:'webdav', autoCheck:'daily', channel:'stable', autoDl:false, lockOn:false, lockKind:'pin',
     kids:false, voice:'Ava (natural, offline)', ttsSpeed:1, sound:true, metaSrc:'openlibrary', askReplace:true, dupes:true, autoImport:true, notifyShare:true, lang:'English'},
-  r: {layout:'auto', font:'Literata', fs:19, lh:1.6, mx:6, theme:'paper', align:'justify', ps:.9, ls:0, ti:1.4, tap:'sides', vol:true, bionic:false, guide:false, mw:720, bold:false},
+  r: {layout:'auto', font:'Literata', fs:19, lh:1.6, mx:6, theme:'paper', align:'justify', ps:.9, ls:0, ti:1.4, tap:'sides', vol:true, bionic:false, guide:false, mw:720, bold:false, focus:'none', cdir:'rtl', cmode:'page'},
   goal: {type:'minutes', amount:30, days:[0,1,2,3,4,5,6], yearly:24},
   rem: {on:true, mode:'fixed', times:['21:30'], from:'09:00', to:'21:00', count:2, quietFrom:'23:00', quietTo:'07:00', streak:true, style:'gentle', days:[0,1,2,3,4,5,6]},
 };
@@ -174,9 +174,16 @@ const S = {
     {id:'d3', name:'Bakery', preset:'waves', c1:'#c98a3a', c2:'#fff3e0', text:'Rise', font:'Bebas Neue', hole:false, qr:false, size:'15x6', tassel:'#3b2410'},
   ]),
   defDesign: store.get('defDesign', 'd1'),
-  draft: null, imported: [], ink: {},
+  draft: null, imported: [], ink: {}, rDef: null,
+  bookR: store.get('bookR', {8: {layout:'scroll', theme:'sepia', fs:21}, 4: {focus:'bionic', layout:'single'}}),
 };
-const save = (...keys) => keys.forEach(k => store.set(k, S[k]));
+// While a book is open, reading settings are saved for that book only (only what differs from the defaults).
+const save = (...keys) => keys.forEach(k => {
+  if (k === 'r' && S.rDef && R.el && R.b) { const d = {}; Object.keys(S.r).forEach(x => { if (JSON.stringify(S.r[x]) !== JSON.stringify(S.rDef[x])) d[x] = S.r[x]; }); if (Object.keys(d).length) S.bookR[R.b.id] = d; else delete S.bookR[R.b.id]; store.set('bookR', S.bookR); return; }
+  store.set(k, S[k]);
+});
+const RLABEL = {layout: {auto: 'Auto', single: 'One page', spread: 'Two pages', scroll: 'Scroll'}, focus: {none: 'Normal', guide: 'Line guide', bionic: 'Bionic', rsvp: 'One word at a time', tele: 'One sentence at a time'}};
+function rSummary(o) { const parts = []; if (o.layout) parts.push(RLABEL.layout[o.layout]); if (o.focus && o.focus !== 'none') parts.push(RLABEL.focus[o.focus]); if (o.theme) parts.push((RTHEMES.find(t => t[0] === o.theme) || [, , , o.theme])[3] + ' page'); if (o.fs) parts.push(o.fs + 'px text'); if (o.font) parts.push(o.font); if (o.cdir) parts.push(o.cdir === 'rtl' ? 'Right to left' : o.cdir === 'ltr' ? 'Left to right' : 'Vertical scroll'); const n = Object.keys(o).length - parts.length; if (n > 0) parts.push(n + ' more'); return parts.join(' · '); }
 const design = id => S.designs.find(d => d.id === id) || S.designs[0];
 const animOn = k => !S.prefs.perf && !S.prefs.eink && !(S.prefs.followMotion && sysReduced) && (k ? S.prefs.anim[k] : true);
 const turnSpeed = () => ({fast:.2, normal:.34, slow:.55}[S.prefs.anim.speed] || .34);
@@ -542,7 +549,7 @@ views.book = id => {
       <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:6px"><span class="stars" role="group" aria-label="Your rating">${[1,2,3,4,5].map(i => `<button data-rate="${i}" data-id="${b.id}" aria-label="Rate ${i} star${i > 1 ? 's' : ''}">${i <= b.rating ? '★' : '☆'}</button>`).join('')}</span>
         <button class="btn sm ghost" data-act="statusmenu" data-id="${b.id}">${ico(st === 'Finished' ? 'check' : 'book', 16)}${st}${ico('chevd', 14)}</button></div></div>
       <div style="margin-top:14px"><div class="bar" style="height:7px"><i style="width:${b.prog * 100}%"></i></div><div class="sm muted" style="margin-top:6px">${progLine(b)}</div></div>
-      <div class="facts">${fact('Format', b.fmt + ' · ' + b.size)}${fact('Length', b.pages + ' pages')}${fact('Reading time', fmtMin(b.pages * 1.55))}${fact('Published', b.year + ' · ' + b.pub)}${fact('Language', b.lang)}${fact('Sharing', b.drm ? 'DRM: notes only' : 'DRM-free')}${fact('Added', b.added.toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'}))}${b.audio ? fact('Audiobook', 'Paired · 11 h 20 min') : fact('Audiobook', 'None paired')}</div>
+      <div class="facts">${fact('Opens in', S.bookR[b.id] ? rSummary(S.bookR[b.id]) + ' (this book)' : 'Your defaults')}${fact('Format', b.fmt + ' · ' + b.size)}${fact('Length', b.pages + ' pages')}${fact('Reading time', fmtMin(b.pages * 1.55))}${fact('Published', b.year + ' · ' + b.pub)}${fact('Language', b.lang)}${fact('Sharing', b.drm ? 'DRM: notes only' : 'DRM-free')}${fact('Added', b.added.toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'}))}${b.audio ? fact('Audiobook', 'Paired · 11 h 20 min') : fact('Audiobook', 'None paired')}</div>
       <h2>About this book</h2><p class="blurb">${esc(b.blurb)}</p>
       <div class="sm muted" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${esc(b.src)}<button class="btn sm ghost" data-edit="${b.id}">Edit</button><button class="btn sm ghost" data-act="isbn" data-id="${b.id}">Look up by ISBN</button></div>
       <div class="tags" style="margin-top:12px">${b.tags.map(t => `<span class="pill">${esc(t)}</span>`).join('')}<button class="pill" data-edit="${b.id}" style="cursor:pointer">${ico('plus', 12)}Tag</button></div>
@@ -702,15 +709,19 @@ function textHTML() {
 function openReader(b, opts = {}) {
   closeReader(true);
   Object.assign(R, {b, page: 0, pages: 1, panel: null, ptab: 'display', tts: null, focus: null, side: false, pen: null, auto: 0, cpage: 0, cmode: 'page', cdir: 'rtl', immersive: false, anchor: null});
+  S.rDef = S.rDef || S.r; S.r = Object.assign(clone(S.rDef), S.bookR[b.id] || {});
+  R.cdir = S.r.cdir; R.cmode = S.r.cmode; R.focus = S.r.focus === 'guide' ? 'guide' : null; S.r.bionic = S.r.focus === 'bionic' || (S.r.bionic && S.r.focus === 'none');
   if (b.prog > 0 && b.prog < 1) R.resume = true;
   const el = document.createElement('div'); el.className = 'reader'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Reading ' + b.t);
   app().appendChild(el); R.el = el;
   buildReader();
   if (R.resume) { R.anchor = 120; setTimeout(() => toast('Picked up where you left off on your phone, 2 min ago'), 300); }
   if (opts.listen) { R.ptab = 'listen'; R.panel = true; startTTS(); buildReader(); }
+  else if (S.r.focus === 'rsvp' || S.r.focus === 'tele') setTimeout(() => { if (R.el && R.b === b) { R.focus = S.r.focus; S.r.focus === 'rsvp' ? rsvp() : tele(); } }, 700);
 }
 function closeReader(silent) {
   if (!R.el) return;
+  if (S.rDef) { S.r = S.rDef; S.rDef = null; }
   stopTTS(); clearInterval(R.autoH); clearTimeout(R.rsvpH); R.el.remove(); R.el = null;
   if (!silent) { render(true); }
 }
@@ -943,12 +954,12 @@ function panelBody() {
     <h4>Spacing</h4>${slider('fs', 'Text size', 13, 32, 1, 'px')}${slider('lh', 'Line height', 1.2, 2.2, .1)}${slider('mx', 'Margins', 1, 18, 1, '%')}${slider('ps', 'Paragraphs', 0, 2, .1, 'em')}${slider('ti', 'Indent', 0, 3, .2, 'em')}${slider('ls', 'Letter spacing', 0, .12, .01, 'em')}
     ${r.layout === 'scroll' ? slider('mw', 'Line length', 480, 1000, 20, 'px') : ''}
     <h4>Alignment</h4>${seg('ralign', [['justify','Justified'],['left','Left']], r.align, true)}
-    <p class="muted xs" style="margin-top:14px">Changes apply as you go, and stay for this book. <button class="btn sm ghost" data-act="rdefault">Use for all books</button></p>`;
+    <div class="rown">${S.bookR[R.b.id] ? `<b>This book has its own settings</b><span>${esc(rSummary(S.bookR[R.b.id]))}</span>` : `<b>This book uses your defaults</b><span>Change anything here and it's kept for this book only.</span>`}<div>${S.bookR[R.b.id] ? `<button class="btn sm" data-act="rdefault">Make these my defaults</button><button class="btn sm ghost" data-act="rbookreset">Reset this book</button>` : `<a class="btn sm ghost" data-act="rsetdef">Change defaults</a>`}</div></div>`;
   if (R.ptab === 'mode') {
     if (comic) return `<h4>Reading direction</h4><div class="opt">${opt('cdir', 'rtl', 'Right to left (manga)', R.cdir, 'slide')}${opt('cdir', 'ltr', 'Left to right', R.cdir, 'slide')}${opt('cdir', 'webtoon', 'Vertical scroll', R.cdir, 'vertical')}</div>
       <h4>Fit</h4><div class="opt">${opt('cmode', 'page', 'Whole page', R.cmode, 'single')}${opt('cmode', 'width', 'Fit width', R.cmode, 'scroll')}${opt('cmode', 'panel', 'Panel by panel', R.cmode, 'auto')}</div>
       <h4>Page turn</h4><div class="opt">${['curl','slide','fade','none'].map(v => opt('turn', v, {curl:'Page curl', slide:'Slide', fade:'Fade', none:'Instant'}[v], S.prefs.anim.turn)).join('')}</div>
-      <p class="muted xs">Tap a panel to zoom in. With Panel by panel, arrows and taps move one panel at a time.</p>`;
+      <p class="muted xs">Tap a panel to zoom in. With Panel by panel, arrows and taps move one panel at a time.</p><div class="rown">${S.bookR[R.b.id] ? `<b>This book has its own settings</b><span>${esc(rSummary(S.bookR[R.b.id]))}</span>` : `<b>This book uses your defaults</b><span>Change anything here and it's kept for this book only.</span>`}<div>${S.bookR[R.b.id] ? `<button class="btn sm" data-act="rdefault">Make these my defaults</button><button class="btn sm ghost" data-act="rbookreset">Reset this book</button>` : `<a class="btn sm ghost" data-act="rsetdef">Change defaults</a>`}</div></div>`;
     return `<h4>Layout</h4><div class="opt">${opt('layout', 'auto', 'Auto', r.layout)}${opt('layout', 'single', 'One page', r.layout)}${opt('layout', 'spread', 'Two pages', r.layout)}${opt('layout', 'scroll', 'Scroll', r.layout)}</div>
       <h4>Page turn</h4><div class="opt">${['curl','slide','vertical','fade','none'].map(v => opt('turn', v, {curl:'Page curl', slide:'Slide', vertical:'Swipe up', fade:'Fade', none:'Instant'}[v], S.prefs.anim.turn)).join('')}</div>
       <div style="margin-top:8px">${seg('tspeed', [['fast','Fast'],['normal','Normal'],['slow','Slow']], S.prefs.anim.speed, true)}</div>
@@ -957,7 +968,7 @@ function panelBody() {
       <h4>Focus</h4><div class="opt">${[['none','Off','fade'],['guide','Line guide','single'],['bionic','Bionic','single'],['rsvp','One word','auto'],['tele','One sentence','vertical']].map(([v, l, i]) => opt('focus', v, l, R.focus || (r.bionic ? 'bionic' : 'none'), i)).join('')}</div>
       <h4>Hands-free</h4><div class="row" style="padding:6px 0"><span class="grow">Auto-scroll</span>${seg('auto', [[0,'Off'],[1,'Slow'],[2,'Medium'],[4,'Fast']], R.auto)}</div>
       ${sw('r2.side', R.side, 'Side by side', 'A second book or a translation next to this one')}
-      ${sw('prefs.eink', S.prefs.eink, 'E-ink mode', 'No animations, pure black on white')}`;
+      ${sw('prefs.eink', S.prefs.eink, 'E-ink mode', 'No animations, pure black on white')}<div class="rown">${S.bookR[R.b.id] ? `<b>This book has its own settings</b><span>${esc(rSummary(S.bookR[R.b.id]))}</span>` : `<b>This book uses your defaults</b><span>Change anything here and it's kept for this book only.</span>`}<div>${S.bookR[R.b.id] ? `<button class="btn sm" data-act="rdefault">Make these my defaults</button><button class="btn sm ghost" data-act="rbookreset">Reset this book</button>` : `<a class="btn sm ghost" data-act="rsetdef">Change defaults</a>`}</div></div>`;
   }
   if (R.ptab === 'listen') {
     const t = R.tts;
@@ -1274,7 +1285,9 @@ const SETS = {
   notifications: () => group('Goals', `<div class="row"><span class="grow">${esc(goalText())}<small>${S.goal.yearly} books in 2026</small></span><button class="btn sm" data-act="goal">Edit goals</button></div>`) +
     group('Reminders', `<div class="row"><span class="grow">${esc(nextReminder())}<small>${S.rem.on ? {fixed:'At set times', random:'At random times', smart:'When you usually read'}[S.rem.mode] : 'Off'}</small></span><button class="btn sm" data-act="reminders">Change</button></div>`) +
     group('Other notifications', sw('x.nstreak', true, 'Streak at risk') + sw('prefs.notifyShare', S.prefs.notifyShare, 'Someone shares a book with me') + sw('x.nsync', true, 'Sync or backup problems') + sw('x.nprice', true, 'Wishlist price drops') + sw('x.nupd', true, 'App updates')),
-  reading: () => group('New books open with', selRow('Font', 'r.font', FONTS) + `<label class="sl" style="grid-template-columns:8em 1fr 50px"><span>Text size</span><input type="range" min="13" max="32" value="${S.r.fs}" data-set="r.fs"><output>${S.r.fs}px</output></label>` + selRow('Page color', 'r.theme', RTHEMES.map(t => [t[0], t[3]])) + selRow('Layout', 'r.layout', [['auto','Auto (two pages on wide screens)'],['single','One page'],['spread','Two pages'],['scroll','Scroll']])) +
+  reading: () => group('How every book opens', `<p class="sm muted" style="margin:8px 0 2px">Your defaults. Any book can have its own: change it while reading and it stays with that book.</p>` + selRow('Layout', 'r.layout', [['auto','Auto (two pages on wide screens)'],['single','One page'],['spread','Two pages'],['scroll','Scroll']]) + selRow('Read mode', 'r.focus', [['none','Normal'],['guide','Line guide'],['bionic','Bionic (bold word starts)'],['rsvp','One word at a time'],['tele','One sentence at a time']]) + selRow('Comics and manga', 'r.cdir', [['rtl','Right to left (manga)'],['ltr','Left to right'],['webtoon','Vertical scroll (webtoon)']]) + selRow('Comic pages', 'r.cmode', [['page','Whole page'],['width','Fit width'],['panel','Panel by panel']])) +
+    group('Books with their own settings', (Object.keys(S.bookR).length ? Object.entries(S.bookR).filter(([id]) => byId(id)).map(([id, o]) => `<div class="row"><span class="grow">${esc(byId(id).t)}<small>${esc(rSummary(o))}</small></span><button class="btn sm ghost" data-bookr="${id}">Use defaults</button></div>`).join('') + `<div class="row"><button class="btn sm" data-act="bookrall">Reset all to defaults</button></div>` : `<p class="sm muted">None yet. Every book opens with your defaults.</p>`)) +
+    group('Text and page', selRow('Font', 'r.font', FONTS) + `<label class="sl" style="grid-template-columns:8em 1fr 50px"><span>Text size</span><input type="range" min="13" max="32" value="${S.r.fs}" data-set="r.fs"><output>${S.r.fs}px</output></label>` + selRow('Page color', 'r.theme', RTHEMES.map(t => [t[0], t[3]]))) +
     group('Turning pages', selRow('Taps', 'r.tap', [['sides','Tap the sides'],['next','Tap anywhere for next'],['off','Taps off (swipe only)']]) + sw('r.vol', S.r.vol, 'Volume keys turn pages', 'Android') + sw('x.keepon', true, 'Keep the screen on while reading') + `<p class="sm muted">Animation settings are in <a href="#prefs-animations">Animations</a>.</p>`) +
     group('While reading', selRow('Show progress as', 'x.progas', ['Pages and time left', 'Percent', 'Time left in chapter']) + sw('x.tapdef', false, 'Tap a word to define it', 'Off: long-press or double-click instead') + sw('x.hyph', true, 'Hyphenate long words')),
   listening: () => group('Read aloud', selRow('Voice', 'prefs.voice', ['Ava (natural, offline)', 'Theo (natural, offline)', 'Mira (natural, offline)', 'System voice']) + `<div class="row"><span class="grow">Speed</span>${seg('ttsspeed', [[.75,'0.75×'],[1,'1×'],[1.25,'1.25×'],[1.5,'1.5×'],[2,'2×']], S.prefs.ttsSpeed)}</div>` + sw('x.follow', true, 'Highlight words as they are read') + sw('x.bg', true, 'Keep playing with the screen off')) +
@@ -1537,6 +1550,7 @@ document.addEventListener('click', e => {
   if (d.sendto) { closeOv(); return toast(`Sent to ${d.sendto}. They'll see it next time they open FluidLibrary.`); }
   if (d.thm) { S.prefs.appTheme = d.thm; Object.assign(S.prefs.col, {tint: null, acc: null, acc2: null, strength: null}); if (d.tm) { S.theme = d.tm; store.set('theme', d.tm); } mk(); save('prefs'); applyLook(); return render(true); }
   if (d.delthm) { S.prefs.myThemes = S.prefs.myThemes.filter(t => t.id !== d.delthm); if (S.prefs.appTheme === d.delthm) S.prefs.appTheme = 'library'; save('prefs'); applyLook(); toast('Theme deleted'); return render(true); }
+  if (d.bookr) { delete S.bookR[d.bookr]; store.set('bookR', S.bookR); toast('Back on your defaults'); return render(true); }
   if (d.colreset) { S.prefs.col[d.colreset] = null; save('prefs'); applyLook(); return render(true); }
   if (d.sync) { S.prefs.sync = d.sync; save('prefs'); render(true); return toast(d.sync === 'off' ? 'Sync off. Everything stays on this device.' : 'Sync target changed'); }
   if (d.preset) { S.draft.preset = d.preset; return render(true); }
@@ -1584,9 +1598,9 @@ function readerClick(t, d, e) {
     const v = d.v;
     if (d.opt === 'layout') { S.r.layout = v; save('r'); buildReader(); return true; }
     if (d.opt === 'turn') { S.prefs.anim.turn = v; save('prefs'); refreshPanel(); turn(1); return true; }
-    if (d.opt === 'focus') { S.r.bionic = v === 'bionic'; save('r'); R.focus = v === 'guide' ? 'guide' : null; buildReader(); if (v === 'rsvp') { R.focus = 'rsvp'; rsvp(); } if (v === 'tele') { R.focus = 'tele'; tele(); } return true; }
-    if (d.opt === 'cdir') { R.cdir = v; buildReader(); return true; }
-    if (d.opt === 'cmode') { R.cmode = v; buildReader(); if (v === 'panel') zoomPanel(0); return true; }
+    if (d.opt === 'focus') { S.r.bionic = v === 'bionic'; S.r.focus = v; save('r'); R.focus = v === 'guide' ? 'guide' : null; buildReader(); if (v === 'rsvp') { R.focus = 'rsvp'; rsvp(); } if (v === 'tele') { R.focus = 'tele'; tele(); } return true; }
+    if (d.opt === 'cdir') { R.cdir = S.r.cdir = v; save('r'); buildReader(); return true; }
+    if (d.opt === 'cmode') { R.cmode = S.r.cmode = v; save('r'); buildReader(); if (v === 'panel') zoomPanel(0); return true; }
   }
   if (d.rt) { if (d.rt === 'eink') { S.prefs.eink = true; } else { S.prefs.eink = false; S.r.theme = d.rt; } save('r', 'prefs'); R.el.className = readerClasses(); refreshPanel(); return true; }
   if (d.fs) { S.r.fs = Math.max(13, Math.min(32, S.r.fs + +d.fs)); save('r'); liveR(); refreshPanel(); return true; }
@@ -1666,7 +1680,10 @@ function act(a, t) {
     printbm: () => printSheet(), fakeprint: () => toast('In the app this saves a print-ready PDF'),
     fromcover: () => menu(t, mItems(['Use colors from', ...allBooks().slice(0, 10).map(b => [b.id, b.t])]), v => { const b = byId(v); Object.assign(S.draft, {c1: b.c[0], c2: b.c[2], preset: 'cover'}); render(true); }),
     again: () => { S.fi = (S.fi || 0) + 1; render(true); }, gotit: () => { S.fi = (S.fi || 0) + 1; render(true); toast('Nice. You\'ll see it again in 4 days.'); },
-    rdefault: () => toast('These settings are now the default for all books'),
+    rdefault: () => { Object.assign(S.rDef, clone(S.r)); store.set('r', S.rDef); delete S.bookR[R.b.id]; store.set('bookR', S.bookR); refreshPanel(); toast('These are now your defaults for every book'); },
+    rbookreset: () => { delete S.bookR[R.b.id]; store.set('bookR', S.bookR); S.r = clone(S.rDef); R.cdir = S.r.cdir; R.cmode = S.r.cmode; R.focus = S.r.focus === 'guide' ? 'guide' : null; buildReader(); toast('This book is back on your defaults'); },
+    rsetdef: () => { const id = R.b.id; closeReader(); go('prefs-reading'); },
+    bookrall: () => { S.bookR = {}; store.set('bookR', S.bookR); render(true); toast('Every book now uses your defaults'); },
     audiobook: () => toast('Switched to the audiobook at 1:42:10, the same spot. Switch back any time.'),
     recap: () => recapSheet(), pick2: () => toast('Pick any book or a translation for the second pane'),
     wshare: () => toast('Share card ready (simulated)'), wsave: () => toast('In the app this saves an image'),

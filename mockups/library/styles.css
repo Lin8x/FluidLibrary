@@ -559,3 +559,8 @@ mark{background:rgba(255,200,0,.5);color:inherit;border-radius:3px}
 .pill.new{background:var(--acc);color:var(--acc-ink)}
 .spine.isnew{box-shadow:0 0 16px color-mix(in srgb,var(--acc) 70%,transparent)}
 .spine.isnew::before{content:"NEW";position:absolute;bottom:22px;left:50%;transform:translateX(-50%) rotate(-90deg);font:800 8px Inter;letter-spacing:.06em;background:var(--acc);color:var(--acc-ink);padding:2px 5px;border-radius:5px;z-index:2}
+
+/* ---------- per-book reading settings ---------- */
+.rown{margin-top:16px;padding:12px;border-radius:12px;background:var(--bg2);display:grid;gap:4px;font-size:13px}
+.rown span{color:var(--ink2);font-size:12px}
+.rown div{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
