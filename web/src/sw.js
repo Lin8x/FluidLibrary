@@ -1,7 +1,7 @@
 // FluidLibrary service worker: offline app shell + background updates.
-// Financial data never passes through here; it lives encrypted in IndexedDB.
+// Your library never passes through here; it lives encrypted in IndexedDB.
 const VERSION = "__VERSION__";
-const CACHE = "fb-" + VERSION;
+const CACHE = "fl-" + VERSION;
 const FILES = __FILES__;
 
 self.addEventListener("install", (e) => {
@@ -9,7 +9,7 @@ self.addEventListener("install", (e) => {
 });
 
 self.addEventListener("activate", (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith("fb-") && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith("fl-") && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 self.addEventListener("message", (e) => {
@@ -26,7 +26,7 @@ self.addEventListener("fetch", (e) => {
 
 self.addEventListener("push", (e) => {
   const d = e.data ? e.data.json() : { title: "FluidLibrary", body: "" };
-  e.waitUntil(self.registration.showNotification(d.title, { body: d.body, icon: "./icons/icon-192.png", tag: d.tag || "fb" }));
+  e.waitUntil(self.registration.showNotification(d.title, { body: d.body, icon: "./icons/icon-192.png", tag: d.tag || "fl" }));
 });
 
 self.addEventListener("notificationclick", (e) => {

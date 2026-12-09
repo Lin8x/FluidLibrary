@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.9.0.schema.json
+PackageIdentifier: Lin8x.FluidLibrary
+PackageVersion: "@VERSION@"
+PackageLocale: en-US
+Publisher: Lin8x
+PublisherUrl: https://github.com/Lin8x
+PublisherSupportUrl: https://github.com/Lin8x/FluidLibrary/issues
+PackageName: FluidLibrary
+PackageUrl: https://github.com/Lin8x/FluidLibrary
+License: Apache-2.0
+LicenseUrl: https://github.com/Lin8x/FluidLibrary/blob/main/LICENSE
+ShortDescription: Read EPUB, PDF, comics (CBZ), FB2 and TXT books with highlights, notes, bookmarks, drawings, read-aloud and themes. Everything stays on your device, with optional end-to-end encrypted sync through your own server.
+Description: Read EPUB, PDF, comics (CBZ), FB2 and TXT books with highlights, notes, bookmarks, drawings, read-aloud and themes. Everything stays on your device, with optional end-to-end encrypted sync through your own server.
+Moniker: fluidlibrary
+Tags: [ebook, epub, pdf, comics, reader]
+ReleaseNotesUrl: https://github.com/Lin8x/FluidLibrary/releases/tag/v@VERSION@
+ManifestType: defaultLocale
+ManifestVersion: 1.9.0

@@ -1,0 +1,41 @@
+# Flatpak manifest. Repackages the official .deb (same binary as every other Linux channel),
+# so the Flatpak and the GPG-verified release are byte-identical.
+id: io.github.lin8x.fluidlibrary
+runtime: org.gnome.Platform
+runtime-version: "48"
+sdk: org.gnome.Sdk
+command: fluidlibrary
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --share=network
+  - --talk-name=org.freedesktop.Notifications
+modules:
+  - name: fluidlibrary
+    buildsystem: simple
+    sources:
+      - type: file
+        dest-filename: fluidlibrary.deb
+        only-arches: [x86_64]
+        url: https://github.com/Lin8x/FluidLibrary/releases/download/v@VERSION@/FluidLibrary-linux-amd64.deb
+        sha256: "@SHA256:FluidLibrary-linux-amd64.deb@"
+      - type: file
+        dest-filename: fluidlibrary.deb
+        only-arches: [aarch64]
+        url: https://github.com/Lin8x/FluidLibrary/releases/download/v@VERSION@/FluidLibrary-linux-arm64.deb
+        sha256: "@SHA256:FluidLibrary-linux-arm64.deb@"
+      - type: file
+        path: ../linux/io.github.lin8x.fluidlibrary.desktop
+      - type: file
+        path: ../linux/io.github.lin8x.fluidlibrary.metainfo.xml
+      - type: file
+        path: ../../apps/desktop/src-tauri/icons/128x128@2x.png
+        dest-filename: icon-256.png
+    build-commands:
+      - ar x fluidlibrary.deb && tar -xf data.tar.*
+      - install -Dm755 usr/bin/fluidlibrary /app/bin/fluidlibrary
+      - install -Dm644 io.github.lin8x.fluidlibrary.desktop /app/share/applications/io.github.lin8x.fluidlibrary.desktop
+      - install -Dm644 io.github.lin8x.fluidlibrary.metainfo.xml /app/share/metainfo/io.github.lin8x.fluidlibrary.metainfo.xml
+      - install -Dm644 icon-256.png /app/share/icons/hicolor/256x256/apps/io.github.lin8x.fluidlibrary.png

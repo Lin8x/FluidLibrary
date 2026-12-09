@@ -1,0 +1,7 @@
+name: fluidlibrary
+title: FluidLibrary
+base: core24
+version: "@VERSION@"
+summary: Your ebook library and reader, private and offline
+description: |
+  Read EPUB, PDF, comics (CBZ), FB2 and TXT books with highlights, notes, bookmarks, drawings, read-aloud and themes. Everything stays on your device, with optional end-to-end encrypted sync through your own server.

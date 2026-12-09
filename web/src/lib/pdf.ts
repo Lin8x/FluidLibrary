@@ -14,7 +14,7 @@ const docs = new Map<string, Promise<any>>();
 export async function openPdf(hash: string, bytes: () => Promise<Uint8Array>): Promise<any> {
   let d = docs.get(hash);
   if (!d) {
-    d = pdfjs().then(async (m) => m.getDocument({ data: (await bytes()).slice(), isEvalSupported: false, enableXfa: false }).promise);
+    d = pdfjs().then(async (m) => m.getDocument({ data: (await bytes()).slice(), enableXfa: false } as any).promise);
     docs.set(hash, d);
     if (docs.size > 2) {
       const [k, v] = docs.entries().next().value!;
@@ -69,7 +69,7 @@ export async function pageText(doc: any, n: number): Promise<string[]> {
 /** Title, author, page count, whether it has text, and a cover picture. */
 export async function pdfInfo(bytes: Uint8Array): Promise<{ title: string; authors: string[]; pages: number; hasText: boolean; cover: Blob | null; words: number; year?: number; subjects: string[] }> {
   const m = await pdfjs();
-  const doc = await m.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise;
+  const doc = await m.getDocument({ data: bytes.slice() } as any).promise;
   try {
     const meta: any = await doc.getMetadata().catch(() => ({}));
     const info = meta?.info ?? {};

@@ -1,0 +1,36 @@
+# Metadata for fdroiddata (https://gitlab.com/fdroid/fdroiddata). F-Droid builds from source
+# and signs with its own key; Obtainium and direct APKs use the FluidLibrary key.
+Categories:
+  - Money
+License: Apache-2.0
+AuthorName: Lin8x
+AuthorEmail: lin8x.github@gmail.com
+SourceCode: https://github.com/Lin8x/FluidLibrary
+IssueTracker: https://github.com/Lin8x/FluidLibrary/issues
+Changelog: https://github.com/Lin8x/FluidLibrary/blob/main/CHANGELOG.md
+
+AutoName: FluidLibrary
+
+RepoType: git
+Repo: https://github.com/Lin8x/FluidLibrary.git
+
+Builds:
+  - versionName: "@VERSION@"
+    versionCode: @VERSIONCODE@
+    commit: v@VERSION@
+    subdir: apps/desktop/src-tauri/gen/android/app
+    sudo:
+      - apt-get update
+      - apt-get install -y nodejs npm
+      - npm install -g pnpm@10
+    init: cd ../../../../../.. && scripts/setup.sh --android --no-hooks
+    output: build/outputs/apk/universal/release/app-universal-release-unsigned.apk
+    srclibs:
+      - rustup@1.28.2
+    prebuild: cd ../../../../../.. && pnpm --dir web install --frozen-lockfile
+    build: cd ../../../../../.. && pnpm --dir web run build && npx --prefix web tauri android build --apk
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9.]+$
+CurrentVersion: "@VERSION@"
+CurrentVersionCode: @VERSIONCODE@

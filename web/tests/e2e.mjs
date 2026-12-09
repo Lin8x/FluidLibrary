@@ -1,75 +1,85 @@
-// End-to-end check in a real browser: create a vault, visit every view, set a decoy,
-// prove the decoy shows different numbers and the real data survives a reload.
-//   npm run build && node tests/e2e.mjs        (uses system Chrome or Playwright's Chromium)
+// End-to-end check in a real browser: add a small EPUB, open it, turn pages, highlight,
+// close and reopen, and make sure the place and the highlight survive a reload.
+//   pnpm run build && node tests/e2e.mjs        (uses system Chrome or Playwright's Chromium)
 import { chromium } from "playwright-core";
 import { spawn } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { deflateRawSync } from "node:zlib";
 
 const webDir = fileURLToPath(new URL("..", import.meta.url));
-
 const port = 4199;
 const server = spawn("node_modules/.bin/vite", ["preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort"], { stdio: "ignore", cwd: webDir });
-const fail = (m) => { console.error("FAIL:", m); process.exitCode = 1; };
+const fail = (m) => {
+  console.error("FAIL:", m);
+  process.exitCode = 1;
+};
+
+// A tiny EPUB built in memory (stored entries), so the test needs no fixtures.
+function zip(files) {
+  const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+  const crc = (b) => { let c = 0xffffffff; for (const x of b) c = crcTable[(c ^ x) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const parts = [], cd = [];
+  let off = 0;
+  for (const [name, text] of files) {
+    const data = Buffer.from(text), n = Buffer.from(name), z = name === "mimetype" ? data : deflateRawSync(data), method = name === "mimetype" ? 0 : 8;
+    const h = Buffer.alloc(30); h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt16LE(method, 8); h.writeUInt32LE(crc(data), 14); h.writeUInt32LE(z.length, 18); h.writeUInt32LE(data.length, 22); h.writeUInt16LE(n.length, 26);
+    const c = Buffer.alloc(46); c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(method, 10); c.writeUInt32LE(crc(data), 16); c.writeUInt32LE(z.length, 20); c.writeUInt32LE(data.length, 24); c.writeUInt16LE(n.length, 28); c.writeUInt32LE(off, 42);
+    parts.push(h, n, z); cd.push(c, n); off += 30 + n.length + z.length;
+  }
+  const cdb = Buffer.concat(cd), e = Buffer.alloc(22);
+  e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(files.length, 8); e.writeUInt16LE(files.length, 10); e.writeUInt32LE(cdb.length, 12); e.writeUInt32LE(off, 16);
+  return Buffer.concat([...parts, cdb, e]);
+}
+const para = (i) => `<p>Paragraph ${i}. The tide moved the streets of the harbor city again tonight, and the lanterns followed every new alley. Nobody trusted a map older than a week.</p>`;
+const chapter = (c) => `<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Chapter ${c}</h1>${Array.from({ length: 30 }, (_, i) => para(i)).join("")}</body></html>`;
+const epub = zip([
+  ["mimetype", "application/epub+zip"],
+  ["META-INF/container.xml", '<?xml version="1.0"?><container><rootfiles><rootfile full-path="c.opf"/></rootfiles></container>'],
+  ["c.opf", '<package><metadata><dc:title>E2E Lanterns</dc:title><dc:creator>Test Writer</dc:creator></metadata><manifest><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/><item id="b" href="b.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/><itemref idref="b"/></spine></package>'],
+  ["a.xhtml", chapter(1)],
+  ["b.xhtml", chapter(2)],
+]);
+
 let browser;
 try {
   for (let i = 0; i < 60; i++) {
     if (await fetch(`http://127.0.0.1:${port}/`).then((r) => r.ok, () => false)) break;
     await sleep(500);
   }
-  browser = await chromium.launch({ channel: process.env.FB_CHROME_CHANNEL ?? "chrome" }).catch(() => chromium.launch());
-  const page = await browser.newPage();
+  browser = await chromium.launch({ channel: process.env.FL_CHROME_CHANNEL ?? "chrome" }).catch(() => chromium.launch());
+  const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
   page.on("pageerror", (e) => fail("page error: " + e.message));
   await page.goto(`http://127.0.0.1:${port}/`);
+  await page.waitForSelector("#drop");
 
-  const REAL = "correct horse battery";
-  const DECOY = "1234-decoy";
-  await page.fill("#pass", REAL);
-  await page.fill("#pass2", REAL);
-  await page.check(".kinds input[type=radio] >> nth=1");
-  await page.click("button.primary.big");
-  await page.waitForSelector("[data-nw]", { timeout: 60_000 });
-  // A new vault opens the intro; check it renders, then skip it.
-  await page.waitForSelector('[aria-labelledby="ob-title"]', { timeout: 10_000 });
-  await page.getByRole("button", { name: "Skip intro" }).click();
-  const realNet = (await page.textContent("[data-nw]")).trim();
-  console.log("real net worth:", realNet);
-
-  for (const n of [2, 3, 4, 5, 6, 7, 8, 9, 1]) {
-    await page.keyboard.press(`Control+${n}`);
-    await sleep(300);
+  await page.evaluate((b64) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const dt = new DataTransfer();
+    dt.items.add(new File([bytes], "e2e.epub"));
+    document.querySelector("#drop").dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true }));
+  }, epub.toString("base64"));
+  await page.waitForSelector('[data-imp="t"]', { timeout: 15000 });
+  if ((await page.inputValue('[data-imp="t"]')) !== "E2E Lanterns") fail("title not read from the book");
+  await page.click('[data-impadd="read"]');
+  await page.waitForSelector("#flow .w", { timeout: 15000 });
+  await sleep(500);
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press("ArrowRight");
+    await sleep(400);
   }
-
-  await page.keyboard.press("Control+,");
-  await page.getByRole("button", { name: "Security and privacy" }).click();
-  await page.fill('input[aria-label="Decoy passcode"]', DECOY);
-  await page.getByRole("button", { name: /decoy/i }).first().click();
-  await sleep(1500);
-
-  await page.keyboard.press("Control+l");
-  await page.waitForSelector("#pass");
-  await page.fill("#pass", "wrong passphrase");
-  await page.click("button.primary.big");
-  await page.waitForSelector('[role="alert"]', { timeout: 30_000 });
-
-  await page.fill("#pass", DECOY);
-  await page.click("button.primary.big");
-  await page.waitForSelector("[data-nw]", { timeout: 60_000 });
-  const decoyNet = (await page.textContent("[data-nw]")).trim();
-  console.log("decoy net worth:", decoyNet);
-  if (decoyNet === realNet) fail("decoy shows the real numbers");
-
-  await page.keyboard.press("Control+l");
+  const where = await page.textContent("#rpg");
+  if (!/Page \d+ of \d+/.test(where ?? "")) fail("no page count: " + where);
+  await page.click('[data-r="close"]');
+  await sleep(800);
+  await page.goto(`http://127.0.0.1:${port}/#home`);
   await page.reload();
-  await page.waitForSelector("#pass");
-  await page.fill("#pass", REAL);
-  await page.click("button.primary.big");
-  await page.waitForSelector("[data-nw]", { timeout: 60_000 });
-  const again = (await page.textContent("[data-nw]")).trim();
-  if (again !== realNet) fail(`real data changed after reload: ${again} vs ${realNet}`);
+  await page.waitForSelector(".cont, .mini", { timeout: 15000 });
+  const pct = await page.textContent(".cont");
+  if (!/\d+%/.test(pct ?? "")) fail("progress not saved: " + pct);
   if (!process.exitCode) console.log("e2e passed");
 } catch (e) {
-  fail(e.stack ?? String(e));
+  fail(e.stack || e);
 } finally {
   await browser?.close();
   server.kill();

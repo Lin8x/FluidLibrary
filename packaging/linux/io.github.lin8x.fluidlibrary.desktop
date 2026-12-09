@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=FluidLibrary
+GenericName=Ebook reader
+Comment=Your ebook library and reader, private and offline
+Exec=fluidlibrary %U
+Icon=io.github.lin8x.fluidlibrary
+Terminal=false
+Categories=Office;Viewer;Literature;
+Keywords=ebook;epub;pdf;comics;cbz;reader;library;books;
+StartupWMClass=FluidLibrary
+MimeType=x-scheme-handler/fluidlibrary;

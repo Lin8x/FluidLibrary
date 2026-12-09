@@ -1,0 +1,13 @@
+FluidLibrary is a home for your ebooks, and a comfortable place to read them.
+
+<ul>
+<li>Reads EPUB, PDF, comics and manga (CBZ), FB2 and plain text</li>
+<li>Turn pages like a book, or scroll; fonts, sizes, spacing and page colors, per book or for all of them</li>
+<li>Highlights, notes, bookmarks and drawings with your finger or a stylus; export notes to Markdown</li>
+<li>Read aloud with the device's voices, following along word by word</li>
+<li>A shelf of real spines, grid and list views, series, authors, shelves, ratings and filters</li>
+<li>Book details and covers from Open Library or Google Books, only when you ask</li>
+<li>Reading goals, streaks and stats</li>
+<li>Optional end-to-end encrypted sync through your own FluidLibrary server</li>
+</ul>
+<p>No account, no tracking, no ads. Books stay on your device.</p>

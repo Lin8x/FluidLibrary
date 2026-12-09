@@ -1,0 +1,8 @@
+{
+  "id": "io.github.lin8x.fluidlibrary",
+  "url": "https://github.com/Lin8x/FluidLibrary",
+  "author": "Lin8x",
+  "name": "FluidLibrary",
+  "preferredApkIndex": 0,
+  "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"apkFilterRegEx\":\"^FluidLibrary\\\\.apk$\",\"verifyLatestTag\":true}"
+}

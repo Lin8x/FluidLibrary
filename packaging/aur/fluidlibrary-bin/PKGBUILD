@@ -1,0 +1,20 @@
+# Maintainer: Lin8x <lin8x.github@gmail.com>
+pkgname=fluidlibrary-bin
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc="Your ebook library and reader, private and offline"
+arch=('x86_64' 'aarch64')
+url="https://github.com/Lin8x/FluidLibrary"
+license=('Apache-2.0')
+depends=('webkit2gtk-4.1' 'gtk3' 'libayatana-appindicator')
+provides=('fluidlibrary')
+conflicts=('fluidlibrary')
+source_x86_64=("FluidLibrary-$pkgver-amd64.deb::$url/releases/download/v$pkgver/FluidLibrary-linux-amd64.deb")
+source_aarch64=("FluidLibrary-$pkgver-arm64.deb::$url/releases/download/v$pkgver/FluidLibrary-linux-arm64.deb")
+sha256sums_x86_64=('@SHA256:FluidLibrary-linux-amd64.deb@')
+sha256sums_aarch64=('@SHA256:FluidLibrary-linux-arm64.deb@')
+
+package() {
+  tar -xf data.tar.* -C "$pkgdir"
+  install -Dm644 /dev/stdin "$pkgdir/usr/share/licenses/$pkgname/LICENSE" <<< "Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0"
+}

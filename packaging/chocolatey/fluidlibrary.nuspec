@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>fluidlibrary</id>
+    <version>@VERSION@</version>
+    <title>FluidLibrary</title>
+    <authors>Lin8x</authors>
+    <owners>Lin8x</owners>
+    <projectUrl>https://github.com/Lin8x/FluidLibrary</projectUrl>
+    <projectSourceUrl>https://github.com/Lin8x/FluidLibrary</projectSourceUrl>
+    <bugTrackerUrl>https://github.com/Lin8x/FluidLibrary/issues</bugTrackerUrl>
+    <licenseUrl>https://github.com/Lin8x/FluidLibrary/blob/main/LICENSE</licenseUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <iconUrl>https://raw.githubusercontent.com/Lin8x/FluidLibrary/main/docs/images/logo.png</iconUrl>
+    <summary>Your ebook library and reader, private and offline</summary>
+    <description>Read EPUB, PDF, comics (CBZ), FB2 and TXT books with highlights, notes, bookmarks, drawings, read-aloud and themes. Everything stays on your device, with optional end-to-end encrypted sync through your own server.</description>
+    <releaseNotes>https://github.com/Lin8x/FluidLibrary/releases/tag/v@VERSION@</releaseNotes>
+    <tags>ebook epub pdf comics reader library</tags>
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+  </files>
+</package>

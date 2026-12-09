@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.lin8x.fluidlibrary</id>
+  <name>FluidLibrary</name>
+  <summary>Your ebook library and reader, private and offline</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <developer id="io.github.lin8x">
+    <name>Lin8x</name>
+  </developer>
+  <update_contact>lin8x.github@gmail.com</update_contact>
+  <description>
+    <p>A home for your ebooks and a comfortable place to read them. Everything stays on your
+    device, with optional end-to-end encrypted sync through your own server.</p>
+    <ul>
+      <li>Reads EPUB, PDF, comics and manga (CBZ), FB2 and plain text</li>
+      <li>Pages or scrolling, with fonts, sizes, spacing and page colors per book or for all books</li>
+      <li>Highlights, notes, bookmarks and drawings; notes export to Markdown</li>
+      <li>Read aloud with your system's voices</li>
+      <li>A shelf of real spines, grid and list, series, authors, shelves, ratings and filters</li>
+      <li>Book details and covers from Open Library or Google Books, only when you ask</li>
+      <li>Reading goals, streaks and stats</li>
+      <li>No account and no telemetry</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">io.github.lin8x.fluidlibrary.desktop</launchable>
+  <url type="homepage">https://github.com/Lin8x/FluidLibrary</url>
+  <url type="bugtracker">https://github.com/Lin8x/FluidLibrary/issues</url>
+  <url type="vcs-browser">https://github.com/Lin8x/FluidLibrary</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>The library shelf</caption>
+      <image>https://raw.githubusercontent.com/Lin8x/FluidLibrary/main/docs/images/screenshot-library.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Reading a book</caption>
+      <image>https://raw.githubusercontent.com/Lin8x/FluidLibrary/main/docs/images/screenshot-reader.png</image>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+  <categories>
+    <category>Office</category>
+    <category>Viewer</category>
+  </categories>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>touch</control>
+  </supports>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+</component>

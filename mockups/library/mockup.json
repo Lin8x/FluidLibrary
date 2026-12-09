@@ -6,7 +6,10 @@
   "approved_on": "2026-12-09",
   "approved_version": "mockup 1796854084-4444 (before app 0.1.0)",
   "approved_commit": "0bdf54f",
-  "stands_for": [],
+  "stands_for": [
+    "web/src/app/*.js",
+    "web/src/styles.css"
+  ],
   "screens": [
     "home",
     "library shelf, grid and list with sort, group, filters and shelves",
