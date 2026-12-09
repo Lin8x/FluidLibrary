@@ -599,3 +599,15 @@ mark{background:rgba(255,200,0,.5);color:inherit;border-radius:3px}
 .gbar{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;margin-top:6px;border-radius:12px;background:var(--accs);color:var(--acc);font-weight:650;font-size:13px;text-align:left}
 .gbar span{flex:1}.gbar:hover{background:color-mix(in srgb,var(--acc) 20%,transparent)}
 .rglobal{z-index:120}
+
+/* ---------- read-aloud position and finger drawing ---------- */
+.s.speak{background:color-mix(in srgb,var(--acc) 16%,transparent);border-radius:3px;box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 16%,transparent)}
+.s.speak::before{content:"";display:inline-block;width:1.05em;height:1.05em;margin-right:.3em;vertical-align:-.15em;border-radius:50%;background:var(--acc) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 5v14l12-7z' fill='white'/%3E%3C/svg%3E") center/62% no-repeat;animation:ttspulse 1.4s ease-in-out infinite}
+.s.speak.speakp{background:transparent;box-shadow:none;outline:2px dashed color-mix(in srgb,var(--acc) 70%,transparent);outline-offset:2px}
+.s.speak.speakp::before{background:var(--acc) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 5h3.5v14H7zM13.5 5H17v14h-3.5z' fill='white'/%3E%3C/svg%3E") center/58% no-repeat;animation:none}
+.speakw{background:color-mix(in srgb,var(--acc) 45%,transparent)!important;border-radius:3px;color:inherit}
+.speakp .speakw{background:transparent!important;text-decoration:underline 2px var(--acc);text-underline-offset:3px}
+@keyframes ttspulse{50%{transform:scale(1.15)}}
+.noanim .s.speak::before{animation:none}
+.reader.fingerdraw .flow,.reader.fingerdraw .flow *{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.reader.fingerdraw #rbody{touch-action:none}

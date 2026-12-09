@@ -40,7 +40,7 @@ function closeReader(silent) {
 }
 function readerClasses() {
   const t = S.prefs.eink ? 'eink' : S.r.theme;
-  return `reader t-${t} ${R.immersive ? 'immersive' : ''} ${animOn() ? '' : 'noanim'}`;
+  return `reader t-${t} ${R.immersive ? 'immersive' : ''} ${animOn() ? '' : 'noanim'} ${R.pen && !penCfg.stylusOnly ? 'fingerdraw' : ''}`;
 }
 function buildReader() {
   const b = R.b, el = R.el, r = S.r, comic = b.fmt === 'CBZ';
@@ -214,14 +214,13 @@ function noteSheet(h) {
 }
 
 /* pen */
-let penCfg = {tool: 'pen', color: '#c0392b', size: 3, stylusOnly: null};
+let penCfg = {tool: 'pen', color: '#c0392b', size: 3, stylusOnly: false, sawStylus: false};
 function penHTML() {
-  if (penCfg.stylusOnly === null) penCfg.stylusOnly = S.plat !== 'desktop' && S.plat !== 'web';
   return `<div class="pentools" role="toolbar" aria-label="Pen tools">${seg('pentool', [['pen','Pen','pen'],['marker','Marker','hl'],['eraser','Eraser','eraser']], penCfg.tool)}
     ${['#c0392b','#1d4ed8','#15803d','#111111','#f59e0b'].map(c => `<button class="cdot ${penCfg.color === c ? 'on' : ''}" style="background:${c}" data-pc="${c}" aria-label="Color ${c}"></button>`).join('')}
     <input type="range" min="1" max="12" value="${penCfg.size}" data-psize aria-label="Size" style="width:70px">
     <button class="ib" data-pu aria-label="Undo">${ico('undo', 18)}</button>
-    <label class="btn sm ghost" style="gap:6px"><input type="checkbox" data-pstylus ${penCfg.stylusOnly ? 'checked' : ''}>Stylus only</label>
+    ${seg('pdraw', [['any', S.plat === 'phone' || S.plat === 'tablet' ? 'Finger draws' : 'Mouse draws'], ['stylus', 'Stylus only']], penCfg.stylusOnly ? 'stylus' : 'any')}
     <button class="btn sm pri" data-q="pen">Done</button></div>`;
 }
 function inkKey() { return R.b.id + ':' + (S.r.layout === 'scroll' ? 0 : R.page); }
@@ -283,7 +282,7 @@ function panelBody() {
   }
   if (R.ptab === 'listen') {
     const t = R.tts;
-    return `<div class="card" style="text-align:center;margin-top:6px"><div class="big" style="font-size:22px">${t && t.on ? 'Reading aloud' : 'Ready to read aloud'}</div><p class="muted sm">Chapter 2 · from the top of this page</p>
+    return `<div class="card" style="text-align:center;margin-top:6px"><div class="big" style="font-size:22px">${t && t.on ? 'Reading aloud' : t ? 'Paused' : 'Ready to read aloud'}</div><p class="muted sm">${t ? 'The marked sentence on the page is ' + (t.on ? 'being read now' : 'where it picks up') : 'Chapter 2 · starts at the top of this page'}</p>
       <div style="display:flex;justify-content:center;gap:8px"><button class="ib" data-tts="back" aria-label="Previous sentence">${ico('undo')}</button><button class="btn pri lg" data-tts="toggle">${ico(t && t.on ? 'pause' : 'play', 18)}${t && t.on ? 'Pause' : 'Play'}</button><button class="ib" data-tts="fwd" aria-label="Next sentence">${ico('redo')}</button></div></div>
       <h4>Speed</h4>${seg('ttsspeed', [[.75,'0.75×'],[1,'1×'],[1.25,'1.25×'],[1.5,'1.5×'],[2,'2×']], S.prefs.ttsSpeed, true)}
       <h4>Voice</h4><select data-voice aria-label="Voice">${['Ava (natural, offline)','Theo (natural, offline)','Mira (natural, offline)','System voice'].map(v => `<option ${S.prefs.voice === v ? 'selected' : ''}>${v}</option>`).join('')}</select>
@@ -325,16 +324,23 @@ function startTTS() {
   R.tts = R.tts || {on: false, s: firstSentence(), w: 0, sleep: 0};
   R.tts.on = true; ttsStep();
 }
-function stopTTS() { if (R.tts) { clearTimeout(R.tts.h); R.tts.on = false; } if (R.el) $$('.speak,.speakw', R.el).forEach(x => x.classList.remove('speak', 'speakw')); }
+function stopTTS() { if (R.tts) { clearTimeout(R.tts.h); R.tts.on = false; } if (R.el) $$('.speak,.speakw,.speakp', R.el).forEach(x => x.classList.remove('speak', 'speakw', 'speakp')); }
 function firstSentence() { const ss = $$('.s', R.el); if (!R.W) return 0; const i = ss.findIndex(s => Math.floor(s.offsetLeft / step()) >= R.page); return Math.max(0, i); }
+// Marks the sentence and word being read (or where it will pick up when paused) and keeps it on screen.
+function showTTSPos(jump) {
+  const t = R.tts; if (!t || !R.el) return null;
+  const ss = $$('.s', R.el); t.s = Math.max(0, Math.min(t.s, ss.length - 1)); const s = ss[t.s]; if (!s) return null;
+  $$('.speak,.speakw,.speakp', R.el).forEach(x => x.classList.remove('speak', 'speakw', 'speakp'));
+  s.classList.add('speak'); if (!t.on) s.classList.add('speakp');
+  const w = $$('.w', s)[t.w]; if (w) w.classList.add('speakw');
+  if (S.r.layout !== 'scroll' && R.W) { const pg = Math.floor(s.offsetLeft / step()); if (pg !== R.page) { if (jump || Math.abs(pg - R.page) > 1) { setPage(pg); drawInk(); } else turn(pg > R.page ? 1 : -1); } }
+  else if (S.r.layout === 'scroll' && (jump || t.w === 0)) s.scrollIntoView({block: 'center', behavior: animOn() ? 'smooth' : 'auto'});
+  return s;
+}
 function ttsStep() {
   const t = R.tts; if (!t || !t.on || !R.el) return;
-  const ss = $$('.s', R.el), s = ss[t.s]; if (!s) { t.on = false; toast('End of the chapter sample'); refreshPanel(); return; }
-  $$('.speak', R.el).forEach(x => x.classList.remove('speak')); $$('.speakw', R.el).forEach(x => x.classList.remove('speakw'));
-  s.classList.add('speak'); const ws = $$('.w', s), w = ws[t.w];
-  if (S.r.layout !== 'scroll' && R.W) { const pg = Math.floor(s.offsetLeft / step()); if (pg > R.page) turn(1); }
-  else if (S.r.layout === 'scroll' && t.w === 0) s.scrollIntoView({block: 'center', behavior: 'smooth'});
-  if (w) w.classList.add('speakw');
+  const ss = $$('.s', R.el); if (!ss[t.s]) { t.on = false; toast('End of the chapter sample'); refreshPanel(); return; }
+  const s = showTTSPos(false), ws = $$('.w', s);
   t.w++; if (t.w >= ws.length) { t.w = 0; t.s++; }
   t.h = setTimeout(ttsStep, 60000 / (185 * S.prefs.ttsSpeed));
 }

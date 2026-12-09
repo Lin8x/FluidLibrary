@@ -13,6 +13,7 @@ function bindReader() {
   body.addEventListener('pointerdown', e => {
     if (e.target.closest('.selbar,.pentools,.edgebtn,.rsvp,.tele,.zoomed,.webtoon button')) return;
     ptr = {x: e.clientX, y: e.clientY, t: Date.now(), type: e.pointerType, id: e.pointerId, draw: false};
+    if (R.pen && e.pointerType === 'pen' && !penCfg.sawStylus) { penCfg.sawStylus = true; penCfg.stylusOnly = true; R.el.classList.remove('fingerdraw'); toast('Stylus found. It draws, and your fingers turn pages and select text. Change this in the pen bar.'); refreshPen(); }
     if (R.pen && (e.pointerType === 'pen' || !penCfg.stylusOnly)) {
       e.preventDefault(); body.setPointerCapture(e.pointerId); const br = body.getBoundingClientRect();
       ptr.draw = {tool: penCfg.tool, color: penCfg.color, pts: [[e.clientX - br.left, e.clientY - br.top, penCfg.size]]}; return;
@@ -55,6 +56,7 @@ document.addEventListener('selectionchange', () => {
   if (!R.el || ptr) return; clearTimeout(R.selT);
   R.selT = setTimeout(() => { const r = selRange(); if (r && (!$('.selbar', R.el) || $('.selbar', R.el)._ctx.type !== 'sel' || $('.selbar', R.el)._ctx.b !== r.b)) selectionBar(r); }, 350);
 });
+function refreshPen() { const pt = $('.pentools', R.el); if (pt) pt.outerHTML = penHTML(); }
 function updateTTSUI() {
   const rb = $('.rbot', R.el); if (!rb) return;
   const old = rb.firstElementChild.classList.contains('scrub') ? null : rb.firstElementChild;
@@ -178,6 +180,7 @@ function segChange(name, v, btn) {
     case 'rmode': ov._r.mode = v; return ov._draw();
     case 'rstyle': ov._r.style = v; return ov._draw();
     case 'pentool': penCfg.tool = v; return mark();
+    case 'pdraw': penCfg.stylusOnly = v === 'stylus'; R.el.classList.toggle('fingerdraw', !penCfg.stylusOnly); toast(penCfg.stylusOnly ? 'Only a stylus draws. Fingers and mouse turn pages and select text.' : 'Fingers and mouse draw now. Use the side arrows to turn pages.'); return mark();
     default: mark();
   }
 }
@@ -246,7 +249,7 @@ function readerClick(t, d, e) {
   if (d.q) {
     const q = d.q;
     if (q === 'close') { R.panel = false; buildReader(); return true; }
-    if (q === 'pen') { R.pen = !R.pen; buildReader(); if (R.pen) toast(penCfg.stylusOnly ? 'Draw with your stylus. Fingers still turn pages and select text.' : 'Draw with your mouse or finger. Use the arrows at the sides or the keyboard to turn pages.'); return true; }
+    if (q === 'pen') { R.pen = !R.pen; buildReader(); if (R.pen) toast(penCfg.stylusOnly ? 'Draw with your stylus. Fingers still turn pages and select text.' : (S.plat === 'phone' || S.plat === 'tablet' ? 'Draw with your finger. Use the arrows at the sides to turn pages.' : 'Draw with your mouse. Use the arrows at the sides or the keyboard to turn pages.')); return true; }
     if (q === 'full') { R.immersive = true; R.panel = false; buildReader(); toast('Tap the middle of the page to bring the controls back'); return true; }
     if (R.panel && R.ptab === q) R.panel = false; else { R.panel = true; R.ptab = q; }
     buildReader(); return true;
@@ -287,9 +290,10 @@ function readerClick(t, d, e) {
     refreshPanel(); return true;
   }
   if (d.tts) {
-    if (d.tts === 'toggle') { if (!R.tts || !R.tts.on) startTTS(); else { R.tts.on = false; clearTimeout(R.tts.h); } }
-    if (d.tts === 'back' && R.tts) { R.tts.s = Math.max(0, R.tts.s - 1); R.tts.w = 0; }
-    if (d.tts === 'fwd' && R.tts) { R.tts.s++; R.tts.w = 0; }
+    if ((d.tts === 'back' || d.tts === 'fwd') && !R.tts) R.tts = {on: false, s: firstSentence(), w: 0, sleep: 0};
+    if (d.tts === 'toggle') { if (!R.tts || !R.tts.on) { startTTS(); } else { R.tts.on = false; clearTimeout(R.tts.h); R.tts.w = Math.max(0, R.tts.w - 1); showTTSPos(true); } }
+    if (d.tts === 'back') { if (R.tts.w > 1) R.tts.w = 0; else R.tts.s = Math.max(0, R.tts.s - 1); R.tts.w = 0; clearTimeout(R.tts.h); showTTSPos(true); if (R.tts.on) R.tts.h = setTimeout(ttsStep, 350); }
+    if (d.tts === 'fwd') { R.tts.s++; R.tts.w = 0; clearTimeout(R.tts.h); showTTSPos(true); if (R.tts.on) R.tts.h = setTimeout(ttsStep, 350); }
     if (d.tts === 'stop') { stopTTS(); R.tts = null; }
     updateTTSUI(); return true;
   }
@@ -410,7 +414,7 @@ document.addEventListener('change', e => {
   if (d.rem && t.type !== 'range') { const ov = t.closest('.ov'); ov._r[d.rem] = t.type === 'checkbox' ? t.checked : t.value; if (d.rem === 'on') ov._draw(); return; }
   if (d.rtime) { t.closest('.ov')._r.times[+d.rtime] = t.value; return; }
   if (d.rb) { S.r[d.rb] = t.checked; save('r'); buildReader(); return; }
-  if (d.pstylus !== undefined) { penCfg.stylusOnly = t.checked; toast(t.checked ? 'Only a stylus draws. Fingers and mouse turn pages and select text.' : 'Mouse and fingers draw too. Use the side arrows or keys to turn pages.'); return; }
+  if (false) { penCfg.stylusOnly = t.checked; toast(t.checked ? 'Only a stylus draws. Fingers and mouse turn pages and select text.' : 'Mouse and fingers draw too. Use the side arrows or keys to turn pages.'); return; }
   if (d.voice !== undefined) { S.prefs.voice = t.value; save('prefs'); return; }
   if (d.vocab) { const v = store.get('vocab', null); if (v) { v[+d.vocab][3] = t.checked; store.set('vocab', v); } return; }
   if (d.bmfilter !== undefined) { S.bmFilter = t.value; return render(true); }

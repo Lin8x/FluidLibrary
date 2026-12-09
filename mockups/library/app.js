@@ -737,7 +737,7 @@ function closeReader(silent) {
 }
 function readerClasses() {
   const t = S.prefs.eink ? 'eink' : S.r.theme;
-  return `reader t-${t} ${R.immersive ? 'immersive' : ''} ${animOn() ? '' : 'noanim'}`;
+  return `reader t-${t} ${R.immersive ? 'immersive' : ''} ${animOn() ? '' : 'noanim'} ${R.pen && !penCfg.stylusOnly ? 'fingerdraw' : ''}`;
 }
 function buildReader() {
   const b = R.b, el = R.el, r = S.r, comic = b.fmt === 'CBZ';
@@ -911,14 +911,13 @@ function noteSheet(h) {
 }
 
 /* pen */
-let penCfg = {tool: 'pen', color: '#c0392b', size: 3, stylusOnly: null};
+let penCfg = {tool: 'pen', color: '#c0392b', size: 3, stylusOnly: false, sawStylus: false};
 function penHTML() {
-  if (penCfg.stylusOnly === null) penCfg.stylusOnly = S.plat !== 'desktop' && S.plat !== 'web';
   return `<div class="pentools" role="toolbar" aria-label="Pen tools">${seg('pentool', [['pen','Pen','pen'],['marker','Marker','hl'],['eraser','Eraser','eraser']], penCfg.tool)}
     ${['#c0392b','#1d4ed8','#15803d','#111111','#f59e0b'].map(c => `<button class="cdot ${penCfg.color === c ? 'on' : ''}" style="background:${c}" data-pc="${c}" aria-label="Color ${c}"></button>`).join('')}
     <input type="range" min="1" max="12" value="${penCfg.size}" data-psize aria-label="Size" style="width:70px">
     <button class="ib" data-pu aria-label="Undo">${ico('undo', 18)}</button>
-    <label class="btn sm ghost" style="gap:6px"><input type="checkbox" data-pstylus ${penCfg.stylusOnly ? 'checked' : ''}>Stylus only</label>
+    ${seg('pdraw', [['any', S.plat === 'phone' || S.plat === 'tablet' ? 'Finger draws' : 'Mouse draws'], ['stylus', 'Stylus only']], penCfg.stylusOnly ? 'stylus' : 'any')}
     <button class="btn sm pri" data-q="pen">Done</button></div>`;
 }
 function inkKey() { return R.b.id + ':' + (S.r.layout === 'scroll' ? 0 : R.page); }
@@ -980,7 +979,7 @@ function panelBody() {
   }
   if (R.ptab === 'listen') {
     const t = R.tts;
-    return `<div class="card" style="text-align:center;margin-top:6px"><div class="big" style="font-size:22px">${t && t.on ? 'Reading aloud' : 'Ready to read aloud'}</div><p class="muted sm">Chapter 2 · from the top of this page</p>
+    return `<div class="card" style="text-align:center;margin-top:6px"><div class="big" style="font-size:22px">${t && t.on ? 'Reading aloud' : t ? 'Paused' : 'Ready to read aloud'}</div><p class="muted sm">${t ? 'The marked sentence on the page is ' + (t.on ? 'being read now' : 'where it picks up') : 'Chapter 2 · starts at the top of this page'}</p>
       <div style="display:flex;justify-content:center;gap:8px"><button class="ib" data-tts="back" aria-label="Previous sentence">${ico('undo')}</button><button class="btn pri lg" data-tts="toggle">${ico(t && t.on ? 'pause' : 'play', 18)}${t && t.on ? 'Pause' : 'Play'}</button><button class="ib" data-tts="fwd" aria-label="Next sentence">${ico('redo')}</button></div></div>
       <h4>Speed</h4>${seg('ttsspeed', [[.75,'0.75×'],[1,'1×'],[1.25,'1.25×'],[1.5,'1.5×'],[2,'2×']], S.prefs.ttsSpeed, true)}
       <h4>Voice</h4><select data-voice aria-label="Voice">${['Ava (natural, offline)','Theo (natural, offline)','Mira (natural, offline)','System voice'].map(v => `<option ${S.prefs.voice === v ? 'selected' : ''}>${v}</option>`).join('')}</select>
@@ -1022,16 +1021,23 @@ function startTTS() {
   R.tts = R.tts || {on: false, s: firstSentence(), w: 0, sleep: 0};
   R.tts.on = true; ttsStep();
 }
-function stopTTS() { if (R.tts) { clearTimeout(R.tts.h); R.tts.on = false; } if (R.el) $$('.speak,.speakw', R.el).forEach(x => x.classList.remove('speak', 'speakw')); }
+function stopTTS() { if (R.tts) { clearTimeout(R.tts.h); R.tts.on = false; } if (R.el) $$('.speak,.speakw,.speakp', R.el).forEach(x => x.classList.remove('speak', 'speakw', 'speakp')); }
 function firstSentence() { const ss = $$('.s', R.el); if (!R.W) return 0; const i = ss.findIndex(s => Math.floor(s.offsetLeft / step()) >= R.page); return Math.max(0, i); }
+// Marks the sentence and word being read (or where it will pick up when paused) and keeps it on screen.
+function showTTSPos(jump) {
+  const t = R.tts; if (!t || !R.el) return null;
+  const ss = $$('.s', R.el); t.s = Math.max(0, Math.min(t.s, ss.length - 1)); const s = ss[t.s]; if (!s) return null;
+  $$('.speak,.speakw,.speakp', R.el).forEach(x => x.classList.remove('speak', 'speakw', 'speakp'));
+  s.classList.add('speak'); if (!t.on) s.classList.add('speakp');
+  const w = $$('.w', s)[t.w]; if (w) w.classList.add('speakw');
+  if (S.r.layout !== 'scroll' && R.W) { const pg = Math.floor(s.offsetLeft / step()); if (pg !== R.page) { if (jump || Math.abs(pg - R.page) > 1) { setPage(pg); drawInk(); } else turn(pg > R.page ? 1 : -1); } }
+  else if (S.r.layout === 'scroll' && (jump || t.w === 0)) s.scrollIntoView({block: 'center', behavior: animOn() ? 'smooth' : 'auto'});
+  return s;
+}
 function ttsStep() {
   const t = R.tts; if (!t || !t.on || !R.el) return;
-  const ss = $$('.s', R.el), s = ss[t.s]; if (!s) { t.on = false; toast('End of the chapter sample'); refreshPanel(); return; }
-  $$('.speak', R.el).forEach(x => x.classList.remove('speak')); $$('.speakw', R.el).forEach(x => x.classList.remove('speakw'));
-  s.classList.add('speak'); const ws = $$('.w', s), w = ws[t.w];
-  if (S.r.layout !== 'scroll' && R.W) { const pg = Math.floor(s.offsetLeft / step()); if (pg > R.page) turn(1); }
-  else if (S.r.layout === 'scroll' && t.w === 0) s.scrollIntoView({block: 'center', behavior: 'smooth'});
-  if (w) w.classList.add('speakw');
+  const ss = $$('.s', R.el); if (!ss[t.s]) { t.on = false; toast('End of the chapter sample'); refreshPanel(); return; }
+  const s = showTTSPos(false), ws = $$('.w', s);
   t.w++; if (t.w >= ws.length) { t.w = 0; t.s++; }
   t.h = setTimeout(ttsStep, 60000 / (185 * S.prefs.ttsSpeed));
 }
@@ -1472,6 +1478,7 @@ function bindReader() {
   body.addEventListener('pointerdown', e => {
     if (e.target.closest('.selbar,.pentools,.edgebtn,.rsvp,.tele,.zoomed,.webtoon button')) return;
     ptr = {x: e.clientX, y: e.clientY, t: Date.now(), type: e.pointerType, id: e.pointerId, draw: false};
+    if (R.pen && e.pointerType === 'pen' && !penCfg.sawStylus) { penCfg.sawStylus = true; penCfg.stylusOnly = true; R.el.classList.remove('fingerdraw'); toast('Stylus found. It draws, and your fingers turn pages and select text. Change this in the pen bar.'); refreshPen(); }
     if (R.pen && (e.pointerType === 'pen' || !penCfg.stylusOnly)) {
       e.preventDefault(); body.setPointerCapture(e.pointerId); const br = body.getBoundingClientRect();
       ptr.draw = {tool: penCfg.tool, color: penCfg.color, pts: [[e.clientX - br.left, e.clientY - br.top, penCfg.size]]}; return;
@@ -1514,6 +1521,7 @@ document.addEventListener('selectionchange', () => {
   if (!R.el || ptr) return; clearTimeout(R.selT);
   R.selT = setTimeout(() => { const r = selRange(); if (r && (!$('.selbar', R.el) || $('.selbar', R.el)._ctx.type !== 'sel' || $('.selbar', R.el)._ctx.b !== r.b)) selectionBar(r); }, 350);
 });
+function refreshPen() { const pt = $('.pentools', R.el); if (pt) pt.outerHTML = penHTML(); }
 function updateTTSUI() {
   const rb = $('.rbot', R.el); if (!rb) return;
   const old = rb.firstElementChild.classList.contains('scrub') ? null : rb.firstElementChild;
@@ -1637,6 +1645,7 @@ function segChange(name, v, btn) {
     case 'rmode': ov._r.mode = v; return ov._draw();
     case 'rstyle': ov._r.style = v; return ov._draw();
     case 'pentool': penCfg.tool = v; return mark();
+    case 'pdraw': penCfg.stylusOnly = v === 'stylus'; R.el.classList.toggle('fingerdraw', !penCfg.stylusOnly); toast(penCfg.stylusOnly ? 'Only a stylus draws. Fingers and mouse turn pages and select text.' : 'Fingers and mouse draw now. Use the side arrows to turn pages.'); return mark();
     default: mark();
   }
 }
@@ -1705,7 +1714,7 @@ function readerClick(t, d, e) {
   if (d.q) {
     const q = d.q;
     if (q === 'close') { R.panel = false; buildReader(); return true; }
-    if (q === 'pen') { R.pen = !R.pen; buildReader(); if (R.pen) toast(penCfg.stylusOnly ? 'Draw with your stylus. Fingers still turn pages and select text.' : 'Draw with your mouse or finger. Use the arrows at the sides or the keyboard to turn pages.'); return true; }
+    if (q === 'pen') { R.pen = !R.pen; buildReader(); if (R.pen) toast(penCfg.stylusOnly ? 'Draw with your stylus. Fingers still turn pages and select text.' : (S.plat === 'phone' || S.plat === 'tablet' ? 'Draw with your finger. Use the arrows at the sides to turn pages.' : 'Draw with your mouse. Use the arrows at the sides or the keyboard to turn pages.')); return true; }
     if (q === 'full') { R.immersive = true; R.panel = false; buildReader(); toast('Tap the middle of the page to bring the controls back'); return true; }
     if (R.panel && R.ptab === q) R.panel = false; else { R.panel = true; R.ptab = q; }
     buildReader(); return true;
@@ -1746,9 +1755,10 @@ function readerClick(t, d, e) {
     refreshPanel(); return true;
   }
   if (d.tts) {
-    if (d.tts === 'toggle') { if (!R.tts || !R.tts.on) startTTS(); else { R.tts.on = false; clearTimeout(R.tts.h); } }
-    if (d.tts === 'back' && R.tts) { R.tts.s = Math.max(0, R.tts.s - 1); R.tts.w = 0; }
-    if (d.tts === 'fwd' && R.tts) { R.tts.s++; R.tts.w = 0; }
+    if ((d.tts === 'back' || d.tts === 'fwd') && !R.tts) R.tts = {on: false, s: firstSentence(), w: 0, sleep: 0};
+    if (d.tts === 'toggle') { if (!R.tts || !R.tts.on) { startTTS(); } else { R.tts.on = false; clearTimeout(R.tts.h); R.tts.w = Math.max(0, R.tts.w - 1); showTTSPos(true); } }
+    if (d.tts === 'back') { if (R.tts.w > 1) R.tts.w = 0; else R.tts.s = Math.max(0, R.tts.s - 1); R.tts.w = 0; clearTimeout(R.tts.h); showTTSPos(true); if (R.tts.on) R.tts.h = setTimeout(ttsStep, 350); }
+    if (d.tts === 'fwd') { R.tts.s++; R.tts.w = 0; clearTimeout(R.tts.h); showTTSPos(true); if (R.tts.on) R.tts.h = setTimeout(ttsStep, 350); }
     if (d.tts === 'stop') { stopTTS(); R.tts = null; }
     updateTTSUI(); return true;
   }
@@ -1869,7 +1879,7 @@ document.addEventListener('change', e => {
   if (d.rem && t.type !== 'range') { const ov = t.closest('.ov'); ov._r[d.rem] = t.type === 'checkbox' ? t.checked : t.value; if (d.rem === 'on') ov._draw(); return; }
   if (d.rtime) { t.closest('.ov')._r.times[+d.rtime] = t.value; return; }
   if (d.rb) { S.r[d.rb] = t.checked; save('r'); buildReader(); return; }
-  if (d.pstylus !== undefined) { penCfg.stylusOnly = t.checked; toast(t.checked ? 'Only a stylus draws. Fingers and mouse turn pages and select text.' : 'Mouse and fingers draw too. Use the side arrows or keys to turn pages.'); return; }
+  if (false) { penCfg.stylusOnly = t.checked; toast(t.checked ? 'Only a stylus draws. Fingers and mouse turn pages and select text.' : 'Mouse and fingers draw too. Use the side arrows or keys to turn pages.'); return; }
   if (d.voice !== undefined) { S.prefs.voice = t.value; save('prefs'); return; }
   if (d.vocab) { const v = store.get('vocab', null); if (v) { v[+d.vocab][3] = t.checked; store.set('vocab', v); } return; }
   if (d.bmfilter !== undefined) { S.bmFilter = t.value; return render(true); }
