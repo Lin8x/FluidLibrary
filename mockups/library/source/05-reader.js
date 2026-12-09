@@ -2,6 +2,60 @@
 const R = {el: null};
 const RTHEMES = [['paper','#fbf8f1','#29251f','Paper'],['white','#fff','#111','White'],['sepia','#f3e7cf','#47361f','Sepia'],['gray','#d9d9d6','#222','Gray'],['dark','#1a1a1c','#dcd7cd','Dark'],['black','#000','#c9c4ba','Black'],['eink','#fff','#000','E-ink'],['app','var(--bg)','var(--ink)','Match app theme'],['custom','var(--cpg)','var(--cpk)','Custom colors']];
 const FONTS = [['Literata','Literata'],['Georgia','Georgia'],['Libre Baskerville','Baskerville'],['Atkinson Hyperlegible','Atkinson (dyslexia-friendly)'],['Inter','Inter (sans)'],['Oswald','Condensed']];
+// Books without a text layer (scanned PDFs) open as their original pages. Features that need text are
+// switched off with a reason, until the text is recognized on the device. Any PDF can switch views.
+books.forEach(b => { if (b.id === 16) b.scan = true; });
+const hasText = b => !b.scan || !!S.ocr[b.id];
+const origAble = b => b.fmt === 'PDF' || !!b.scan;
+const isOrig = () => !!R.b && R.b.fmt !== 'CBZ' && R.view === 'orig';
+function origPages() {
+  const ps = CH.filter(p => !Array.isArray(p)), out = []; let cur = [], n = 0;
+  ps.forEach(p => { const w = p.split(/\s+/).length; if (cur.length && n + w > 300) { out.push(cur); cur = []; n = 0; } cur.push(p); n += w; });
+  if (cur.length) out.push(cur); return out;
+}
+function origHTML() {
+  const pages = origPages(), n = pages.length, i = R.opage = Math.min(R.opage || 0, n - 1), scan = !hasText(R.b);
+  const title = (CH.find(Array.isArray) || [, ''])[1];
+  return `${scan ? `<div class="obanner">${ico('eye', 18)}<span class="grow"><b>Scanned pages, no text yet</b><small>Listening, search, highlights, the dictionary and text settings need text. Page turns, zoom, the pen and bookmarks all work.</small></span><button class="btn sm pri" data-act="ocr">Recognize text</button></div>` : ''}
+    <div class="obody ${R.ofit === 'width' ? 'fitw' : ''} ${scan ? 'hasban' : ''}" style="--oz:${R.ozoom || 1}"><div class="opage ${R.b.scan ? 'scan' : ''} ${S.r.oinv ? 'inv' : ''}" role="img" aria-label="Page ${i + 1} of ${n}${scan ? ', a scanned image without text' : ''}"><div class="oin">${i === 0 ? `<h2>${esc(title)}</h2>` : ''}${pages[i].map(t => `<p>${esc(t)}</p>`).join('')}</div><span class="opn">${i + 23}</span></div></div>
+    ${showArrows() ? `<button class="edgebtn l" data-r="prev" aria-label="Previous page">${ico('chevl')}</button><button class="edgebtn r" data-r="next" aria-label="Next page">${ico('chevr')}</button>` : ''}${R.pen ? penHTML() : ''}`;
+}
+function origTurn(dir) {
+  const n = origPages().length, np = (R.opage || 0) + dir;
+  if (np < 0 || np >= n) { toast(dir > 0 ? 'That\'s the end of this sample' : 'This is the first page'); return; }
+  R.opage = np; buildReader();
+  if (animOn()) { const o = $('.opage', R.el); o && o.animate([{transform: `translateX(${dir * 40}px)`, opacity: .3}, {transform: 'none', opacity: 1}], {duration: turnSpeed() * 800, easing: 'cubic-bezier(.2,.8,.2,1)'}); }
+}
+function setView(v) {
+  if (v === 'text' && !hasText(R.b)) { ocrSheet(); return; }
+  const n = origPages().length;
+  if (v === 'orig' && R.view !== 'orig') R.opage = Math.min(n - 1, Math.round((R.pages > 1 ? R.page / (R.pages - 1) : 0) * (n - 1)));
+  if (v === 'text' && R.view === 'orig') { R.anchor = null; R.page = 0; }
+  stopTTS(); R.view = v; S.bview[R.b.id] = v; store.set('bview', S.bview); buildReader();
+  toast(v === 'orig' ? 'Showing the original pages' : 'Showing reflowed text');
+}
+const viewSeg = () => origAble(R.b) ? `<h4>View</h4>${seg('rview', [['text', hasText(R.b) ? 'Reflowed text' : 'Text (not yet)'], ['orig', 'Original pages']], R.view, true)}${!hasText(R.b) ? `<p class="muted xs">This book is scanned pages. <a href="#" data-act="ocr">Recognize the text</a> to read it as text.</p>` : ''}` : '';
+const noText = (what) => `<div class="lockcard">${ico('lock', 20)}<span class="grow"><b>${what} needs text</b><small>This book is scanned page images. Recognize the text on this device to switch it on. Nothing is uploaded.</small></span><button class="btn sm pri" data-act="ocr">Recognize text</button></div>`;
+function ocrSheet() {
+  const b = R.b;
+  const ov = sheet('Recognize text', `<p class="sm muted" style="margin-top:4px">FluidLibrary reads the words on each page image, right on this device. Nothing is uploaded.</p>
+    <div class="row"><span class="grow">Language of the book<small>Helps with accents and hyphenation</small></span><select style="width:auto"><option>English</option><option>Spanish</option><option>French</option><option>German</option><option>Japanese</option></select></div>
+    <label class="row"><span class="grow">Keep the original pages<small>Switch between text and the original any time</small></span><input type="checkbox" class="sw" checked disabled></label>
+    <p class="xs muted">Text from scans can have mistakes. You can fix a word by selecting it and choosing Edit text.</p><div id="ocrp"></div>`,
+    {center: true, foot: `<button class="btn ghost" data-ocrno>Not now</button><button class="btn pri" data-ocrgo>Start (about ${Math.max(1, Math.round(b.pages / 220))} min)</button>`});
+  ov.querySelector('[data-ocrno]').onclick = () => closeOv(ov);
+  ov.querySelector('[data-ocrgo]').onclick = e => {
+    e.currentTarget.disabled = true; let k = 0; const p = $('#ocrp', ov);
+    const tick = () => {
+      if (!ov.isConnected) return; k = Math.min(100, k + 6);
+      p.innerHTML = `<div class="ocrbar"><i style="width:${k}%"></i></div><p class="sm" style="margin:6px 0 0">${k < 100 ? `Reading page ${Math.max(1, Math.round(k / 100 * b.pages))} of ${b.pages}…` : 'Done'}</p><p class="xs muted">You can keep reading while this runs.</p>`;
+      if (k < 100) return setTimeout(tick, animOn() ? 110 : 25);
+      S.ocr[b.id] = true; store.set('ocr', S.ocr); closeOv(ov);
+      if (R.el && R.b === b) { buildReader(); toast('Text ready. Listening, search and highlights now work.', 'Read as text', () => setView('text')); }
+    };
+    tick();
+  };
+}
 function textHTML() {
   let si = 0, wi = 0;
   return CH.map(p => {
@@ -24,6 +78,7 @@ function openReader(b, opts = {}) {
   closeReader(true);
   Object.assign(R, {b, page: 0, pages: 1, panel: null, ptab: 'display', tts: null, focus: null, side: false, pen: null, auto: 0, cpage: 0, cmode: 'page', cdir: 'rtl', immersive: false, anchor: null});
   loadBookR(b);
+  R.view = origAble(b) ? (!hasText(b) ? 'orig' : S.bview[b.id] || 'text') : 'text'; R.opage = 0; R.ozoom = 1; R.ofit = 'page';
   if (b.prog > 0 && b.prog < 1) R.resume = true;
   const el = document.createElement('div'); el.className = 'reader'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Reading ' + b.t);
   app().appendChild(el); R.el = el;
@@ -52,10 +107,10 @@ function buildReader() {
       <div class="t"><b>${esc(b.t)}</b><small>${comic ? 'Volume 1 · ' + (R.cdir === 'rtl' ? 'right to left' : R.cdir === 'ltr' ? 'left to right' : 'vertical scroll') : 'Chapter 2 · The Moving Streets'}</small></div>
       <button class="ib" data-r="search" aria-label="Search in book">${ico('search')}</button><button class="ib" data-r="bm" aria-label="${marked ? 'Remove bookmark' : 'Bookmark this page'}" aria-pressed="${marked}" style="${marked ? 'color:var(--acc)' : ''}">${marked ? `<svg class="i" viewBox="0 0 24 24" style="fill:currentColor">${P.bm}</svg>` : ico('bm')}</button><button class="ib" data-r="more" aria-label="More">${ico('more')}</button></div>
     <div class="rbody" id="rbody">${bodyHTML()}</div>
-    <div class="rbot">${R.tts ? playerHTML() : ''}<div class="scrub"><span id="rpg">${comic ? 'Page ' + (R.cpage + 1) + ' of 24' : ''}</span><input type="range" id="rscrub" min="0" max="100" value="0" aria-label="Position in book"><span id="rleft"></span></div>
-      <div class="qs">${[['display','Display','aa'],['mode','Read mode','layers'],['listen','Listen','head'],['notes','Notes','notes'],['pen','Pen','pen'],['full','Focus','expand']].map(([k, l, i]) => `<button class="qb ${(k === 'pen' && R.pen) || (R.panel && R.ptab === k) ? 'on' : ''}" data-q="${k}" aria-label="${l}">${ico(i, 20)}${l}</button>`).join('')}</div></div>
+    <div class="rbot">${R.tts ? playerHTML() : ''}<div class="scrub"><span id="rpg">${comic ? 'Page ' + (R.cpage + 1) + ' of 24' : isOrig() ? 'Page ' + ((R.opage || 0) + 1) + ' of ' + origPages().length + ' · original' : ''}</span><input type="range" id="rscrub" min="0" max="100" value="0" aria-label="Position in book"><span id="rleft"></span></div>
+      <div class="qs">${[['display','Display','aa'],['mode','Read mode','layers'],['listen','Listen','head'],['notes','Notes','notes'],['pen','Pen','pen'],['full','Focus','expand']].map(([k, l, i]) => `<button class="qb ${(k === 'pen' && R.pen) || (R.panel && R.ptab === k) ? 'on' : ''} ${k === 'listen' && !hasText(b) ? 'dim' : ''}" data-q="${k}" aria-label="${l}">${ico(i, 20)}${l}</button>`).join('')}</div></div>
     ${R.panel ? panelHTML() : ''}`;
-  if (!comic && !R.side) requestAnimationFrame(() => { layoutPages(); applyHl(); });
+  if (!comic && !R.side && !isOrig()) requestAnimationFrame(() => { layoutPages(); applyHl(); });
   if (!comic && R.side) setupSide();
   requestAnimationFrame(() => drawInk());
   bindReader();
@@ -64,6 +119,7 @@ function bodyHTML() {
   const b = R.b, r = S.r;
   if (b.fmt === 'CBZ') return comicHTML();
   if (R.side) return sideHTML();
+  if (isOrig()) return origHTML();
   const scroll = r.layout === 'scroll';
   return `<div class="pagearea" id="pa"><div class="flow ${scroll ? 'scroll' : ''} ${r.bionic ? 'bionic' : ''}" id="flow" style="${r.bold ? 'font-weight:600' : ''}">${textHTML()}</div>${R.focus === 'guide' ? '<div class="guide" id="guide" style="top:35%"></div>' : ''}</div>
     ${showArrows() ? `<button class="edgebtn l" data-r="prev" aria-label="Previous page">${ico('chevl')}</button><button class="edgebtn r" data-r="next" aria-label="Next page">${ico('chevr')}</button>` : ''}${R.pen ? penHTML() : ''}`;
@@ -111,6 +167,7 @@ function posUI(frac) {
 /* page turns */
 function turn(dir) {
   if (R.b.fmt === 'CBZ') return comicTurn(dir);
+  if (isOrig()) return origTurn(dir);
   if (S.r.layout === 'scroll') { const fl = $('#flow', R.el); fl.scrollBy({top: dir * fl.clientHeight * .9, behavior: animOn() ? 'smooth' : 'auto'}); return; }
   const np = R.page + dir;
   if (np < 0 || np >= R.pages) { toast(dir > 0 ? 'That\'s the end of this sample chapter' : 'This is the start of the chapter'); return; }
@@ -226,9 +283,9 @@ function penHTML() {
 // its page through page turns, scrolling, resizing and text size changes. In comics it stays on its page.
 const SVGNS = 'http://www.w3.org/2000/svg', f1 = n => Math.round(n * 10) / 10;
 const inkSave = () => store.set('ink', S.ink);
-function inkKey() { const b = R.b; return b.fmt === 'CBZ' ? (R.cdir === 'webtoon' ? b.id + ':wt' : b.id + ':c' + R.cpage) : b.id + ':t'; }
-function inkHost() { if (!R.el || !R.b || R.side) return null; return R.b.fmt === 'CBZ' ? $(R.cdir === 'webtoon' ? '.webtoon' : '.cpage', R.el) : $('#flow', R.el); }
-const inkNorm = () => R.b.fmt === 'CBZ' && R.cdir !== 'webtoon';
+function inkKey() { const b = R.b; if (isOrig()) return b.id + ':o' + (R.opage || 0); return b.fmt === 'CBZ' ? (R.cdir === 'webtoon' ? b.id + ':wt' : b.id + ':c' + R.cpage) : b.id + ':t'; }
+function inkHost() { if (!R.el || !R.b || R.side) return null; if (isOrig()) return $('.opage', R.el); return R.b.fmt === 'CBZ' ? $(R.cdir === 'webtoon' ? '.webtoon' : '.cpage', R.el) : $('#flow', R.el); }
+const inkNorm = () => isOrig() || (R.b.fmt === 'CBZ' && R.cdir !== 'webtoon');
 function inkLayer(h) {
   let s = h.querySelector(':scope > svg.inkl');
   if (!s) { s = document.createElementNS(SVGNS, 'svg'); s.setAttribute('class', 'inkl' + (inkNorm() ? ' norm' : '')); s.setAttribute('aria-hidden', 'true'); h.appendChild(s); }
@@ -292,7 +349,7 @@ function inkEnd(d) {
   const key = inkKey(); R.inkUndo = R.inkUndo || [];
   if (d.erase) { if (d.del.length) { R.inkUndo.push({key, del: d.del}); inkSave(); } drawInk(); return; }
   const st = d.st, out = {tool: st.tool, color: st.color, w: f1(st.w), pts: st.pts.map(p => [f1(p[0]), f1(p[1])])};
-  if (R.b.fmt !== 'CBZ') {
+  if (R.b.fmt !== 'CBZ' && !isOrig()) {
     // pin the stroke to the word nearest its middle
     const h = d.h, hr = h.getBoundingClientRect(), cx = st.pts.reduce((a, p) => a + p[0], 0) / st.pts.length, cy = st.pts.reduce((a, p) => a + p[1], 0) / st.pts.length;
     let best = null, bd = Infinity;
@@ -324,6 +381,7 @@ function inkPages() {
   Object.keys(S.ink).filter(k => k.startsWith(id) && S.ink[k].length).forEach(k => {
     const list = S.ink[k], t = k.slice(id.length);
     if (t[0] === 'c') out.push({go: t, n: list.length, l: 'Page ' + (+t.slice(1) + 1)});
+    else if (t[0] === 'o') out.push({go: t, n: list.length, l: 'Page ' + (+t.slice(1) + 1) + ' (original)'});
     else if (t === 'wt') out.push({go: '', n: list.length, l: 'Vertical scroll'});
     else if (S.r.layout === 'scroll' || !R.W) out.push({go: '', n: list.length, l: 'This chapter'});
     else { const by = {}; list.forEach(st => { const w = $(`#flow .w[data-i="${st.a}"]`, R.el); const pg = w ? Math.floor(w.offsetLeft / step()) : 0; by[pg] = (by[pg] || 0) + 1; }); Object.keys(by).sort((a, b) => a - b).forEach(pg => out.push({go: 't' + pg, n: by[pg], l: 'Page ' + (+pg + 1)})); }
@@ -354,13 +412,19 @@ const opt = (name, v, l, cur, icon) => `<button data-opt="${name}" data-v="${v}"
 function panelBody() {
   const r = S.r, comic = R.b.fmt === 'CBZ';
   const gbar = `<button class="gbar" data-act="rglobal">${ico('gear', 16)}<span>Settings for all books</span>${ico('chevr', 16)}</button>`;
-  if (R.ptab === 'display') return gbar + `<h4>Page color</h4><div class="themesw">${RTHEMES.map(([k, bg, fg, n]) => `<button style="background:${bg};color:${fg}" data-rt="${k}" class="${(S.prefs.eink ? 'eink' : r.theme) === k ? 'on' : ''}" aria-label="${n}" title="${n}">Aa</button>`).join('')}</div>${r.theme === 'custom' && !S.prefs.eink ? `<div class="row" style="border:0;padding:8px 0 0"><span class="grow sm">Page and text</span><div class="colors"><input type="color" value="${S.prefs.col.page}" data-col="page" aria-label="Page color"><input type="color" value="${S.prefs.col.pageInk}" data-col="pageInk" aria-label="Text color"></div></div>` : ''}
+  if (R.ptab === 'display' && isOrig()) return gbar + viewSeg() + `<h4>Fit</h4>${seg('ofit', [['page','Whole page'],['width','Fit width']], R.ofit, true)}
+    <h4>Zoom</h4>${seg('ozoom', [[1,'100%'],[1.25,'125%'],[1.5,'150%'],[2,'200%']], R.ozoom, true)}
+    ${sw('r.oinv', !!S.r.oinv, 'Night pages', 'Inverts the page colors for reading in the dark')}
+    ${hasText(R.b) ? '<p class="muted xs">Fonts, text size and spacing apply in Reflowed text.</p>' : noText('Changing fonts and text size')}`;
+  if (R.ptab === 'display') return gbar + viewSeg() + `<h4>Page color</h4><div class="themesw">${RTHEMES.map(([k, bg, fg, n]) => `<button style="background:${bg};color:${fg}" data-rt="${k}" class="${(S.prefs.eink ? 'eink' : r.theme) === k ? 'on' : ''}" aria-label="${n}" title="${n}">Aa</button>`).join('')}</div>${r.theme === 'custom' && !S.prefs.eink ? `<div class="row" style="border:0;padding:8px 0 0"><span class="grow sm">Page and text</span><div class="colors"><input type="color" value="${S.prefs.col.page}" data-col="page" aria-label="Page color"><input type="color" value="${S.prefs.col.pageInk}" data-col="pageInk" aria-label="Text color"></div></div>` : ''}
     <h4>Font</h4><select data-rs="font" aria-label="Font">${FONTS.map(([v, l]) => `<option value="${v}" ${r.font === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
     <div style="display:flex;gap:6px;margin-top:8px"><button class="btn sm" data-fs="-1" aria-label="Smaller text">A−</button><button class="btn sm" data-fs="1" aria-label="Bigger text">A+</button><label class="btn sm ghost"><input type="checkbox" data-rb="bold" ${r.bold ? 'checked' : ''}>Bolder</label></div>
     <h4>Spacing</h4>${slider('fs', 'Text size', 13, 32, 1, 'px')}${slider('lh', 'Line height', 1.2, 2.2, .1)}${slider('mx', 'Margins', 1, 18, 1, '%')}${slider('ps', 'Paragraphs', 0, 2, .1, 'em')}${slider('ti', 'Indent', 0, 3, .2, 'em')}${slider('ls', 'Letter spacing', 0, .12, .01, 'em')}
     ${r.layout === 'scroll' ? slider('mw', 'Line length', 480, 1000, 20, 'px') : ''}
     <h4>Alignment</h4>${seg('ralign', [['justify','Justified'],['left','Left']], r.align, true)}
     <div class="rown">${S.prefs.forceR ? `<b>Every book uses your defaults</b><span>Per-book settings are switched off, so changes here change your defaults.</span>` : S.bookR[R.b.id] ? `<b>This book has its own settings</b><span>${esc(rSummary(S.bookR[R.b.id]))}</span>` : `<b>This book uses your defaults</b><span>Change anything here and it's kept for this book only.</span>`}<div>${!S.prefs.forceR && S.bookR[R.b.id] ? `<button class="btn sm" data-act="rdefault">Make these my defaults</button><button class="btn sm" data-act="rbookreset">Reset this book</button>` : ''}<button class="btn sm" data-act="rglobal">${ico('gear', 16)}Settings for all books</button></div></div>`;
+  if (R.ptab === 'mode' && isOrig()) return gbar + viewSeg() + `<h4>Page turn</h4><div class="opt">${['slide','fade','none'].map(v => opt('turn', v, {slide:'Slide', fade:'Fade', none:'Instant'}[v], S.prefs.anim.turn)).join('')}</div>${tapNavHTML()}
+    ${hasText(R.b) ? '<p class="muted xs">Focus modes, auto-scroll and side by side work in Reflowed text.</p>' : noText('Focus modes and side by side')}`;
   if (R.ptab === 'mode') {
     if (comic) return gbar + `<h4>Reading direction</h4><div class="opt">${opt('cdir', 'rtl', 'Right to left (manga)', R.cdir, 'slide')}${opt('cdir', 'ltr', 'Left to right', R.cdir, 'slide')}${opt('cdir', 'webtoon', 'Vertical scroll', R.cdir, 'vertical')}</div>
       <h4>Fit</h4><div class="opt">${opt('cmode', 'page', 'Whole page', R.cmode, 'single')}${opt('cmode', 'width', 'Fit width', R.cmode, 'scroll')}${opt('cmode', 'panel', 'Panel by panel', R.cmode, 'auto')}</div>
@@ -375,6 +439,8 @@ function panelBody() {
       <h4>Side by side</h4>${R.side ? `<div class="sbcur">${cover(sideInfo(R.side).b, 'xs')}<span class="grow"><b>${esc(sideInfo(R.side).t)}</b><small>${esc(sideInfo(R.side).sub)}</small></span><button class="btn sm" data-act="pick2">Change</button><button class="btn sm ghost" data-act="sideoff">Turn off</button></div>` : `<button class="sbstart" data-act="pick2">${ico('layers', 20)}<span class="grow"><b>Read side by side</b><small>Next to a translation, another book or your notes</small></span>${ico('chevr', 16)}</button>`}
       ${sw('prefs.eink', S.prefs.eink, 'E-ink mode', 'No animations, pure black on white')}<div class="rown">${S.prefs.forceR ? `<b>Every book uses your defaults</b><span>Per-book settings are switched off, so changes here change your defaults.</span>` : S.bookR[R.b.id] ? `<b>This book has its own settings</b><span>${esc(rSummary(S.bookR[R.b.id]))}</span>` : `<b>This book uses your defaults</b><span>Change anything here and it's kept for this book only.</span>`}<div>${!S.prefs.forceR && S.bookR[R.b.id] ? `<button class="btn sm" data-act="rdefault">Make these my defaults</button><button class="btn sm" data-act="rbookreset">Reset this book</button>` : ''}<button class="btn sm" data-act="rglobal">${ico('gear', 16)}Settings for all books</button></div></div>`;
   }
+  if (R.ptab === 'listen' && !hasText(R.b)) return noText('Listening');
+  if (R.ptab === 'listen' && isOrig()) return `<div class="lockcard">${ico('head', 20)}<span class="grow"><b>Listening reads the text version</b><small>Switch to Reflowed text to follow along word by word.</small></span><button class="btn sm pri" data-act="totext">Switch</button></div>`;
   if (R.ptab === 'listen') {
     const t = R.tts;
     return `<div class="card" style="text-align:center;margin-top:6px"><div class="big" style="font-size:22px">${t && t.on ? 'Reading aloud' : t ? 'Paused' : 'Ready to read aloud'}</div><p class="muted sm">${t ? 'The marked sentence on the page is ' + (t.on ? 'being read now' : 'where it picks up') : 'Chapter 2 · starts at the top of this page'}</p>
@@ -386,8 +452,9 @@ function panelBody() {
       <h4>Audiobook</h4>${R.b.audio ? `<div class="row"><span class="grow">The Lantern Cartographer (audiobook)<small>Paired · 11 h 20 min · synced to this page</small></span><button class="btn sm" data-act="audiobook">Switch</button></div>` : `<div class="row"><span class="grow">No audiobook paired<small>Add an M4B or MP3 folder and FluidLibrary lines it up with the text</small></span><button class="btn sm ghost">Pair</button></div>`}`;
   }
   const hs = S.hl.filter(h => h.book === R.b.id), bms = S.bms.filter(m => m.book === R.b.id), inks = inkPages();
+  const hlNote = !hasText(R.b) ? '<p class="muted sm">Highlights need text. Use the pen to mark up the page, or recognize the text first.</p>' : isOrig() ? '<p class="muted sm">Highlight in Reflowed text. The pen works on the original pages.</p>' : '<p class="muted sm">Select text with your mouse or finger, then pick a color.</p>';
   return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px"><span class="pill">${hs.length} highlights</span><span class="pill">${hs.filter(h => h.note).length} notes</span><span class="pill">${bms.length} bookmarks</span><span class="pill">${inks.reduce((a, x) => a + x.n, 0)} drawings</span></div>
-    ${hs.length ? hs.map(h => `<div class="row" style="align-items:flex-start"><span class="grow"><span class="hl-${h.color}" style="font-family:Literata,serif;font-size:14.5px;${h.style === 'ul' ? 'background:none;text-decoration:underline 2px' : ''}">${esc(hlText(h))}</span>${h.note ? `<small>✎ ${esc(h.note)}</small>` : ''}<small>${esc(h.at)}</small></span><button class="ib" data-gohl="${h.id}" aria-label="Go to highlight">${ico('chevr', 18)}</button><button class="ib" data-delhl="${h.id}" aria-label="Remove highlight">${ico('trash', 18)}</button></div>`).join('') : '<p class="muted sm">Select text with your mouse or finger, then pick a color.</p>'}
+    ${hs.length ? hs.map(h => `<div class="row" style="align-items:flex-start"><span class="grow"><span class="hl-${h.color}" style="font-family:Literata,serif;font-size:14.5px;${h.style === 'ul' ? 'background:none;text-decoration:underline 2px' : ''}">${esc(hlText(h))}</span>${h.note ? `<small>✎ ${esc(h.note)}</small>` : ''}<small>${esc(h.at)}</small></span><button class="ib" data-gohl="${h.id}" aria-label="Go to highlight">${ico('chevr', 18)}</button><button class="ib" data-delhl="${h.id}" aria-label="Remove highlight">${ico('trash', 18)}</button></div>`).join('') : hlNote}
     ${inks.length ? `<h4>Drawings</h4>${inks.map(x => `<div class="row"><span style="width:18px;color:var(--acc)">${ico('pen', 18)}</span><span class="grow">${x.l}<small>${x.n} stroke${x.n > 1 ? 's' : ''}</small></span>${x.go ? `<button class="ib" data-inkgo="${x.go}" aria-label="Go to ${x.l}">${ico('chevr', 18)}</button>` : ''}</div>`).join('')}` : ''}
     ${bms.length ? `<h4>Bookmarks</h4>${bms.map(m => `<div class="row"><span style="width:16px">${bmSvg(design(m.design), 32, 96)}</span><span class="grow">${esc(m.where)}${m.note ? `<small>${esc(m.note)}</small>` : ''}</span><button class="ib" data-delbm="${m.id}" aria-label="Remove bookmark">${ico('trash', 18)}</button></div>`).join('')}` : ''}
     <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn sm" data-act="exportmd" data-id="${R.b.id}">Export Markdown</button><button class="btn sm ghost" data-act="recap">Recap so far</button></div>`;

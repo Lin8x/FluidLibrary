@@ -35,7 +35,7 @@ const S = {
     {id:'d3', name:'Bakery', preset:'waves', c1:'#c98a3a', c2:'#fff3e0', text:'Rise', font:'Bebas Neue', hole:false, qr:false, size:'15x6', tassel:'#3b2410'},
   ]),
   defDesign: store.get('defDesign', 'd1'),
-  draft: null, imported: [], ink: store.get('ink', {}), rDef: null,
+  draft: null, imported: [], ink: store.get('ink', {}), rDef: null, ocr: store.get('ocr', {}), bview: store.get('bview', {}),
   bookR: store.get('bookR2', {8: {layout:'scroll', theme:'sepia', fs:21}, 4: {focus:'bionic', layout:'single'}, 14: {cdir:'ltr', cmode:'width'}, 1: {theme:'dark', fs:20}, 3: {layout:'spread'}, 6: {focus:'guide', lh:1.8}, 10: {theme:'white', layout:'scroll'}, 12: {focus:'tele'}, 15: {cdir:'webtoon'}, 17: {fs:23, theme:'gray', font:'Atkinson Hyperlegible'}}),
 };
 // While a book is open, reading settings are saved for that book only (only what differs from the defaults).
@@ -50,7 +50,7 @@ const RLABEL = {layout: {auto: 'Auto', single: 'One page', spread: 'Two pages', 
 // Every setting a book changes, as short labels (used for the pills on the per-book settings page).
 function rParts(o) {
   const CM = {page: 'Whole page', width: 'Fit width', panel: 'Panel by panel'}, CD = {rtl: 'Right to left', ltr: 'Left to right', webtoon: 'Vertical scroll'};
-  return Object.entries(o).map(([k, v]) => k === 'layout' ? RLABEL.layout[v] : k === 'focus' ? RLABEL.focus[v] : k === 'theme' ? (RTHEMES.find(t => t[0] === v) || [, , , v])[3] + ' page' : k === 'fs' ? v + 'px text' : k === 'font' ? v : k === 'cdir' ? CD[v] : k === 'cmode' ? CM[v] : k === 'lh' ? 'Line height ' + v : k === 'mx' ? 'Margins ' + v + '%' : k === 'align' ? (v === 'justify' ? 'Justified' : 'Left aligned') : k + ': ' + v).filter(Boolean);
+  return Object.entries(o).map(([k, v]) => k === 'layout' ? RLABEL.layout[v] : k === 'focus' ? RLABEL.focus[v] : k === 'theme' ? (RTHEMES.find(t => t[0] === v) || [, , , v])[3] + ' page' : k === 'fs' ? v + 'px text' : k === 'font' ? v : k === 'cdir' ? CD[v] : k === 'cmode' ? CM[v] : k === 'lh' ? 'Line height ' + v : k === 'mx' ? 'Margins ' + v + '%' : k === 'align' ? (v === 'justify' ? 'Justified' : 'Left aligned') : k === 'oinv' ? (v ? 'Night pages' : '') : k + ': ' + v).filter(Boolean);
 }
 function rSummary(o) { const parts = []; if (o.layout) parts.push(RLABEL.layout[o.layout]); if (o.focus && o.focus !== 'none') parts.push(RLABEL.focus[o.focus]); if (o.theme) parts.push((RTHEMES.find(t => t[0] === o.theme) || [, , , o.theme])[3] + ' page'); if (o.fs) parts.push(o.fs + 'px text'); if (o.font) parts.push(o.font); if (o.cdir) parts.push(o.cdir === 'rtl' ? 'Right to left' : o.cdir === 'ltr' ? 'Left to right' : 'Vertical scroll'); const n = Object.keys(o).length - parts.length; if (n > 0) parts.push(n + ' more'); return parts.join(' · '); }
 const design = id => S.designs.find(d => d.id === id) || S.designs[0];

@@ -35,7 +35,7 @@ function bindReader() {
     if (p.long || e.target.closest('.selbar,.pentools,.edgebtn,.rpanel,.zoomed,.rsvp,.tele,.side2,button:not(.panel)')) return;
     const r = selRange(); if (r) { selectionBar(r); return; }
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
-    const noSwipe = R.b.fmt === 'CBZ' ? R.cdir === 'webtoon' : S.r.layout === 'scroll';
+    const noSwipe = R.b.fmt === 'CBZ' ? R.cdir === 'webtoon' : S.r.layout === 'scroll' && !isOrig();
     if (S.r.swipe !== false && !noSwipe && Math.abs(dx) > 50 && Math.abs(dy) < 70) { closeSelbar(); const rtl = R.b.fmt === 'CBZ' && R.cdir === 'rtl'; turn((dx < 0) !== rtl ? 1 : -1); return; }
     if (S.prefs.anim.turn === 'vertical' && Math.abs(dy) > 50 && Math.abs(dx) < 60 && S.r.layout !== 'scroll') { turn(dy < 0 ? 1 : -1); return; }
     if (p.moved) return;
@@ -43,7 +43,7 @@ function bindReader() {
     const hw = e.target.closest('.w.hl');
     if (hw) { const h = S.hl.find(x => x.id === hw.dataset.h); if (h) { const ws = $$(`.w[data-h="${h.id}"]`, R.el), a = ws[0].getBoundingClientRect(), b2 = ws[ws.length - 1].getBoundingClientRect(); hlBar(h, {left: Math.min(a.left, b2.left), right: Math.max(a.right, b2.right), top: a.top, bottom: b2.bottom, width: Math.abs(b2.right - a.left), height: b2.bottom - a.top}); return; } }
     // Taps turn pages by where you tap, the same for books, PDFs, comics and manga.
-    const scrollish = (R.b.fmt !== 'CBZ' && S.r.layout === 'scroll') || (R.b.fmt === 'CBZ' && R.cdir === 'webtoon');
+    const scrollish = (R.b.fmt !== 'CBZ' && S.r.layout === 'scroll' && !isOrig()) || (R.b.fmt === 'CBZ' && R.cdir === 'webtoon');
     if (S.r.tap !== 'off' && !scrollish) {
       const br = body.getBoundingClientRect(), f = (e.clientX - br.left) / br.width, z = TZ[S.r.tz] || .3;
       const zone = f < z ? 'l' : f > 1 - z ? 'r' : 'm';
@@ -265,6 +265,9 @@ function segChange(name, v, btn) {
     case 'channel': S.prefs.channel = v; save('prefs'); toast(v === 'beta' ? 'You\'ll get beta updates (GitHub pre-releases)' : 'Back on the stable channel'); return mark();
     case 'lockkind': S.prefs.lockKind = v; save('prefs'); return render(true);
     case 'ralign': S.r.align = v; save('r'); return rr();
+    case 'rview': return setView(v);
+    case 'ofit': R.ofit = v; return rr();
+    case 'ozoom': R.ozoom = +v; return rr();
     case 'brf': S.brF = v; mark(); return brFilter();
     case 'tap': S.r.tap = v; save('r'); refreshPanel(); return flashZones();
     case 'tz': S.r.tz = v; save('r'); mark(); return flashZones();
@@ -335,7 +338,7 @@ function readerClick(t, d, e) {
     const r = d.r;
     if (r === 'close') { closeReader(); return true; }
     if (r === 'toc') { tocSheet(); return true; }
-    if (r === 'search') { searchSheet(); return true; }
+    if (r === 'search') { if (!hasText(R.b)) { const o = sheet('Search in this book', noText('Search'), {center: true}); return true; } searchSheet(); return true; }
     if (r === 'bm') { const ex = S.bms.find(m => m.book === R.b.id && m.page === R.page); if (ex) { S.bms = S.bms.filter(m => m !== ex); save('bms'); toast('Bookmark removed'); } else { const m = {id: uid(), book: R.b.id, page: R.page, where: R.b.fmt === 'CBZ' ? `Page ${R.cpage + 1}` : `Chapter 2 · page ${R.page + 1} of ${R.pages}`, note: '', design: S.defDesign, at: 'Today'}; S.bms.push(m); save('bms'); toast(`Bookmarked page ${R.page + 1}`, 'Add a note', () => prompt2(m)); } posUI(R.pages > 1 ? R.page / (R.pages - 1) : 0); refreshPanel(); return true; }
     if (r === 'more') { menu(t, mItems([['details','Book details','info'],['share','Share','share'],['side','Side by side','layers'],['recap','Recap so far','spark'],['eink','E-ink mode','sun'],['shortcuts','Keyboard shortcuts','key']]), v => { if (v === 'details') { const id = R.b.id; closeReader(true); go('book-' + id); } if (v === 'share') shareSheet(R.b.id); if (v === 'side') { if (R.side) { R.side = null; buildReader(); } else sidePicker(); } if (v === 'recap') recapSheet(); if (v === 'eink') { S.prefs.eink = !S.prefs.eink; save('prefs'); buildReader(); } if (v === 'shortcuts') keysSheet(); }); return true; }
     if (r === 'prev' || r === 'next') { if (t.classList.contains('tapnav')) { if (S.r.tap === 'off') return true; if (S.r.tap === 'next') { turn(1); return true; } } turn(r === 'next' ? 1 : -1); return true; }
@@ -444,6 +447,7 @@ function act(a, t) {
     rsetdef: () => rGlobalSheet(),
     rglobal: () => rGlobalSheet(),
     rgoset: () => { while ($('#layer > .ov')) closeOv(); if (R.el) closeReader(); go('prefs-reading'); },
+    ocr: () => ocrSheet(), totext: () => setView('text'),
     bookrpage: () => { while ($('#layer > .ov')) closeOv(); if (R.el) closeReader(true); go('prefs-bookr'); },
     bropen: () => openReader(byId(id)),
     bookrall: () => { S.bookR = {}; store.set('bookR2', S.bookR); toast('Every book now uses your defaults'); if (R.el) { loadBookR(R.b); buildReader(); return refreshGlobal(); } render(true); },
@@ -503,6 +507,7 @@ document.addEventListener('change', e => {
     if (p.startsWith('draft.')) { S.draft[p.slice(6)] = v; const pv = $('#bmprev'); if (pv) pv.innerHTML = bmSvg(S.draft); return; }
     if (p.startsWith('lib.f.')) { S.lib.f[p.slice(6)] = v; save('lib'); return refreshFilters(); }
     setPath(p, v); applyLook();
+    if (p === 'r.oinv' && R.el) { buildReader(); return; }
     if (p === 'prefs.forceR') { toast(v ? 'Every book now opens with your defaults' : 'Books use their own settings again'); if (R.el) { loadBookR(R.b); buildReader(); } refreshGlobal(); if (S.view === 'prefs' && !R.el) render(true); return; }
     if (R.el && (p === 'prefs.eink')) { buildReader(); return; }
     if (S.view === 'prefs') render(true);
