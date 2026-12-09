@@ -207,6 +207,7 @@ document.addEventListener('click', e => {
   if (d.sendto) { closeOv(); return toast(`Sent to ${d.sendto}. They'll see it next time they open FluidLibrary.`); }
   if (d.thm) { S.prefs.appTheme = d.thm; Object.assign(S.prefs.col, {tint: null, acc: null, acc2: null, strength: null}); if (d.tm) { S.theme = d.tm; store.set('theme', d.tm); } mk(); save('prefs'); applyLook(); return render(true); }
   if (d.delthm) { S.prefs.myThemes = S.prefs.myThemes.filter(t => t.id !== d.delthm); if (S.prefs.appTheme === d.delthm) S.prefs.appTheme = 'library'; save('prefs'); applyLook(); toast('Theme deleted'); return render(true); }
+  if (d.jump !== undefined && R.el && R.side) { let n = 0, k = 0; const ps = CH.map(p => Array.isArray(p) ? 0 : p.split(/\s+/).length); while (k < ps.length && n + ps[k] <= +d.jump) { n += ps[k]; k++; } const el = $(`.sbpane.l [data-p="${k}"]`, R.el) || $(`.sbbody[data-sb=l] [data-p="${k}"]`, R.el); if (el) { el.scrollIntoView({block: 'center', behavior: animOn() ? 'smooth' : 'auto'}); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1400); } return; }
   if (d.bookr) { delete S.bookR[d.bookr]; store.set('bookR', S.bookR); toast('Back on your defaults'); if (R.el) { if (R.b.id == d.bookr) { loadBookR(R.b); buildReader(); } return refreshGlobal(); } return render(true); }
   if (d.colreset) { S.prefs.col[d.colreset] = null; save('prefs'); applyLook(); return render(true); }
   if (d.sync) { S.prefs.sync = d.sync; save('prefs'); render(true); return toast(d.sync === 'off' ? 'Sync off. Everything stays on this device.' : 'Sync target changed'); }
@@ -238,7 +239,7 @@ function readerClick(t, d, e) {
     if (r === 'toc') { tocSheet(); return true; }
     if (r === 'search') { searchSheet(); return true; }
     if (r === 'bm') { const ex = S.bms.find(m => m.book === R.b.id && m.page === R.page); if (ex) { S.bms = S.bms.filter(m => m !== ex); save('bms'); toast('Bookmark removed'); } else { const m = {id: uid(), book: R.b.id, page: R.page, where: R.b.fmt === 'CBZ' ? `Page ${R.cpage + 1}` : `Chapter 2 · page ${R.page + 1} of ${R.pages}`, note: '', design: S.defDesign, at: 'Today'}; S.bms.push(m); save('bms'); toast(`Bookmarked page ${R.page + 1}`, 'Add a note', () => prompt2(m)); } posUI(R.pages > 1 ? R.page / (R.pages - 1) : 0); refreshPanel(); return true; }
-    if (r === 'more') { menu(t, mItems([['details','Book details','info'],['share','Share','share'],['side','Side by side','layers'],['recap','Recap so far','spark'],['eink','E-ink mode','sun'],['shortcuts','Keyboard shortcuts','key']]), v => { if (v === 'details') { const id = R.b.id; closeReader(true); go('book-' + id); } if (v === 'share') shareSheet(R.b.id); if (v === 'side') { R.side = !R.side; buildReader(); } if (v === 'recap') recapSheet(); if (v === 'eink') { S.prefs.eink = !S.prefs.eink; save('prefs'); buildReader(); } if (v === 'shortcuts') keysSheet(); }); return true; }
+    if (r === 'more') { menu(t, mItems([['details','Book details','info'],['share','Share','share'],['side','Side by side','layers'],['recap','Recap so far','spark'],['eink','E-ink mode','sun'],['shortcuts','Keyboard shortcuts','key']]), v => { if (v === 'details') { const id = R.b.id; closeReader(true); go('book-' + id); } if (v === 'share') shareSheet(R.b.id); if (v === 'side') { if (R.side) { R.side = null; buildReader(); } else sidePicker(); } if (v === 'recap') recapSheet(); if (v === 'eink') { S.prefs.eink = !S.prefs.eink; save('prefs'); buildReader(); } if (v === 'shortcuts') keysSheet(); }); return true; }
     if (r === 'prev' || r === 'next') { if (t.classList.contains('tapnav')) { if (S.r.tap === 'off') return true; if (S.r.tap === 'next') { turn(1); return true; } } turn(r === 'next' ? 1 : -1); return true; }
     if (r === 'cl' || r === 'cr') { const rtl = R.cdir === 'rtl'; turn((r === 'cr') !== rtl ? 1 : -1); return true; }
   }
@@ -344,7 +345,11 @@ function act(a, t) {
     rgoset: () => { while ($('#layer > .ov')) closeOv(); if (R.el) closeReader(); go('prefs-reading'); },
     bookrall: () => { S.bookR = {}; store.set('bookR', S.bookR); toast('Every book now uses your defaults'); if (R.el) { loadBookR(R.b); buildReader(); return refreshGlobal(); } render(true); },
     audiobook: () => toast('Switched to the audiobook at 1:42:10, the same spot. Switch back any time.'),
-    recap: () => recapSheet(), pick2: () => toast('Pick any book or a translation for the second pane'),
+    recap: () => recapSheet(), pick2: () => sidePicker(),
+    sideoff: () => { R.side = null; buildReader(); toast('Side by side is off'); },
+    sbswap: () => { R.side.swap = !R.side.swap; buildReader(); },
+    sblink: () => { R.side.link = !R.side.link; const b = $('[data-act=sblink]', R.el); if (b) { b.classList.toggle('on', R.side.link); b.setAttribute('aria-pressed', R.side.link); b.innerHTML = ico(R.side.link ? 'link' : 'unlink', 15); } toast(R.side.link ? 'The panes scroll together' : 'Each pane scrolls on its own'); },
+    findtr: () => toast('Searching your library and OPDS catalogs for other translations…'),
     wshare: () => toast('Share card ready (simulated)'), wsave: () => toast('In the app this saves an image'),
     shufflecol: () => { const h = Math.random() * 360, sp = [150, 40, 200, -50][Math.floor(Math.random() * 4)]; Object.assign(S.prefs.col, {tint: hsl2hex(h, 70, 52), acc: hsl2hex(h + 8, 78, 44), acc2: hsl2hex(h + sp, 80, 56), strength: 100 + Math.round(Math.random() * 6) * 10}); save('prefs'); applyLook(); render(true); toast('New colors. Save them as your own theme if you like them.'); },
     savetheme: () => { const {t, tint, acc, acc2, k} = colors(); const n = 'My theme ' + ((S.prefs.myThemes || []).length + 1); const id = 'my' + uid(); S.prefs.myThemes = (S.prefs.myThemes || []).concat([{id, n, tint, acc: acc[0], accD: acc[1], acc2, k: Math.round(k * 100), wood: S.prefs.col.wood === 'theme' ? t.wood : S.prefs.col.wood}]); S.prefs.appTheme = id; Object.assign(S.prefs.col, {tint: null, acc: null, acc2: null, strength: null}); save('prefs'); applyLook(); render(true); toast(`Saved as “${n}”. It syncs to your other devices.`); },
@@ -388,7 +393,7 @@ document.addEventListener('change', e => {
   if (d.sw) {
     const p = d.sw, v = t.checked;
     if (p.startsWith('x.')) return toast(v ? 'On' : 'Off');
-    if (p === 'r2.side') { R.side = v; buildReader(); return; }
+    if (p === 'r2.side') { if (v) sidePicker(); else { R.side = null; buildReader(); } return; }
     if (p.startsWith('draft.')) { S.draft[p.slice(6)] = v; const pv = $('#bmprev'); if (pv) pv.innerHTML = bmSvg(S.draft); return; }
     if (p.startsWith('lib.f.')) { S.lib.f[p.slice(6)] = v; save('lib'); return refreshFilters(); }
     setPath(p, v); applyLook();

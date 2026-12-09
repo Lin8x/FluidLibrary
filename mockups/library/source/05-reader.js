@@ -56,6 +56,7 @@ function buildReader() {
       <div class="qs">${[['display','Display','aa'],['mode','Read mode','layers'],['listen','Listen','head'],['notes','Notes','notes'],['pen','Pen','pen'],['full','Focus','expand']].map(([k, l, i]) => `<button class="qb ${(k === 'pen' && R.pen) || (R.panel && R.ptab === k) ? 'on' : ''}" data-q="${k}" aria-label="${l}">${ico(i, 20)}${l}</button>`).join('')}</div></div>
     ${R.panel ? panelHTML() : ''}`;
   if (!comic && !R.side) requestAnimationFrame(() => { layoutPages(); applyHl(); });
+  if (!comic && R.side) setupSide();
   if (R.pen) setupInk();
   bindReader();
 }
@@ -67,10 +68,6 @@ function bodyHTML() {
   return `<div class="pagearea" id="pa"><div class="flow ${scroll ? 'scroll' : ''} ${r.bionic ? 'bionic' : ''}" id="flow" style="${r.bold ? 'font-weight:600' : ''}">${textHTML()}</div>${R.focus === 'guide' ? '<div class="guide" id="guide" style="top:35%"></div>' : ''}</div>
     ${!scroll ? `<button class="tapnav l" data-r="prev" aria-label="Previous page" tabindex="-1"></button><button class="tapnav r" data-r="next" aria-label="Next page" tabindex="-1"></button>` : ''}
     ${R.pen ? `<button class="edgebtn l" data-r="prev" aria-label="Previous page">${ico('chevl')}</button><button class="edgebtn r" data-r="next" aria-label="Next page">${ico('chevr')}</button><canvas class="ink pass" id="ink"></canvas>${penHTML()}` : '<canvas class="ink pass" id="ink"></canvas>'}`;
-}
-function sideHTML() {
-  const ps = CH.filter(p => !Array.isArray(p));
-  return `<div class="side2"><div><h3>The Lantern Cartographer · English</h3>${ps.slice(0, 9).map(p => `<p>${esc(p)}</p>`).join('')}</div><div><h3>Second pane · pick a book or translation <button class="btn sm ghost" data-act="pick2" style="margin-left:6px">Change</button></h3>${ps.slice(9, 18).map(p => `<p>${esc(p)}</p>`).join('')}<p class="muted" style="font-family:Inter;font-size:13px">Scrolling is linked so both panes stay at the same place. Turn it off in Read mode.</p></div></div>`;
 }
 
 /* layout */
@@ -281,7 +278,7 @@ function panelBody() {
       <p class="muted xs">Swipe left and right always works. Volume keys turn pages on Android.</p>
       <h4>Focus</h4><div class="opt">${[['none','Off','fade'],['guide','Line guide','single'],['bionic','Bionic','single'],['rsvp','One word','auto'],['tele','One sentence','vertical']].map(([v, l, i]) => opt('focus', v, l, R.focus || (r.bionic ? 'bionic' : 'none'), i)).join('')}</div>
       <h4>Auto-scroll</h4>${seg('auto', [[0,'Off'],[1,'Slow'],[2,'Medium'],[4,'Fast']], R.auto, true)}
-      ${sw('r2.side', R.side, 'Side by side', 'A second book or a translation next to this one')}
+      <h4>Side by side</h4>${R.side ? `<div class="sbcur">${cover(sideInfo(R.side).b, 'xs')}<span class="grow"><b>${esc(sideInfo(R.side).t)}</b><small>${esc(sideInfo(R.side).sub)}</small></span><button class="btn sm" data-act="pick2">Change</button><button class="btn sm ghost" data-act="sideoff">Turn off</button></div>` : `<button class="sbstart" data-act="pick2">${ico('layers', 20)}<span class="grow"><b>Read side by side</b><small>Next to a translation, another book or your notes</small></span>${ico('chevr', 16)}</button>`}
       ${sw('prefs.eink', S.prefs.eink, 'E-ink mode', 'No animations, pure black on white')}<div class="rown">${S.prefs.forceR ? `<b>Every book uses your defaults</b><span>Per-book settings are switched off, so changes here change your defaults.</span>` : S.bookR[R.b.id] ? `<b>This book has its own settings</b><span>${esc(rSummary(S.bookR[R.b.id]))}</span>` : `<b>This book uses your defaults</b><span>Change anything here and it's kept for this book only.</span>`}<div>${!S.prefs.forceR && S.bookR[R.b.id] ? `<button class="btn sm" data-act="rdefault">Make these my defaults</button><button class="btn sm" data-act="rbookreset">Reset this book</button>` : ''}<button class="btn sm" data-act="rglobal">${ico('gear', 16)}Settings for all books</button></div></div>`;
   }
   if (R.ptab === 'listen') {
@@ -384,4 +381,106 @@ function jumpTo(i) {
   else { const w = $(`.w[data-i="${i}"]`, R.el); if (w) setPage(Math.floor(w.offsetLeft / step())); }
   const w = $(`.w[data-i="${i}"]`, R.el); if (w) w.animate([{background: 'rgba(255,200,0,.8)'}, {background: 'transparent'}], {duration: 1400});
   drawInk();
+}
+
+/* ---------- side by side ---------- */
+// Mockup text for the second pane. The Spanish and French are our own sample translations of the demo chapter.
+const TRANS = {
+  es: {n: 'Español', paras: [
+    ['h', 'Capítulo dos: Las calles que se mueven'],
+    'En Saltmere nadie se fiaba de un mapa con más de una semana. Las calles se movían con la marea, se enroscaban como cintas alrededor del puerto, y cada mañana los cartógrafos subían al campanario para medir hacia dónde se había desplazado la ciudad durante la noche.',
+    'Wren Ostler llevaba seis años subiendo. Sabía qué escalones se quejaban, qué campanas estaban rajadas y cuáles de los viejos maestros del gremio fingían no ver sus pliegos de vitela extendidos en el rellano.',
+    'El farol llegó un martes, envuelto en hule y cordel. No traía carta, solo una etiqueta con la letra apretada de su abuela: para los caminos que aún no existen. Wren se rio, y después lo encendió.',
+    'La luz no cayó donde debía. Se derramó de lado por el muelle, sobre las piedras oscuras de salitre, y trazó una fina línea dorada por un callejón que no estaba allí a la hora del desayuno. La línea terminaba en una puerta. La puerta estaba abierta.',
+    '—Se supone que eso no debería tenerlo usted —dijo una voz a su espalda. Era el maestro Corrin, guardián del registro de la ciudad, que en seis años nunca le había hablado primero.',
+    'Miró el farol como un marinero mira el cielo. —Su abuela trazó un camino con él. Uno solo. Tardó cuarenta años en volver.',
+    'Wren giró la llave de latón de la base y la línea dorada brilló más. Abajo subía la marea, y la ciudad empezó, muy despacio, a moverse.',
+    'Hizo lo que hace todo buen cartógrafo cuando el mundo se niega a estarse quieto. Sacó la brújula, anotó la fecha y la hora en el margen y empezó a dibujar.',
+  ]},
+  fr: {n: 'Français', paras: [
+    ['h', 'Chapitre deux : Les rues qui bougent'],
+    'À Saltmere, personne ne se fiait à une carte vieille de plus d\'une semaine. Les rues bougeaient avec la marée, s\'enroulaient comme des rubans autour du port, et chaque matin les cartographes montaient au clocher pour mesurer où la ville avait dérivé pendant la nuit.',
+    'Wren Ostler y montait depuis six ans. Elle savait quelles marches grinçaient, quelles cloches étaient fêlées, et lesquels des vieux maîtres de la guilde feignaient de ne pas voir ses feuilles de vélin étalées sur le palier.',
+    'La lanterne arriva un mardi, enveloppée de toile cirée et de ficelle. Pas de lettre, seulement une étiquette de l\'écriture serrée de sa grand-mère : pour les routes qui n\'existent pas encore. Wren en rit, puis l\'alluma.',
+    'La lumière ne tomba pas où elle aurait dû. Elle glissa de biais sur le quai, le long des pierres noires de sel, et traça un mince fil d\'or dans une ruelle qui n\'était pas là au petit-déjeuner. Le fil s\'arrêtait à une porte. La porte était ouverte.',
+    '« Vous n\'êtes pas censée avoir ça », dit une voix derrière elle. C\'était maître Corrin, gardien du registre de la ville, qui en six ans ne lui avait jamais adressé la parole le premier.',
+    'Il regarda la lanterne comme un marin regarde le temps. « Votre grand-mère a tracé une route avec. Une seule. Il lui a fallu quarante ans pour revenir. »',
+    'Wren tourna la clé de laiton à la base, et le fil d\'or s\'illumina. En contrebas, la marée montait, et la ville se mit, tout doucement, à bouger.',
+    'Elle fit ce que fait tout bon cartographe quand le monde refuse de rester immobile. Elle sortit sa boussole, nota la date et l\'heure dans la marge, et commença à dessiner.',
+  ]},
+};
+const OTHER = [
+  'The kettle had been singing for a full minute before anyone moved to take it off the stove. That was the kind of house it was: slow in the mornings, generous with time, a little careless with the gas bill.',
+  'Outside, the rain had settled into the patient sort that means to stay all day. It ran in ropes off the gutters and turned the garden path into a small brown river with opinions about where it wanted to go.',
+  'She took her tea to the window seat and opened the notebook she had been avoiding for a week. The first page was blank. The second page was blank. The third had one word on it, underlined twice, and she still did not know what it meant.',
+  'Somewhere upstairs a door opened and closed. Footsteps crossed the landing, paused, and went back the way they came, as if whoever it was had forgotten what they were looking for halfway through looking.',
+  'By the time the tea was cold she had written half a page, crossed out most of it, and drawn a small, careful map of the garden in the margin. It was not what she had meant to do. It was, she suspected, exactly what she needed.',
+];
+const SIDE_KINDS = {tr: 'Translation', book: 'Another book', notes: 'Your notes', same: 'Same book, another place'};
+function sideInfo(s) {
+  if (s.kind === 'tr') return {t: R.b.t, sub: TRANS[s.lang].n + ' translation', b: R.b};
+  if (s.kind === 'book') { const b = byId(s.id); return {t: b.t, sub: b.a + ' · Chapter 1', b}; }
+  if (s.kind === 'notes') return {t: 'Notes and highlights', sub: R.b.t, b: R.b};
+  return {t: R.b.t, sub: 'Chapter 3 · kept open here', b: R.b};
+}
+const paraHTML = arr => arr.map((p, i) => Array.isArray(p) ? `<h2 data-p="${i}">${esc(p[1])}</h2>` : `<p data-p="${i}">${esc(p)}</p>`).join('');
+function sidePaneBody(s) {
+  if (s.kind === 'tr') return paraHTML(TRANS[s.lang].paras);
+  if (s.kind === 'book') { const b = byId(s.id); return paraHTML([['h', 'Chapter One'], b.blurb].concat(OTHER)); }
+  if (s.kind === 'same') { const k = CH.findIndex((p, i) => i > 0 && Array.isArray(p)); return paraHTML(CH.slice(k)); }
+  const hs = S.hl.filter(h => h.book === R.b.id), bms = S.bms.filter(m => m.book === R.b.id);
+  return (hs.length || bms.length) ? hs.map(h => `<div class="sbnote" style="--hc:${(HLC.find(c => c[0] === h.color) || HLC[0])[1]}"><q>${esc(hlText(h))}</q>${h.note ? `<p>${esc(h.note)}</p>` : ''}<button class="btn sm ghost" data-jump="${h.a}">Go to this spot</button></div>`).join('') + bms.map(m => `<div class="sbnote" style="--hc:var(--acc)"><b>${ico('bm', 14)} ${esc(m.where)}</b>${m.note ? `<p>${esc(m.note)}</p>` : ''}</div>`).join('')
+    : `<p class="muted" style="font-family:Inter;font-size:14px">No notes in this book yet. Highlights you make while reading show up here right away.</p>`;
+}
+function sideHTML() {
+  const s = R.side, info = sideInfo(s), split = s.split || 50, phone = phoneR();
+  const pane = (side, title, sub, b, body, btns) => `<section class="sbpane ${side}"><header class="sbh">${cover(b, 'xs')}<span class="grow"><b>${esc(title)}</b><small>${esc(sub)}</small></span>${btns}</header><div class="sbbody" data-sb="${side}">${body}</div></section>`;
+  const left = pane('l', R.b.t, 'English · original', R.b, paraHTML(CH), '');
+  const right = pane('r', info.t, info.sub, info.b, sidePaneBody(s), `<button class="btn sm" data-act="pick2">${ico('swap', 15)}Change</button><button class="ib sm" data-act="sideoff" aria-label="Close side by side">${ico('x', 17)}</button>`);
+  return `<div class="side2 ${phone ? 'stack' : ''}" style="--split:${split}%">${s.swap ? right : left}<div class="sbdiv" role="separator" aria-label="Drag to resize the panes" tabindex="0"><span class="grip"></span><button class="sbtool ${s.link ? 'on' : ''}" data-act="sblink" title="${s.link ? 'Scrolling together' : 'Scrolling separately'}" aria-label="Link scrolling" aria-pressed="${!!s.link}">${ico(s.link ? 'link' : 'unlink', 15)}</button><button class="sbtool" data-act="sbswap" title="Swap sides" aria-label="Swap sides">${ico('swap', 15)}</button></div>${s.swap ? left : right}</div>`;
+}
+function phoneR() { return S.plat === 'phone' || app().clientWidth < 700; }
+function setupSide() {
+  const box = $('.side2', R.el); if (!box) return;
+  const bodies = $$('.sbbody', box); let lock = false;
+  bodies.forEach(el => el.addEventListener('scroll', () => {
+    if (!R.side.link || lock || R.side.kind === 'notes') return;
+    const other = bodies.find(x => x !== el); lock = true;
+    const p = el.scrollTop / Math.max(1, el.scrollHeight - el.clientHeight);
+    other.scrollTop = p * (other.scrollHeight - other.clientHeight);
+    requestAnimationFrame(() => lock = false);
+  }, {passive: true}));
+  const div = $('.sbdiv', box);
+  div.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    div.setPointerCapture(e.pointerId); box.classList.add('dragging');
+    const r = box.getBoundingClientRect(), stack = box.classList.contains('stack');
+    const mv = ev => { const v = stack ? (ev.clientY - r.top) / r.height : (ev.clientX - r.left) / r.width; R.side.split = Math.round(Math.max(22, Math.min(78, v * 100))); box.style.setProperty('--split', R.side.split + '%'); };
+    const up = () => { div.removeEventListener('pointermove', mv); box.classList.remove('dragging'); };
+    div.addEventListener('pointermove', mv); div.addEventListener('pointerup', up, {once: true}); div.addEventListener('pointercancel', up, {once: true});
+  });
+  div.addEventListener('keydown', e => { const d = {ArrowLeft: -5, ArrowUp: -5, ArrowRight: 5, ArrowDown: 5}[e.key]; if (d) { R.side.split = Math.max(22, Math.min(78, (R.side.split || 50) + d)); box.style.setProperty('--split', R.side.split + '%'); e.preventDefault(); } });
+}
+function sidePicker() {
+  const others = allBooks().filter(b => b.id !== R.b.id && b.fmt !== 'CBZ');
+  const cur = R.side;
+  const isOn = (k, v) => cur && cur.kind === k && (k === 'tr' ? cur.lang === v : k === 'book' ? cur.id == v : true) ? 'on' : '';
+  const ov = sheet('Side by side', `<p class="sm muted" style="margin:6px 0 14px">Read “${esc(R.b.t)}” next to something else. Drag the middle bar to resize, and link the panes so they scroll together.</p>
+    <h4 class="sbh4">Translation of this book</h4>
+    <div class="sbopts">${Object.entries(TRANS).map(([k, t]) => `<button class="sbopt ${isOn('tr', k)}" data-side2="tr:${k}"><span class="lang">${k.toUpperCase()}</span><span><b>${t.n}</b><small>In your library · lines up paragraph by paragraph</small></span></button>`).join('')}<button class="sbopt" data-act="findtr"><span class="lang">${ico('search', 18)}</span><span><b>Find another language</b><small>Search your library and OPDS catalogs</small></span></button></div>
+    <h4 class="sbh4">Something to keep open</h4>
+    <div class="sbopts"><button class="sbopt ${isOn('notes')}" data-side2="notes"><span class="lang">${ico('hl', 18)}</span><span><b>Your notes and highlights</b><small>For this book, updates as you highlight</small></span></button><button class="sbopt ${isOn('same')}" data-side2="same"><span class="lang">${ico('book', 18)}</span><span><b>Another place in this book</b><small>Keep a map, glossary or earlier chapter open</small></span></button></div>
+    <h4 class="sbh4">Another book</h4>
+    <input type="search" placeholder="Search your library" data-sbq aria-label="Search books for the second pane" style="margin-bottom:10px">
+    <div class="sbgrid">${others.map(b => `<button class="sbbook ${isOn('book', b.id)}" data-side2="book:${b.id}" data-sbt="${esc((b.t + ' ' + b.a).toLowerCase())}">${cover(b)}<b>${esc(b.t)}</b><small>${esc(b.a)}</small></button>`).join('')}</div>`);
+  ov.classList.add('sbpick');
+  ov.querySelector('[data-sbq]').oninput = e => { const q = e.target.value.toLowerCase(); $$('.sbbook', ov).forEach(x => x.hidden = !x.dataset.sbt.includes(q)); };
+  ov.querySelector('.body').addEventListener('click', e => {
+    const b = e.target.closest('[data-side2]'); if (!b) return;
+    const [kind, v] = b.dataset.side2.split(':');
+    R.side = Object.assign({link: true, split: 50, swap: false}, R.side || {}, {kind, lang: kind === 'tr' ? v : null, id: kind === 'book' ? +v : null});
+    R.side.link = kind === 'tr';
+    closeOv(ov); R.panel = false; buildReader();
+    toast(kind === 'tr' ? TRANS[v].n + ' translation on the right' : kind === 'book' ? '“' + byId(v).t + '” on the right' : SIDE_KINDS[kind] + ' on the right');
+  });
 }

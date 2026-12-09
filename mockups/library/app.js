@@ -18,6 +18,7 @@ const fmtMin = m => m >= 60 ? `${Math.floor(m / 60)} h ${Math.round(m % 60)} min
 const app = () => $('#app');
 
 const P = {
+  swap:'<path d="M7 4L3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7"/>', unlink:'<path d="M9 15l-2 2a3 3 0 0 1-4-4l3-3M15 9l2-2a3 3 0 0 1 4 4l-3 3M4 4l16 16"/>',
   home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
   lib:'<path d="M4 4h4v16H4zM10 4h4v16h-4zM15.5 5.5l3-.8 3.2 14-3 .8z"/>',
   book:'<path d="M4 19V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0 0 4h13v-2"/>',
@@ -752,6 +753,7 @@ function buildReader() {
       <div class="qs">${[['display','Display','aa'],['mode','Read mode','layers'],['listen','Listen','head'],['notes','Notes','notes'],['pen','Pen','pen'],['full','Focus','expand']].map(([k, l, i]) => `<button class="qb ${(k === 'pen' && R.pen) || (R.panel && R.ptab === k) ? 'on' : ''}" data-q="${k}" aria-label="${l}">${ico(i, 20)}${l}</button>`).join('')}</div></div>
     ${R.panel ? panelHTML() : ''}`;
   if (!comic && !R.side) requestAnimationFrame(() => { layoutPages(); applyHl(); });
+  if (!comic && R.side) setupSide();
   if (R.pen) setupInk();
   bindReader();
 }
@@ -763,10 +765,6 @@ function bodyHTML() {
   return `<div class="pagearea" id="pa"><div class="flow ${scroll ? 'scroll' : ''} ${r.bionic ? 'bionic' : ''}" id="flow" style="${r.bold ? 'font-weight:600' : ''}">${textHTML()}</div>${R.focus === 'guide' ? '<div class="guide" id="guide" style="top:35%"></div>' : ''}</div>
     ${!scroll ? `<button class="tapnav l" data-r="prev" aria-label="Previous page" tabindex="-1"></button><button class="tapnav r" data-r="next" aria-label="Next page" tabindex="-1"></button>` : ''}
     ${R.pen ? `<button class="edgebtn l" data-r="prev" aria-label="Previous page">${ico('chevl')}</button><button class="edgebtn r" data-r="next" aria-label="Next page">${ico('chevr')}</button><canvas class="ink pass" id="ink"></canvas>${penHTML()}` : '<canvas class="ink pass" id="ink"></canvas>'}`;
-}
-function sideHTML() {
-  const ps = CH.filter(p => !Array.isArray(p));
-  return `<div class="side2"><div><h3>The Lantern Cartographer · English</h3>${ps.slice(0, 9).map(p => `<p>${esc(p)}</p>`).join('')}</div><div><h3>Second pane · pick a book or translation <button class="btn sm ghost" data-act="pick2" style="margin-left:6px">Change</button></h3>${ps.slice(9, 18).map(p => `<p>${esc(p)}</p>`).join('')}<p class="muted" style="font-family:Inter;font-size:13px">Scrolling is linked so both panes stay at the same place. Turn it off in Read mode.</p></div></div>`;
 }
 
 /* layout */
@@ -977,7 +975,7 @@ function panelBody() {
       <p class="muted xs">Swipe left and right always works. Volume keys turn pages on Android.</p>
       <h4>Focus</h4><div class="opt">${[['none','Off','fade'],['guide','Line guide','single'],['bionic','Bionic','single'],['rsvp','One word','auto'],['tele','One sentence','vertical']].map(([v, l, i]) => opt('focus', v, l, R.focus || (r.bionic ? 'bionic' : 'none'), i)).join('')}</div>
       <h4>Auto-scroll</h4>${seg('auto', [[0,'Off'],[1,'Slow'],[2,'Medium'],[4,'Fast']], R.auto, true)}
-      ${sw('r2.side', R.side, 'Side by side', 'A second book or a translation next to this one')}
+      <h4>Side by side</h4>${R.side ? `<div class="sbcur">${cover(sideInfo(R.side).b, 'xs')}<span class="grow"><b>${esc(sideInfo(R.side).t)}</b><small>${esc(sideInfo(R.side).sub)}</small></span><button class="btn sm" data-act="pick2">Change</button><button class="btn sm ghost" data-act="sideoff">Turn off</button></div>` : `<button class="sbstart" data-act="pick2">${ico('layers', 20)}<span class="grow"><b>Read side by side</b><small>Next to a translation, another book or your notes</small></span>${ico('chevr', 16)}</button>`}
       ${sw('prefs.eink', S.prefs.eink, 'E-ink mode', 'No animations, pure black on white')}<div class="rown">${S.prefs.forceR ? `<b>Every book uses your defaults</b><span>Per-book settings are switched off, so changes here change your defaults.</span>` : S.bookR[R.b.id] ? `<b>This book has its own settings</b><span>${esc(rSummary(S.bookR[R.b.id]))}</span>` : `<b>This book uses your defaults</b><span>Change anything here and it's kept for this book only.</span>`}<div>${!S.prefs.forceR && S.bookR[R.b.id] ? `<button class="btn sm" data-act="rdefault">Make these my defaults</button><button class="btn sm" data-act="rbookreset">Reset this book</button>` : ''}<button class="btn sm" data-act="rglobal">${ico('gear', 16)}Settings for all books</button></div></div>`;
   }
   if (R.ptab === 'listen') {
@@ -1080,6 +1078,108 @@ function jumpTo(i) {
   else { const w = $(`.w[data-i="${i}"]`, R.el); if (w) setPage(Math.floor(w.offsetLeft / step())); }
   const w = $(`.w[data-i="${i}"]`, R.el); if (w) w.animate([{background: 'rgba(255,200,0,.8)'}, {background: 'transparent'}], {duration: 1400});
   drawInk();
+}
+
+/* ---------- side by side ---------- */
+// Mockup text for the second pane. The Spanish and French are our own sample translations of the demo chapter.
+const TRANS = {
+  es: {n: 'Español', paras: [
+    ['h', 'Capítulo dos: Las calles que se mueven'],
+    'En Saltmere nadie se fiaba de un mapa con más de una semana. Las calles se movían con la marea, se enroscaban como cintas alrededor del puerto, y cada mañana los cartógrafos subían al campanario para medir hacia dónde se había desplazado la ciudad durante la noche.',
+    'Wren Ostler llevaba seis años subiendo. Sabía qué escalones se quejaban, qué campanas estaban rajadas y cuáles de los viejos maestros del gremio fingían no ver sus pliegos de vitela extendidos en el rellano.',
+    'El farol llegó un martes, envuelto en hule y cordel. No traía carta, solo una etiqueta con la letra apretada de su abuela: para los caminos que aún no existen. Wren se rio, y después lo encendió.',
+    'La luz no cayó donde debía. Se derramó de lado por el muelle, sobre las piedras oscuras de salitre, y trazó una fina línea dorada por un callejón que no estaba allí a la hora del desayuno. La línea terminaba en una puerta. La puerta estaba abierta.',
+    '—Se supone que eso no debería tenerlo usted —dijo una voz a su espalda. Era el maestro Corrin, guardián del registro de la ciudad, que en seis años nunca le había hablado primero.',
+    'Miró el farol como un marinero mira el cielo. —Su abuela trazó un camino con él. Uno solo. Tardó cuarenta años en volver.',
+    'Wren giró la llave de latón de la base y la línea dorada brilló más. Abajo subía la marea, y la ciudad empezó, muy despacio, a moverse.',
+    'Hizo lo que hace todo buen cartógrafo cuando el mundo se niega a estarse quieto. Sacó la brújula, anotó la fecha y la hora en el margen y empezó a dibujar.',
+  ]},
+  fr: {n: 'Français', paras: [
+    ['h', 'Chapitre deux : Les rues qui bougent'],
+    'À Saltmere, personne ne se fiait à une carte vieille de plus d\'une semaine. Les rues bougeaient avec la marée, s\'enroulaient comme des rubans autour du port, et chaque matin les cartographes montaient au clocher pour mesurer où la ville avait dérivé pendant la nuit.',
+    'Wren Ostler y montait depuis six ans. Elle savait quelles marches grinçaient, quelles cloches étaient fêlées, et lesquels des vieux maîtres de la guilde feignaient de ne pas voir ses feuilles de vélin étalées sur le palier.',
+    'La lanterne arriva un mardi, enveloppée de toile cirée et de ficelle. Pas de lettre, seulement une étiquette de l\'écriture serrée de sa grand-mère : pour les routes qui n\'existent pas encore. Wren en rit, puis l\'alluma.',
+    'La lumière ne tomba pas où elle aurait dû. Elle glissa de biais sur le quai, le long des pierres noires de sel, et traça un mince fil d\'or dans une ruelle qui n\'était pas là au petit-déjeuner. Le fil s\'arrêtait à une porte. La porte était ouverte.',
+    '« Vous n\'êtes pas censée avoir ça », dit une voix derrière elle. C\'était maître Corrin, gardien du registre de la ville, qui en six ans ne lui avait jamais adressé la parole le premier.',
+    'Il regarda la lanterne comme un marin regarde le temps. « Votre grand-mère a tracé une route avec. Une seule. Il lui a fallu quarante ans pour revenir. »',
+    'Wren tourna la clé de laiton à la base, et le fil d\'or s\'illumina. En contrebas, la marée montait, et la ville se mit, tout doucement, à bouger.',
+    'Elle fit ce que fait tout bon cartographe quand le monde refuse de rester immobile. Elle sortit sa boussole, nota la date et l\'heure dans la marge, et commença à dessiner.',
+  ]},
+};
+const OTHER = [
+  'The kettle had been singing for a full minute before anyone moved to take it off the stove. That was the kind of house it was: slow in the mornings, generous with time, a little careless with the gas bill.',
+  'Outside, the rain had settled into the patient sort that means to stay all day. It ran in ropes off the gutters and turned the garden path into a small brown river with opinions about where it wanted to go.',
+  'She took her tea to the window seat and opened the notebook she had been avoiding for a week. The first page was blank. The second page was blank. The third had one word on it, underlined twice, and she still did not know what it meant.',
+  'Somewhere upstairs a door opened and closed. Footsteps crossed the landing, paused, and went back the way they came, as if whoever it was had forgotten what they were looking for halfway through looking.',
+  'By the time the tea was cold she had written half a page, crossed out most of it, and drawn a small, careful map of the garden in the margin. It was not what she had meant to do. It was, she suspected, exactly what she needed.',
+];
+const SIDE_KINDS = {tr: 'Translation', book: 'Another book', notes: 'Your notes', same: 'Same book, another place'};
+function sideInfo(s) {
+  if (s.kind === 'tr') return {t: R.b.t, sub: TRANS[s.lang].n + ' translation', b: R.b};
+  if (s.kind === 'book') { const b = byId(s.id); return {t: b.t, sub: b.a + ' · Chapter 1', b}; }
+  if (s.kind === 'notes') return {t: 'Notes and highlights', sub: R.b.t, b: R.b};
+  return {t: R.b.t, sub: 'Chapter 3 · kept open here', b: R.b};
+}
+const paraHTML = arr => arr.map((p, i) => Array.isArray(p) ? `<h2 data-p="${i}">${esc(p[1])}</h2>` : `<p data-p="${i}">${esc(p)}</p>`).join('');
+function sidePaneBody(s) {
+  if (s.kind === 'tr') return paraHTML(TRANS[s.lang].paras);
+  if (s.kind === 'book') { const b = byId(s.id); return paraHTML([['h', 'Chapter One'], b.blurb].concat(OTHER)); }
+  if (s.kind === 'same') { const k = CH.findIndex((p, i) => i > 0 && Array.isArray(p)); return paraHTML(CH.slice(k)); }
+  const hs = S.hl.filter(h => h.book === R.b.id), bms = S.bms.filter(m => m.book === R.b.id);
+  return (hs.length || bms.length) ? hs.map(h => `<div class="sbnote" style="--hc:${(HLC.find(c => c[0] === h.color) || HLC[0])[1]}"><q>${esc(hlText(h))}</q>${h.note ? `<p>${esc(h.note)}</p>` : ''}<button class="btn sm ghost" data-jump="${h.a}">Go to this spot</button></div>`).join('') + bms.map(m => `<div class="sbnote" style="--hc:var(--acc)"><b>${ico('bm', 14)} ${esc(m.where)}</b>${m.note ? `<p>${esc(m.note)}</p>` : ''}</div>`).join('')
+    : `<p class="muted" style="font-family:Inter;font-size:14px">No notes in this book yet. Highlights you make while reading show up here right away.</p>`;
+}
+function sideHTML() {
+  const s = R.side, info = sideInfo(s), split = s.split || 50, phone = phoneR();
+  const pane = (side, title, sub, b, body, btns) => `<section class="sbpane ${side}"><header class="sbh">${cover(b, 'xs')}<span class="grow"><b>${esc(title)}</b><small>${esc(sub)}</small></span>${btns}</header><div class="sbbody" data-sb="${side}">${body}</div></section>`;
+  const left = pane('l', R.b.t, 'English · original', R.b, paraHTML(CH), '');
+  const right = pane('r', info.t, info.sub, info.b, sidePaneBody(s), `<button class="btn sm" data-act="pick2">${ico('swap', 15)}Change</button><button class="ib sm" data-act="sideoff" aria-label="Close side by side">${ico('x', 17)}</button>`);
+  return `<div class="side2 ${phone ? 'stack' : ''}" style="--split:${split}%">${s.swap ? right : left}<div class="sbdiv" role="separator" aria-label="Drag to resize the panes" tabindex="0"><span class="grip"></span><button class="sbtool ${s.link ? 'on' : ''}" data-act="sblink" title="${s.link ? 'Scrolling together' : 'Scrolling separately'}" aria-label="Link scrolling" aria-pressed="${!!s.link}">${ico(s.link ? 'link' : 'unlink', 15)}</button><button class="sbtool" data-act="sbswap" title="Swap sides" aria-label="Swap sides">${ico('swap', 15)}</button></div>${s.swap ? left : right}</div>`;
+}
+function phoneR() { return S.plat === 'phone' || app().clientWidth < 700; }
+function setupSide() {
+  const box = $('.side2', R.el); if (!box) return;
+  const bodies = $$('.sbbody', box); let lock = false;
+  bodies.forEach(el => el.addEventListener('scroll', () => {
+    if (!R.side.link || lock || R.side.kind === 'notes') return;
+    const other = bodies.find(x => x !== el); lock = true;
+    const p = el.scrollTop / Math.max(1, el.scrollHeight - el.clientHeight);
+    other.scrollTop = p * (other.scrollHeight - other.clientHeight);
+    requestAnimationFrame(() => lock = false);
+  }, {passive: true}));
+  const div = $('.sbdiv', box);
+  div.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    div.setPointerCapture(e.pointerId); box.classList.add('dragging');
+    const r = box.getBoundingClientRect(), stack = box.classList.contains('stack');
+    const mv = ev => { const v = stack ? (ev.clientY - r.top) / r.height : (ev.clientX - r.left) / r.width; R.side.split = Math.round(Math.max(22, Math.min(78, v * 100))); box.style.setProperty('--split', R.side.split + '%'); };
+    const up = () => { div.removeEventListener('pointermove', mv); box.classList.remove('dragging'); };
+    div.addEventListener('pointermove', mv); div.addEventListener('pointerup', up, {once: true}); div.addEventListener('pointercancel', up, {once: true});
+  });
+  div.addEventListener('keydown', e => { const d = {ArrowLeft: -5, ArrowUp: -5, ArrowRight: 5, ArrowDown: 5}[e.key]; if (d) { R.side.split = Math.max(22, Math.min(78, (R.side.split || 50) + d)); box.style.setProperty('--split', R.side.split + '%'); e.preventDefault(); } });
+}
+function sidePicker() {
+  const others = allBooks().filter(b => b.id !== R.b.id && b.fmt !== 'CBZ');
+  const cur = R.side;
+  const isOn = (k, v) => cur && cur.kind === k && (k === 'tr' ? cur.lang === v : k === 'book' ? cur.id == v : true) ? 'on' : '';
+  const ov = sheet('Side by side', `<p class="sm muted" style="margin:6px 0 14px">Read “${esc(R.b.t)}” next to something else. Drag the middle bar to resize, and link the panes so they scroll together.</p>
+    <h4 class="sbh4">Translation of this book</h4>
+    <div class="sbopts">${Object.entries(TRANS).map(([k, t]) => `<button class="sbopt ${isOn('tr', k)}" data-side2="tr:${k}"><span class="lang">${k.toUpperCase()}</span><span><b>${t.n}</b><small>In your library · lines up paragraph by paragraph</small></span></button>`).join('')}<button class="sbopt" data-act="findtr"><span class="lang">${ico('search', 18)}</span><span><b>Find another language</b><small>Search your library and OPDS catalogs</small></span></button></div>
+    <h4 class="sbh4">Something to keep open</h4>
+    <div class="sbopts"><button class="sbopt ${isOn('notes')}" data-side2="notes"><span class="lang">${ico('hl', 18)}</span><span><b>Your notes and highlights</b><small>For this book, updates as you highlight</small></span></button><button class="sbopt ${isOn('same')}" data-side2="same"><span class="lang">${ico('book', 18)}</span><span><b>Another place in this book</b><small>Keep a map, glossary or earlier chapter open</small></span></button></div>
+    <h4 class="sbh4">Another book</h4>
+    <input type="search" placeholder="Search your library" data-sbq aria-label="Search books for the second pane" style="margin-bottom:10px">
+    <div class="sbgrid">${others.map(b => `<button class="sbbook ${isOn('book', b.id)}" data-side2="book:${b.id}" data-sbt="${esc((b.t + ' ' + b.a).toLowerCase())}">${cover(b)}<b>${esc(b.t)}</b><small>${esc(b.a)}</small></button>`).join('')}</div>`);
+  ov.classList.add('sbpick');
+  ov.querySelector('[data-sbq]').oninput = e => { const q = e.target.value.toLowerCase(); $$('.sbbook', ov).forEach(x => x.hidden = !x.dataset.sbt.includes(q)); };
+  ov.querySelector('.body').addEventListener('click', e => {
+    const b = e.target.closest('[data-side2]'); if (!b) return;
+    const [kind, v] = b.dataset.side2.split(':');
+    R.side = Object.assign({link: true, split: 50, swap: false}, R.side || {}, {kind, lang: kind === 'tr' ? v : null, id: kind === 'book' ? +v : null});
+    R.side.link = kind === 'tr';
+    closeOv(ov); R.panel = false; buildReader();
+    toast(kind === 'tr' ? TRANS[v].n + ' translation on the right' : kind === 'book' ? '“' + byId(v).t + '” on the right' : SIDE_KINDS[kind] + ' on the right');
+  });
 }
 /* ---------- bookmarks ---------- */
 function bmSvg(d, w = 200, h = 600) {
@@ -1566,6 +1666,7 @@ document.addEventListener('click', e => {
   if (d.sendto) { closeOv(); return toast(`Sent to ${d.sendto}. They'll see it next time they open FluidLibrary.`); }
   if (d.thm) { S.prefs.appTheme = d.thm; Object.assign(S.prefs.col, {tint: null, acc: null, acc2: null, strength: null}); if (d.tm) { S.theme = d.tm; store.set('theme', d.tm); } mk(); save('prefs'); applyLook(); return render(true); }
   if (d.delthm) { S.prefs.myThemes = S.prefs.myThemes.filter(t => t.id !== d.delthm); if (S.prefs.appTheme === d.delthm) S.prefs.appTheme = 'library'; save('prefs'); applyLook(); toast('Theme deleted'); return render(true); }
+  if (d.jump !== undefined && R.el && R.side) { let n = 0, k = 0; const ps = CH.map(p => Array.isArray(p) ? 0 : p.split(/\s+/).length); while (k < ps.length && n + ps[k] <= +d.jump) { n += ps[k]; k++; } const el = $(`.sbpane.l [data-p="${k}"]`, R.el) || $(`.sbbody[data-sb=l] [data-p="${k}"]`, R.el); if (el) { el.scrollIntoView({block: 'center', behavior: animOn() ? 'smooth' : 'auto'}); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1400); } return; }
   if (d.bookr) { delete S.bookR[d.bookr]; store.set('bookR', S.bookR); toast('Back on your defaults'); if (R.el) { if (R.b.id == d.bookr) { loadBookR(R.b); buildReader(); } return refreshGlobal(); } return render(true); }
   if (d.colreset) { S.prefs.col[d.colreset] = null; save('prefs'); applyLook(); return render(true); }
   if (d.sync) { S.prefs.sync = d.sync; save('prefs'); render(true); return toast(d.sync === 'off' ? 'Sync off. Everything stays on this device.' : 'Sync target changed'); }
@@ -1597,7 +1698,7 @@ function readerClick(t, d, e) {
     if (r === 'toc') { tocSheet(); return true; }
     if (r === 'search') { searchSheet(); return true; }
     if (r === 'bm') { const ex = S.bms.find(m => m.book === R.b.id && m.page === R.page); if (ex) { S.bms = S.bms.filter(m => m !== ex); save('bms'); toast('Bookmark removed'); } else { const m = {id: uid(), book: R.b.id, page: R.page, where: R.b.fmt === 'CBZ' ? `Page ${R.cpage + 1}` : `Chapter 2 · page ${R.page + 1} of ${R.pages}`, note: '', design: S.defDesign, at: 'Today'}; S.bms.push(m); save('bms'); toast(`Bookmarked page ${R.page + 1}`, 'Add a note', () => prompt2(m)); } posUI(R.pages > 1 ? R.page / (R.pages - 1) : 0); refreshPanel(); return true; }
-    if (r === 'more') { menu(t, mItems([['details','Book details','info'],['share','Share','share'],['side','Side by side','layers'],['recap','Recap so far','spark'],['eink','E-ink mode','sun'],['shortcuts','Keyboard shortcuts','key']]), v => { if (v === 'details') { const id = R.b.id; closeReader(true); go('book-' + id); } if (v === 'share') shareSheet(R.b.id); if (v === 'side') { R.side = !R.side; buildReader(); } if (v === 'recap') recapSheet(); if (v === 'eink') { S.prefs.eink = !S.prefs.eink; save('prefs'); buildReader(); } if (v === 'shortcuts') keysSheet(); }); return true; }
+    if (r === 'more') { menu(t, mItems([['details','Book details','info'],['share','Share','share'],['side','Side by side','layers'],['recap','Recap so far','spark'],['eink','E-ink mode','sun'],['shortcuts','Keyboard shortcuts','key']]), v => { if (v === 'details') { const id = R.b.id; closeReader(true); go('book-' + id); } if (v === 'share') shareSheet(R.b.id); if (v === 'side') { if (R.side) { R.side = null; buildReader(); } else sidePicker(); } if (v === 'recap') recapSheet(); if (v === 'eink') { S.prefs.eink = !S.prefs.eink; save('prefs'); buildReader(); } if (v === 'shortcuts') keysSheet(); }); return true; }
     if (r === 'prev' || r === 'next') { if (t.classList.contains('tapnav')) { if (S.r.tap === 'off') return true; if (S.r.tap === 'next') { turn(1); return true; } } turn(r === 'next' ? 1 : -1); return true; }
     if (r === 'cl' || r === 'cr') { const rtl = R.cdir === 'rtl'; turn((r === 'cr') !== rtl ? 1 : -1); return true; }
   }
@@ -1703,7 +1804,11 @@ function act(a, t) {
     rgoset: () => { while ($('#layer > .ov')) closeOv(); if (R.el) closeReader(); go('prefs-reading'); },
     bookrall: () => { S.bookR = {}; store.set('bookR', S.bookR); toast('Every book now uses your defaults'); if (R.el) { loadBookR(R.b); buildReader(); return refreshGlobal(); } render(true); },
     audiobook: () => toast('Switched to the audiobook at 1:42:10, the same spot. Switch back any time.'),
-    recap: () => recapSheet(), pick2: () => toast('Pick any book or a translation for the second pane'),
+    recap: () => recapSheet(), pick2: () => sidePicker(),
+    sideoff: () => { R.side = null; buildReader(); toast('Side by side is off'); },
+    sbswap: () => { R.side.swap = !R.side.swap; buildReader(); },
+    sblink: () => { R.side.link = !R.side.link; const b = $('[data-act=sblink]', R.el); if (b) { b.classList.toggle('on', R.side.link); b.setAttribute('aria-pressed', R.side.link); b.innerHTML = ico(R.side.link ? 'link' : 'unlink', 15); } toast(R.side.link ? 'The panes scroll together' : 'Each pane scrolls on its own'); },
+    findtr: () => toast('Searching your library and OPDS catalogs for other translations…'),
     wshare: () => toast('Share card ready (simulated)'), wsave: () => toast('In the app this saves an image'),
     shufflecol: () => { const h = Math.random() * 360, sp = [150, 40, 200, -50][Math.floor(Math.random() * 4)]; Object.assign(S.prefs.col, {tint: hsl2hex(h, 70, 52), acc: hsl2hex(h + 8, 78, 44), acc2: hsl2hex(h + sp, 80, 56), strength: 100 + Math.round(Math.random() * 6) * 10}); save('prefs'); applyLook(); render(true); toast('New colors. Save them as your own theme if you like them.'); },
     savetheme: () => { const {t, tint, acc, acc2, k} = colors(); const n = 'My theme ' + ((S.prefs.myThemes || []).length + 1); const id = 'my' + uid(); S.prefs.myThemes = (S.prefs.myThemes || []).concat([{id, n, tint, acc: acc[0], accD: acc[1], acc2, k: Math.round(k * 100), wood: S.prefs.col.wood === 'theme' ? t.wood : S.prefs.col.wood}]); S.prefs.appTheme = id; Object.assign(S.prefs.col, {tint: null, acc: null, acc2: null, strength: null}); save('prefs'); applyLook(); render(true); toast(`Saved as “${n}”. It syncs to your other devices.`); },
@@ -1747,7 +1852,7 @@ document.addEventListener('change', e => {
   if (d.sw) {
     const p = d.sw, v = t.checked;
     if (p.startsWith('x.')) return toast(v ? 'On' : 'Off');
-    if (p === 'r2.side') { R.side = v; buildReader(); return; }
+    if (p === 'r2.side') { if (v) sidePicker(); else { R.side = null; buildReader(); } return; }
     if (p.startsWith('draft.')) { S.draft[p.slice(6)] = v; const pv = $('#bmprev'); if (pv) pv.innerHTML = bmSvg(S.draft); return; }
     if (p.startsWith('lib.f.')) { S.lib.f[p.slice(6)] = v; save('lib'); return refreshFilters(); }
     setPath(p, v); applyLook();
