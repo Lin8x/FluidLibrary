@@ -1,0 +1,399 @@
+/* ---------- reader input ---------- */
+function ribbonUI(on) {
+  const body = $('#rbody', R.el); if (!body) return; let rb = $('.pbm', body);
+  if (!on) { rb && rb.remove(); return; }
+  if (rb) return; const d = design((S.bms.find(m => m.book === R.b.id && m.page === R.page) || {}).design || S.defDesign);
+  rb = document.createElement('div'); rb.className = 'pbm'; rb.style.cssText = `position:absolute;top:0;right:calc(var(--mx,6%) + 8px);width:22px;height:56px;z-index:7;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))`;
+  rb.innerHTML = `<svg viewBox="0 0 22 56" width="22" height="56"><defs><linearGradient id="rbg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${d.c1}"/><stop offset="1" stop-color="${d.c2}"/></linearGradient></defs><path d="M0 0h22v56l-11-9-11 9z" fill="url(#rbg)"/></svg>`;
+  body.appendChild(rb); if (animOn()) rb.animate([{transform: 'translateY(-56px)'}, {transform: 'none'}], {duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)'});
+}
+let ptr = null;
+function bindReader() {
+  const body = $('#rbody', R.el); if (!body) return;
+  body.addEventListener('pointerdown', e => {
+    if (e.target.closest('.selbar,.pentools,.edgebtn,.rsvp,.tele,.zoomed,.webtoon button')) return;
+    ptr = {x: e.clientX, y: e.clientY, t: Date.now(), type: e.pointerType, id: e.pointerId, draw: false};
+    if (R.pen && (e.pointerType === 'pen' || !penCfg.stylusOnly)) {
+      e.preventDefault(); body.setPointerCapture(e.pointerId); const br = body.getBoundingClientRect();
+      ptr.draw = {tool: penCfg.tool, color: penCfg.color, pts: [[e.clientX - br.left, e.clientY - br.top, penCfg.size]]}; return;
+    }
+    clearTimeout(R.lp);
+    const w = e.target.closest('.w');
+    if (w && !e.target.closest('.hl')) R.lp = setTimeout(() => { if (ptr && !ptr.moved) { ptr.long = true; getSelection().removeAllRanges(); wordBar(w); } }, 520);
+  });
+  body.addEventListener('pointermove', e => {
+    if (R.focus === 'guide') { const g = $('#guide', R.el), pa = $('#pa', R.el); if (g && pa) g.style.top = Math.max(0, e.clientY - pa.getBoundingClientRect().top - 14) + 'px'; }
+    if (!ptr || ptr.id !== e.pointerId) return;
+    if (Math.abs(e.clientX - ptr.x) + Math.abs(e.clientY - ptr.y) > 8) { ptr.moved = true; clearTimeout(R.lp); }
+    if (ptr.draw) {
+      const br = body.getBoundingClientRect(), st = ptr.draw, p = [e.clientX - br.left, e.clientY - br.top, (e.pointerType === 'pen' ? .4 + e.pressure * 1.6 : 1) * penCfg.size * (st.tool === 'marker' ? 4 : st.tool === 'eraser' ? 5 : 1)];
+      const prev = st.pts[st.pts.length - 1]; st.pts.push(p);
+      const c = $('#ink', R.el), x = c.getContext('2d'); x.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+      x.globalCompositeOperation = st.tool === 'eraser' ? 'destination-out' : 'source-over'; x.globalAlpha = st.tool === 'marker' ? .35 : 1; x.strokeStyle = st.color; x.lineWidth = p[2]; x.lineCap = 'round';
+      x.beginPath(); x.moveTo(prev[0], prev[1]); x.lineTo(p[0], p[1]); x.stroke(); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+    }
+  });
+  body.addEventListener('pointerup', e => {
+    clearTimeout(R.lp);
+    if (!ptr || ptr.id !== e.pointerId) return; const p = ptr; ptr = null;
+    if (p.draw) { if (p.draw.pts.length > 1) { (S.ink[inkKey()] = S.ink[inkKey()] || []).push(p.draw); } drawInk(); return; }
+    if (p.long || e.target.closest('.selbar,.pentools,.edgebtn,.rpanel,.zoomed,.rsvp,.tele,button:not(.tapnav)')) return;
+    const r = selRange(); if (r) { selectionBar(r); return; }
+    const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    if (Math.abs(dx) > 50 && Math.abs(dy) < 70 && S.r.layout !== 'scroll') { closeSelbar(); const rtl = R.b.fmt === 'CBZ' && R.cdir === 'rtl'; turn((dx < 0) !== rtl ? 1 : -1); return; }
+    if (S.prefs.anim.turn === 'vertical' && Math.abs(dy) > 50 && Math.abs(dx) < 60 && S.r.layout !== 'scroll') { turn(dy < 0 ? 1 : -1); return; }
+    if (p.moved) return;
+    if ($('.selbar', R.el)) { closeSelbar(); return; }
+    const hw = e.target.closest('.w.hl');
+    if (hw) { const h = S.hl.find(x => x.id === hw.dataset.h); if (h) { const ws = $$(`.w[data-h="${h.id}"]`, R.el), a = ws[0].getBoundingClientRect(), b2 = ws[ws.length - 1].getBoundingClientRect(); hlBar(h, {left: Math.min(a.left, b2.left), right: Math.max(a.right, b2.right), top: a.top, bottom: b2.bottom, width: Math.abs(b2.right - a.left), height: b2.bottom - a.top}); return; } }
+    if (e.target.closest('.tapnav')) return;
+    if (S.r.tap === 'next' && R.b.fmt !== 'CBZ') { turn(1); return; }
+    if (!e.target.closest('.panel')) { R.immersive = !R.immersive; R.el.classList.toggle('immersive', R.immersive); }
+  });
+}
+document.addEventListener('selectionchange', () => {
+  if (!R.el || ptr) return; clearTimeout(R.selT);
+  R.selT = setTimeout(() => { const r = selRange(); if (r && (!$('.selbar', R.el) || $('.selbar', R.el)._ctx.type !== 'sel' || $('.selbar', R.el)._ctx.b !== r.b)) selectionBar(r); }, 350);
+});
+function updateTTSUI() {
+  const rb = $('.rbot', R.el); if (!rb) return;
+  const old = rb.firstElementChild.classList.contains('scrub') ? null : rb.firstElementChild;
+  if (old) old.remove(); if (R.tts) rb.insertAdjacentHTML('afterbegin', playerHTML());
+  refreshPanel();
+}
+function quoteSheet(text) {
+  const b = R.b || byId(1), d = design(S.defDesign);
+  sheet('Quote card', `<div style="background:linear-gradient(150deg,${d.c1},${b.c[1]});color:${d.c2};border-radius:20px;padding:28px;aspect-ratio:4/5;max-width:320px;margin:10px auto;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden"><div style="position:absolute;right:-30px;bottom:-30px;width:150px;opacity:.5">${bmSvg(d, 60, 180)}</div>
+    <div style="font-family:'${d.font}',serif;font-size:22px;line-height:1.3;position:relative">“${esc(text)}”</div><div style="font-size:13px;font-weight:700;position:relative">${esc(b.t)}<br>${esc(b.a)}</div></div>
+    <p class="muted sm" style="text-align:center">Styled with your “${esc(d.name)}” bookmark. In the app this saves an image or opens the share menu.</p>`, {center: true, foot: `<button class="btn ghost" data-copytext="${esc(`“${text}” (${b.t}, ${b.a})`)}">Copy text</button><button class="btn pri" data-act="wsave">Save image</button>`});
+}
+function recapSheet(q = '') {
+  const ov = sheet('Recap so far', `<p style="font-family:Literata,serif;font-size:16px;line-height:1.6">Wren, a cartographer in the shifting harbor city of Saltmere, receives her grandmother's lantern. Its light reveals an alley that wasn't there that morning, leading to a square of green glass. Master Corrin, keeper of the city ledger, warns her the lantern once cost her grandmother forty years, then helps her map the square before the tide folds it away.</p>
+    <p class="muted xs">Spoiler-safe: written only from what you've read (up to 37%). Runs on this device.</p>
+    <label class="search" style="width:100%;margin:12px 0">${ico('spark', 18)}<input id="ask" placeholder="Ask about the book, like “who is Corrin?”" value="${esc(q)}"></label><div id="ans"></div>`, {center: true});
+  const ans = v => { $('#ans', ov).innerHTML = v ? `<div class="card sm">${/corrin/i.test(v) ? 'Corrin keeps Saltmere\'s city ledger. He knew Wren\'s grandmother and is the first to recognize the lantern (chapter 2).' : /lantern/i.test(v) ? 'The lantern shows roads that are about to exist. Wren\'s grandmother used it once, and it took her forty years to come back (chapter 2).' : 'From what you\'ve read so far: maps in Saltmere go out of date within a week because the streets move with the tide.'}<div class="muted xs" style="margin-top:6px">Simulated answer for the mockup</div></div>` : ''; };
+  $('#ask', ov).onkeydown = e => { if (e.key === 'Enter') ans(e.target.value); }; if (q) ans(q);
+}
+function importSheet() {
+  sheet('Add books', `<div class="drop" id="drop" style="text-align:center;margin:10px 0">${ico('dl', 30)}<p style="margin:8px 0"><b>Drop files here</b><br><span class="muted sm">EPUB, PDF, MOBI, AZW3, CBZ, CBR, FB2, DJVU, TXT</span></p><label class="btn pri">Choose files<input type="file" multiple hidden data-files></label></div>
+    ${btnRow('Watch a folder', 'New files there are added by themselves', 'Pick folder', 'addfolder')}${btnRow('Calibre library', 'Books, tags, series and ratings', 'Connect', 'calibre')}${btnRow('OPDS catalog', 'Browse and download from catalogs like Standard Ebooks', 'Add', 'opds')}${btnRow('Scan an ISBN barcode', 'Log a print book you own', 'Scan', 'isbnscan')}${btnRow('From another device', 'Linked devices sync your library', 'Link', 'linkqr')}`);
+}
+function palette() {
+  const ov = document.createElement('div'); ov.className = 'ov';
+  ov.innerHTML = `<div class="scrim"></div><div class="pal" role="dialog" aria-label="Search everything"><input id="palq" placeholder="Search books, authors, notes, settings…" aria-label="Search everything"><div class="res" id="palr"></div></div>`;
+  layer().appendChild(ov); ov.querySelector('.scrim').onclick = () => closeOv(ov);
+  let idx = 0, res = [];
+  const all = () => [...allBooks().map(b => ({i: 'book', l: b.t, s: b.a, f: () => go('book-' + b.id)})), ...S.hl.map(h => ({i: 'hl', l: hlText(h).slice(0, 60), s: 'Highlight · ' + byId(h.book).t, f: () => go('book-' + h.book)})),
+    ...NAV.map(([v, l, i]) => ({i, l, s: 'Go to', f: () => go(v)})), ...SECT.filter(s => s.length > 1).map(s => ({i: s[2], l: s[1], s: 'Settings', f: () => go('prefs-' + s[0])})),
+    {i: 'spark', l: 'Play 2026 Wrapped', s: 'Action', f: wrapped}, {i: 'target', l: 'Edit reading goal', s: 'Action', f: goalSheet}, {i: 'bell', l: 'Reading reminders', s: 'Action', f: remSheet}, {i: 'plus', l: 'Add books', s: 'Action', f: importSheet}, {i: 'spark', l: 'Turn off book animations', s: 'Action', f: () => { S.prefs.anim.lift = S.prefs.anim.open = false; S.prefs.anim.turn = 'none'; save('prefs'); toast('Book animations off'); }}];
+  const draw = () => { const q = $('#palq', ov).value.toLowerCase(); res = all().filter(r => !q || (r.l + ' ' + r.s).toLowerCase().includes(q)).slice(0, 12); idx = Math.min(idx, res.length - 1);
+    $('#palr', ov).innerHTML = res.length ? res.map((r, k) => `<button data-pal="${k}" class="${k === idx ? 'on' : ''}">${ico(r.i, 18)}<span>${esc(r.l)}</span><small>${esc(r.s)}</small></button>`).join('') : '<p class="muted" style="padding:12px">Nothing found.</p>'; };
+  draw(); $('#palq', ov).focus();
+  $('#palq', ov).oninput = () => { idx = 0; draw(); };
+  $('#palq', ov).onkeydown = e => { if (e.key === 'ArrowDown') { idx = Math.min(res.length - 1, idx + 1); draw(); e.preventDefault(); } if (e.key === 'ArrowUp') { idx = Math.max(0, idx - 1); draw(); e.preventDefault(); } if (e.key === 'Enter' && res[idx]) { closeOv(ov); res[idx].f(); } };
+  $('#palr', ov).onclick = e => { const b = e.target.closest('[data-pal]'); if (b) { closeOv(ov); res[+b.dataset.pal].f(); } };
+}
+function keysSheet() { sheet('Keyboard shortcuts', keysTable(), {center: true}); }
+function importFiles(files) {
+  const names = [...files].map(f => f.name); while ($('#layer > .ov')) closeOv();
+  S.demo = 'loading'; mk(); render();
+  setTimeout(() => {
+    names.forEach(n => S.imported.push(Object.assign({}, books[0], {id: 900 + S.imported.length, t: n.replace(/\.[^.]+$/, '').slice(0, 48) || 'Untitled', a: 'Unknown author', c: ['#3d4354', '#646c82', '#ffffff'], prog: 0, rating: 0, genre: 'Just added', series: null, fmt: (n.split('.').pop() || 'FILE').toUpperCase().slice(0, 4), moods: [], tags: ['new'], blurb: 'No description in the file yet. Look it up by ISBN or write your own.', src: 'No description in the file', audio: false, added: new Date(), sf: 'Inter'})));
+    S.demo = 'normal'; mk(); render(); toast(names.length + ' book' + (names.length > 1 ? 's' : '') + ' added', 'Show', () => { S.lib.group = 'category'; go('library'); });
+  }, 1500);
+}
+
+/* ---------- segmented controls ---------- */
+function segChange(name, v, btn) {
+  const ov = btn.closest('.ov');
+  const mark = () => $$('button', btn.parentElement).forEach(b => { b.classList.toggle('on', b === btn); b.setAttribute('aria-pressed', b === btn); });
+  const rr = () => { if (R.el) { buildReader(); } };
+  switch (name) {
+    case 'layout': S.lib.layout = v; save('lib'); return render();
+    case 'frating': S.lib.f.rating = +v; save('lib'); return refreshFilters();
+    case 'bmtab': return go(v === 'saved' ? 'bookmarks' : 'bookmarks-' + v);
+    case 'per': return go(v === 'week' ? 'stats' : 'stats-' + v);
+    case 'cite': S.cite = v; return render(true);
+    case 'bmsize': S.draft.size = v; return render(true);
+    case 'mode': S.theme = v; store.set('theme', v); applyLook(); mk(); return render(true);
+    case 'spine': S.prefs.spine = v; save('prefs'); return render(true);
+    case 'turn': S.prefs.anim.turn = v; save('prefs'); mark(); return;
+    case 'tspeed': S.prefs.anim.speed = v; save('prefs'); mark(); return;
+    case 'ttsspeed': S.prefs.ttsSpeed = +v; save('prefs'); mark(); if (R.el) updateTTSUI(); return;
+    case 'meta': S.prefs.metaSrc = v; save('prefs'); return mark();
+    case 'channel': S.prefs.channel = v; save('prefs'); toast(v === 'beta' ? 'You\'ll get beta updates (GitHub pre-releases)' : 'Back on the stable channel'); return mark();
+    case 'lockkind': S.prefs.lockKind = v; save('prefs'); return render(true);
+    case 'ralign': S.r.align = v; save('r'); return rr();
+    case 'tap': S.r.tap = v; save('r'); return mark();
+    case 'auto': R.auto = +v; clearInterval(R.autoH); if (R.auto) { if (S.r.layout !== 'scroll') { S.r.layout = 'scroll'; save('r'); buildReader(); } let acc = 0; R.autoH = setInterval(() => { const f = $('#flow', R.el); if (!f || document.hidden) return; acc += .45 * R.auto; if (acc >= 1) { f.scrollTop += Math.floor(acc); acc %= 1; } }, 40); toast('Auto-scroll on. Tap the page to show controls, set Off to stop.'); } return refreshPanel();
+    case 'sleep': if (!R.tts) R.tts = {on: false, s: firstSentence(), w: 0}; R.tts.sleep = v === '0' ? 0 : v; updateTTSUI(); return toast(v === '0' ? 'Sleep timer off' : 'Sleep timer set');
+    case 'gtype': ov._g.type = v; ov._g.amount = v === 'pages' ? 25 : v === 'chapters' ? 1 : 30; return ov._draw();
+    case 'rmode': ov._r.mode = v; return ov._draw();
+    case 'rstyle': ov._r.style = v; return ov._draw();
+    case 'pentool': penCfg.tool = v; return mark();
+    default: mark();
+  }
+}
+
+/* ---------- clicks ---------- */
+document.addEventListener('click', e => {
+  const t = e.target.closest('button, a, [data-book], [data-act], tr[data-book]');
+  if (menuEl && !e.target.closest('.menu')) closeMenu();
+  if (!t) return;
+  const d = t.dataset;
+  if (d.mk) { e.preventDefault(); if (d.mk === 'plat') { S.plat = d.v; store.set('plat', d.v); applyLook(); mk(); render(true); if (R.el) buildReader(); } if (d.mk === 'theme') { S.theme = d.v; store.set('theme', d.v); applyLook(); mk(); if (S.view === 'prefs') render(true); } if (d.mk === 'demo') { S.demo = d.v; mk(); render(); } return; }
+  if (W && (d.w || d.wgo)) { if (d.w === 'close') return wClose(); if (d.w === 'pause') return wPause(!W.paused); if (W.skip) return; if (d.w === 'next') return W.i === WS.length - 1 ? wClose() : wShow(W.i + 1); if (d.w === 'prev') return wShow(W.i - 1); if (d.wgo) return wShow(0); }
+  if (d.v && t.parentElement && t.parentElement.dataset.seg) return segChange(t.parentElement.dataset.seg, d.v, t);
+  if (d.go) { e.preventDefault(); return go(d.go); }
+  if (d.sv) { e.preventDefault(); S.lib.sv = d.sv; save('lib'); return go('library'); }
+  if (d.book && !t.closest('.reader')) { e.preventDefault(); return openBook(+d.book, t); }
+  if (d.read) { const from = t.closest('.cont') ? $('.cont .cv') : $('.bk .cvbox .cv'); return openRead(+d.read, from); }
+  if (d.listen) return openReader(byId(d.listen), {listen: true});
+  if (d.author) { S.lib.q = d.author; S.lib.sv = 'all'; save('lib'); return go('library'); }
+  if (d.f) { const a = S.lib.f[d.f]; const i = a.indexOf(d.v); i < 0 ? a.push(d.v) : a.splice(i, 1); save('lib'); return refreshFilters(); }
+  if (d.unf) { const f = S.lib.f; if (d.unf === 'q') S.lib.q = ''; else if (d.unf === 'rating') f.rating = 0; else if (d.unf === 'drm' || d.unf === 'audio') f[d.unf] = false; else f[d.unf] = f[d.unf].filter(x => x !== d.v); save('lib'); return render(); }
+  if (d.sortcol) { if (S.lib.sort === d.sortcol) S.lib.dir *= -1; else { S.lib.sort = d.sortcol; S.lib.dir = 1; } save('lib'); return render(); }
+  if (d.rate) { const b = byId(d.id); b.rating = b.rating === +d.rate ? 0 : +d.rate; render(true); return toast(b.rating ? `Rated ${b.rating} star${b.rating > 1 ? 's' : ''}` : 'Rating cleared'); }
+  if (d.share) return shareSheet(+d.share);
+  if (d.edit) return editSheet(+d.edit);
+  if (d.savemeta) { const b = byId(d.savemeta); b.t = $('#e-t').value || b.t; b.a = $('#e-a').value || b.a; b.genre = $('#e-g').value || b.genre; b.blurb = $('#e-bl').value; b.src = 'Written by you'; b.tags = $('#e-tags').value.split(',').map(x => x.trim()).filter(Boolean); const s = $('#e-s').value.trim(); b.series = s ? [s, +$('#e-n').value || 1] : null; closeOv(); render(true); return toast('Details saved. Shared copies carry your edits.'); }
+  if (d.sendto) { closeOv(); return toast(`Sent to ${d.sendto}. They'll see it next time they open FluidLibrary.`); }
+  if (d.thm) { S.prefs.appTheme = d.thm; S.prefs.accent = null; S.prefs.hc = d.thm === 'hcblue'; save('prefs'); applyLook(); return render(true); }
+  if (d.sync) { S.prefs.sync = d.sync; save('prefs'); render(true); return toast(d.sync === 'off' ? 'Sync off. Everything stays on this device.' : 'Sync target changed'); }
+  if (d.preset) { S.draft.preset = d.preset; return render(true); }
+  if (d.editdesign) { S.draft = clone(design(d.editdesign)); return go('bookmarks-designer'); }
+  if (d.defdesign) { S.defDesign = d.defdesign; save('defDesign'); render(true); return toast('New bookmarks and shelf ribbons use this design'); }
+  if (d.designmore) return menu(t, mItems([['dup','Duplicate','copy'],['print','Print','dl'],['del','Delete','trash']]), v => { const dz = design(d.designmore); if (v === 'dup') { S.designs.push(Object.assign(clone(dz), {id: uid(), name: dz.name + ' copy'})); save('designs'); render(true); } if (v === 'print') printSheet(dz); if (v === 'del') { if (S.designs.length < 2) return toast('Keep at least one design'); S.designs = S.designs.filter(x => x.id !== dz.id); if (S.defDesign === dz.id) S.defDesign = S.designs[0].id; save('designs', 'defDesign'); render(true); toast('Design deleted'); } });
+  if (d.bmmore) return menu(t, mItems([['open','Open at this page','book'],['note','Edit note','edit'],['style','Change design','bm'],['del','Remove','trash']]), v => { const m = S.bms.find(x => x.id === d.bmmore); if (v === 'open') goBm(m); if (v === 'note') { const n = prompt2(m); } if (v === 'style') { m.design = S.designs[(S.designs.findIndex(x => x.id === m.design) + 1) % S.designs.length].id; save('bms'); render(true); } if (v === 'del') { S.bms = S.bms.filter(x => x !== m); save('bms'); render(true); toast('Bookmark removed', 'Undo', () => { S.bms.push(m); save('bms'); render(true); }); } });
+  if (d.gobm) return goBm(S.bms.find(x => x.id === d.gobm));
+  if (d.gday) { const g = t.closest('.ov')._g, i = +d.gday; g.days = g.days.includes(i) ? g.days.filter(x => x !== i) : [...g.days, i]; return t.closest('.ov')._draw(); }
+  if (d.rday) { const r = t.closest('.ov')._r, i = +d.rday; r.days = r.days.includes(i) ? r.days.filter(x => x !== i) : [...r.days, i]; return t.closest('.ov')._draw(); }
+  if (d.radd !== undefined) { const ov = t.closest('.ov'); ov._r.times.push('12:30'); return ov._draw(); }
+  if (d.rdel) { const ov = t.closest('.ov'); ov._r.times.splice(+d.rdel, 1); return ov._draw(); }
+  if (d.copy || d.copytext) { const txt = d.copytext || $('#' + d.copy).textContent; (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copied'), () => toast('Copying is blocked in this preview; select the text instead')); return; }
+  if (d.pal) return;
+  if (t.closest('.reader') && readerClick(t, d, e)) return;
+  if (d.act) { e.preventDefault(); return act(d.act, t); }
+  if (t.id === 'flash' || t.closest('#flash')) { const f = $('#flash .fin'); f.style.transform = f.style.transform ? '' : 'rotateY(180deg)'; }
+});
+function prompt2(m) {
+  const ov = sheet('Bookmark note', `<textarea id="bmn" rows="3" autofocus>${esc(m.note)}</textarea>`, {center: true, foot: '<button class="btn pri" data-bmsave>Save</button>'});
+  ov.querySelector('[data-bmsave]').onclick = () => { m.note = $('#bmn').value; save('bms'); closeOv(ov); render(true); };
+}
+function goBm(m) { const b = byId(m.book); openReader(b); if (b.fmt !== 'CBZ') setTimeout(() => { if (S.r.layout !== 'scroll') setPage(Math.min(R.pages - 1, m.page % R.pages)); drawInk(); toast('Opened at your bookmark: ' + m.where); }, 80); }
+function readerClick(t, d, e) {
+  if (d.r) {
+    const r = d.r;
+    if (r === 'close') { closeReader(); return true; }
+    if (r === 'toc') { tocSheet(); return true; }
+    if (r === 'search') { searchSheet(); return true; }
+    if (r === 'bm') { const ex = S.bms.find(m => m.book === R.b.id && m.page === R.page); if (ex) { S.bms = S.bms.filter(m => m !== ex); save('bms'); toast('Bookmark removed'); } else { const m = {id: uid(), book: R.b.id, page: R.page, where: R.b.fmt === 'CBZ' ? `Page ${R.cpage + 1}` : `Chapter 2 · page ${R.page + 1} of ${R.pages}`, note: '', design: S.defDesign, at: 'Today'}; S.bms.push(m); save('bms'); toast(`Bookmarked page ${R.page + 1}`, 'Add a note', () => prompt2(m)); } posUI(R.pages > 1 ? R.page / (R.pages - 1) : 0); refreshPanel(); return true; }
+    if (r === 'more') { menu(t, mItems([['details','Book details','info'],['share','Share','share'],['side','Side by side','layers'],['recap','Recap so far','spark'],['eink','E-ink mode','sun'],['shortcuts','Keyboard shortcuts','key']]), v => { if (v === 'details') { const id = R.b.id; closeReader(true); go('book-' + id); } if (v === 'share') shareSheet(R.b.id); if (v === 'side') { R.side = !R.side; buildReader(); } if (v === 'recap') recapSheet(); if (v === 'eink') { S.prefs.eink = !S.prefs.eink; save('prefs'); buildReader(); } if (v === 'shortcuts') keysSheet(); }); return true; }
+    if (r === 'prev' || r === 'next') { if (t.classList.contains('tapnav')) { if (S.r.tap === 'off') return true; if (S.r.tap === 'next') { turn(1); return true; } } turn(r === 'next' ? 1 : -1); return true; }
+    if (r === 'cl' || r === 'cr') { const rtl = R.cdir === 'rtl'; turn((r === 'cr') !== rtl ? 1 : -1); return true; }
+  }
+  if (d.q) {
+    const q = d.q;
+    if (q === 'close') { R.panel = false; buildReader(); return true; }
+    if (q === 'pen') { R.pen = !R.pen; buildReader(); if (R.pen) toast(penCfg.stylusOnly ? 'Draw with your stylus. Fingers still turn pages and select text.' : 'Draw with your mouse or finger. Use the arrows at the sides or the keyboard to turn pages.'); return true; }
+    if (q === 'full') { R.immersive = true; R.panel = false; buildReader(); toast('Tap the middle of the page to bring the controls back'); return true; }
+    if (R.panel && R.ptab === q) R.panel = false; else { R.panel = true; R.ptab = q; }
+    buildReader(); return true;
+  }
+  if (d.ptab) { R.ptab = d.ptab; const p = $('.rpanel', R.el); p.outerHTML = panelHTML(); $$('.qb', R.el).forEach(b => b.classList.toggle('on', b.dataset.q === R.ptab)); return true; }
+  if (d.opt) {
+    const v = d.v;
+    if (d.opt === 'layout') { S.r.layout = v; save('r'); buildReader(); return true; }
+    if (d.opt === 'turn') { S.prefs.anim.turn = v; save('prefs'); refreshPanel(); turn(1); return true; }
+    if (d.opt === 'focus') { S.r.bionic = v === 'bionic'; save('r'); R.focus = v === 'guide' ? 'guide' : null; buildReader(); if (v === 'rsvp') { R.focus = 'rsvp'; rsvp(); } if (v === 'tele') { R.focus = 'tele'; tele(); } return true; }
+    if (d.opt === 'cdir') { R.cdir = v; buildReader(); return true; }
+    if (d.opt === 'cmode') { R.cmode = v; buildReader(); if (v === 'panel') zoomPanel(0); return true; }
+  }
+  if (d.rt) { if (d.rt === 'eink') { S.prefs.eink = true; } else { S.prefs.eink = false; S.r.theme = d.rt; } save('r', 'prefs'); R.el.className = readerClasses(); refreshPanel(); return true; }
+  if (d.fs) { S.r.fs = Math.max(13, Math.min(32, S.r.fs + +d.fs)); save('r'); liveR(); refreshPanel(); return true; }
+  if (d.hlc) { const ctx = $('.selbar', R.el)._ctx; const h = addHl(ctx, d.hlc === 'ul' ? 'y' : d.hlc, d.hlc === 'ul' ? 'ul' : 'hl'); refreshPanel(); toast('Highlighted', 'Undo', () => { S.hl = S.hl.filter(x => x !== h); save('hl'); applyHl(); refreshPanel(); }); return true; }
+  if (d.sa) {
+    const ctx = $('.selbar', R.el)._ctx;
+    if (d.sa === 'note') noteSheet(addHl(ctx, 'y'));
+    if (d.sa === 'copy') { navigator.clipboard && navigator.clipboard.writeText(ctx.text).catch(() => {}); closeSelbar(); toast('Copied'); }
+    if (d.sa === 'define') wordBar($(`.w[data-i="${ctx.a}"]`, R.el));
+    if (d.sa === 'translate') { const s = $('.selbar', R.el); s.insertAdjacentHTML('afterbegin', `<div class="def"><b style="color:#fff">Spanish</b> · ${esc(ctx.d ? ctx.d[2] : 'La luz no cayó donde debía.')}<br><span style="opacity:.7">Offline translation (sample)</span></div>`); }
+    if (d.sa === 'quote') { closeSelbar(); quoteSheet(ctx.text || hlText(ctx)); }
+    if (d.sa === 'find') { closeSelbar(); searchSheet(); setTimeout(() => { const i = $('#bsq'); if (i) { i.value = ctx.text.split(' ')[0]; i.dispatchEvent(new Event('input')); } }, 50); }
+    if (d.sa === 'sentence') { const s = $(`.w[data-i="${ctx.a}"]`, R.el).closest('.s'); const rg = document.createRange(); rg.selectNodeContents(s); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(rg); const r = selRange(); r && selectionBar(r); }
+    if (d.sa === 'vocab') { const v = store.get('vocab', null) || []; v.push([ctx.word.toLowerCase(), ctx.d ? ctx.d[1] : 'Definition added when online', R.b.t, false]); store.set('vocab', v); closeSelbar(); toast(`Added “${ctx.word}” to your vocabulary`); }
+    if (d.sa === 'ask') { closeSelbar(); recapSheet('Who or what is ' + ctx.word + '?'); }
+    return true;
+  }
+  if (d.recolor || d.hs) {
+    const h = $('.selbar', R.el)._ctx.h;
+    if (d.recolor) { h.color = d.recolor; save('hl'); applyHl(); hlBar(h, $('.selbar', R.el).getBoundingClientRect()); closeSelbar(); toast('Color changed'); }
+    if (d.hs === 'style') { h.style = h.style === 'ul' ? 'hl' : 'ul'; save('hl'); applyHl(); closeSelbar(); }
+    if (d.hs === 'note') { closeSelbar(); noteSheet(h); }
+    if (d.hs === 'copy') { navigator.clipboard && navigator.clipboard.writeText(hlText(h)).catch(() => {}); closeSelbar(); toast('Copied'); }
+    if (d.hs === 'quote') { closeSelbar(); quoteSheet(hlText(h)); }
+    if (d.hs === 'del') { S.hl = S.hl.filter(x => x !== h); save('hl'); applyHl(); closeSelbar(); refreshPanel(); toast('Highlight removed', 'Undo', () => { S.hl.push(h); save('hl'); applyHl(); refreshPanel(); }); }
+    refreshPanel(); return true;
+  }
+  if (d.tts) {
+    if (d.tts === 'toggle') { if (!R.tts || !R.tts.on) startTTS(); else { R.tts.on = false; clearTimeout(R.tts.h); } }
+    if (d.tts === 'back' && R.tts) { R.tts.s = Math.max(0, R.tts.s - 1); R.tts.w = 0; }
+    if (d.tts === 'fwd' && R.tts) { R.tts.s++; R.tts.w = 0; }
+    if (d.tts === 'stop') { stopTTS(); R.tts = null; }
+    updateTTSUI(); return true;
+  }
+  if (d.pc) { penCfg.color = d.pc; $$('.pentools .cdot', R.el).forEach(b => b.classList.toggle('on', b === t)); return true; }
+  if (d.pu !== undefined) { const a = S.ink[inkKey()]; if (a && a.length) { a.pop(); drawInk(); } return true; }
+  if (d.gohl) { const h = S.hl.find(x => x.id === d.gohl); if (phone()) { R.panel = false; buildReader(); setTimeout(() => jumpTo(h.a), 60); } else jumpTo(h.a); return true; }
+  if (d.delhl) { const h = S.hl.find(x => x.id === d.delhl); S.hl = S.hl.filter(x => x !== h); save('hl'); applyHl(); refreshPanel(); toast('Highlight removed', 'Undo', () => { S.hl.push(h); save('hl'); applyHl(); refreshPanel(); }); return true; }
+  if (d.delbm) { S.bms = S.bms.filter(x => x.id !== d.delbm); save('bms'); refreshPanel(); posUI(R.pages > 1 ? R.page / (R.pages - 1) : 0); return true; }
+  if (d.panel !== undefined) { zoomPanel(+d.panel); return true; }
+  return false;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-ch],[data-jump]'); if (!b) return;
+  closeOv(); if (b.dataset.ch) { const i = +b.dataset.ch; if (i === 2) jumpTo(words().indexOf('Morning')); else if (i === 1) jumpTo(0); else toast('This sample only has chapters 2 and 3'); } else jumpTo(+b.dataset.jump);
+});
+function liveR() {
+  if (!R.el) return; const r = S.r;
+  Object.entries({'--fs': r.fs + 'px', '--lh': r.lh, '--mx': r.mx + '%', '--ps': r.ps + 'em', '--ls': r.ls + 'em', '--ti': r.ti + 'em', '--mw': r.mw + 'px'}).forEach(([k, v]) => R.el.style.setProperty(k, v));
+  clearTimeout(R.lt); R.anchor = anchorWord(); R.lt = setTimeout(() => { layoutPages(); applyHl(); }, 60);
+}
+
+/* ---------- actions ---------- */
+function act(a, t) {
+  const id = t.dataset.id ? +t.dataset.id : null;
+  const A = {
+    palette, goal: goalSheet, reminders: remSheet, wrapped, howshare: howShare, import: importSheet, filters: filtersSheet, keys: keysSheet,
+    acceptshare: () => toast('“Paper Moths” added with Juno\'s notes', 'Open', () => go('book-12')),
+    retry: () => { S.demo = 'normal'; mk(); render(); toast('Synced. 3 changes sent, 1 received.'); },
+    cancelimport: () => { S.demo = 'normal'; mk(); render(); toast('Import stopped. 4 books were added.'); },
+    sortmenu: () => menu(t, mItems(['Sort by', ...SORTS.map(s => [s[0], s[1]]), '-', 'Order', ['asc', S.lib.sort === 'title' || S.lib.sort === 'author' ? 'A to Z' : 'Low to high'], ['desc', S.lib.sort === 'title' || S.lib.sort === 'author' ? 'Z to A' : 'High to low']], S.lib.sort) + `<style>.menu [data-v="${S.lib.dir > 0 ? 'asc' : 'desc'}"]{color:var(--acc);font-weight:600}</style>`, v => { if (v === 'asc' || v === 'desc') S.lib.dir = v === 'asc' ? 1 : -1; else { S.lib.sort = v; S.lib.dir = ['added','last','prog','rating'].includes(v) ? -1 : 1; } save('lib'); render(); }),
+    groupmenu: () => menu(t, mItems(['Group shelves by', ...GROUPS.map(g => [g[0], g[1]])], S.lib.group), v => { S.lib.group = v; save('lib'); render(); }),
+    clearf: () => { S.lib.f = clone(D.lib.f); S.lib.q = ''; save('lib'); while ($('#layer > .ov')) closeOv(); render(); },
+    newshelf: () => { const ov = sheet('New shelf', `<label class="fld"><span>Name</span><input type="text" autofocus placeholder="Summer reads"></label><h3 style="margin-top:16px">Fill it</h3>${seg('shelfkind', [['hand','I\'ll add books'],['smart','Automatically']], 'smart', true)}<p class="muted sm">Smart shelves use your current filters: ${fCount() ? fCount() + ' active' : 'none yet'}. Change them any time.</p>`, {foot: '<button class="btn pri" data-mkshelf>Create shelf</button>'}); ov.querySelector('[data-mkshelf]').onclick = () => { closeOv(ov); toast('Shelf created'); }; },
+    libby: () => toast('Opens your library app (simulated)'), pricealert: () => toast('Price alert updated'),
+    select: () => toast('Select mode: tick books, then tag, move to a shelf, share or remove them together'),
+    bookmore: () => menu(t, mItems([['fin','Mark as finished','check'],['shelf','Add to a shelf','lib'],['loc','Show file in folder','folder'],['conv','Convert to EPUB','refresh'],'-',['rm','Remove from library','trash']]), v => { const b = byId(id); if (v === 'fin') { b.prog = 1; b.last = new Date(); render(true); toast('Marked as finished'); } if (v === 'rm') { toast('Moved to Recently removed', 'Undo', () => toast('Restored')); go('library'); } if (v === 'loc') toast(b.path); if (v === 'conv') toast('Converting in the background. The original stays.'); if (v === 'shelf') toast('Added to Cozy reads'); }),
+    statusmenu: () => menu(t, mItems([['0','Not started'],['r','Reading'],['1','Finished'],['p','Paused'],['dnf','Did not finish']], ''), v => { const b = byId(id); b.prog = v === '0' ? 0 : v === '1' ? 1 : v === 'r' ? (b.prog > 0 && b.prog < 1 ? b.prog : .01) : b.prog; render(true); toast('Status updated'); }),
+    bookdesign: () => menu(t, mItems(['Bookmark design for this book', ...S.designs.map(x => [x.id, x.name, 'bm'])], S.defDesign), v => toast(`This book now uses “${design(v).name}”`)),
+    isbn: () => fetchMeta(id), fetchmeta: () => fetchMeta(id), applymeta: () => { closeOv(); toast('Details updated from Open Library'); },
+    covers: () => toast('Found 6 covers on Open Library (simulated)'),
+    exportmd: () => { const b = byId(id), hs = S.hl.filter(h => h.book === b.id); sheet('Export notes', `<pre id="mdx"># ${esc(b.t)}\n*${esc(b.a)}*\n\n${hs.map(h => `> ${esc(hlText(h))}\n${h.note ? '\n' + esc(h.note) + '\n' : ''}`).join('\n')}</pre><p class="muted sm">The app saves this as a .md file, or sends it to Obsidian, Logseq or Notion.</p>`, {center: true, foot: '<button class="btn pri" data-copy="mdx">Copy Markdown</button>'}); },
+    copylink: () => toast('Link copied (sample)'),
+    newdesign: () => { S.draft = {id: null, name: 'New design', preset: 'botanic', c1: '#2e4a1e', c2: '#f0f5d8', text: 'Chapter & verse', font: 'Cinzel', hole: true, qr: false, size: '2x6'}; go('bookmarks-designer'); },
+    savedesign: () => { const d = S.draft; if (d.id && S.designs.some(x => x.id === d.id)) S.designs = S.designs.map(x => x.id === d.id ? clone(d) : x); else { d.id = uid(); S.designs.push(clone(d)); } save('designs'); toast('Design saved', 'See all', () => go('bookmarks-designs')); },
+    defdraft: () => { act('savedesign', t); S.defDesign = S.draft.id; save('defDesign'); toast('Saved and set as your default'); },
+    printbm: () => printSheet(), fakeprint: () => toast('In the app this saves a print-ready PDF'),
+    fromcover: () => menu(t, mItems(['Use colors from', ...allBooks().slice(0, 10).map(b => [b.id, b.t])]), v => { const b = byId(v); Object.assign(S.draft, {c1: b.c[0], c2: b.c[2], preset: 'cover'}); render(true); }),
+    again: () => { S.fi = (S.fi || 0) + 1; render(true); }, gotit: () => { S.fi = (S.fi || 0) + 1; render(true); toast('Nice. You\'ll see it again in 4 days.'); },
+    rdefault: () => toast('These settings are now the default for all books'),
+    audiobook: () => toast('Switched to the audiobook at 1:42:10, the same spot. Switch back any time.'),
+    recap: () => recapSheet(), pick2: () => toast('Pick any book or a translation for the second pane'),
+    wshare: () => toast('Share card ready (simulated)'), wsave: () => toast('In the app this saves an image'),
+    resetacc: () => { S.prefs.accent = null; save('prefs'); applyLook(); render(true); },
+    allanimoff: () => { Object.assign(S.prefs.anim, {lift: false, open: false, hover: false, turn: 'none'}); save('prefs'); applyLook(); render(true); toast('All book animations are off'); },
+    dldict: () => toast('Downloading in the background'), addfolder: () => toast('Opens your system folder picker'),
+    calibre: () => toast('Found a Calibre library: 214 books in 37 series. Importing in the background.'), opds: () => toast('Add a catalog address, like Standard Ebooks'),
+    isbnscan: () => toast('Opens the camera to scan a barcode'), addfriend: () => linkSheet('qr'), revoke: () => toast('Access removed right away'),
+    testconn: () => toast(S.demo === 'error' ? 'Sign-in failed: check your app password' : 'Reached the server · signed in · encryption OK'),
+    selfhost: () => sheet('Run your own server', `<p class="sm">One small container serves sync, backups and the web app.</p><pre id="dk">docker run -d --name fluidlibrary \\\n  -p 7800:7800 -v fluidlibrary:/data \\\n  --memory 128m ghcr.io/lin8x/fluidlibrary</pre><p class="muted sm">Also available: compose.yaml, Portainer stack, Unraid, TrueNAS and CasaOS templates, .deb/.rpm with a systemd service, and a Windows service.</p>`, {center: true, foot: '<button class="btn" data-copy="dk">Copy</button>'}),
+    adddest: () => toast('Pick S3, WebDAV, SFTP, SMB, Google Drive, OneDrive, Dropbox or a folder'), backupnow: () => toast('Backing up… 214 MB, encrypted'), restore: () => toast('Choose a backup to check first'),
+    linkqr: () => linkSheet('qr'), linknear: () => linkSheet('near'), linktype: () => linkSheet('type'), nothis: () => { closeOv(); toast('Ignored'); }, linkok: () => { closeOv(); toast('Linked. Your library starts syncing.'); },
+    setpin: pinSheet, diag: () => toast('Diagnostics copied, without any titles or notes'), dysfont: () => { S.r.font = 'Atkinson Hyperlegible'; save('r'); toast('Reader font set to Atkinson Hyperlegible'); },
+    checkupd: () => { toast('Checking…'); setTimeout(() => toast('You have the latest version (simulated)'), 900); }, verify: () => toast('Opens docs/verify.md'), notes: () => toast('Opens the release notes'), licenses: () => toast('Opens the license list'),
+  };
+  (A[a] || (() => {}))();
+}
+
+/* ---------- inputs ---------- */
+document.addEventListener('input', e => {
+  const t = e.target, d = t.dataset;
+  if (t.id === 'gq') { S.lib.q = t.value; save('lib'); if (S.view !== 'library') { go('library'); } else render(); const q = $('#gq'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } return; }
+  if (t.id === 'setq') { S.setQ = t.value; render(true); const q = $('#setq'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); return; }
+  if (d.gs !== undefined) { S.lib.gs = +t.value; save('lib'); $$('.grid').forEach(g => g.style.setProperty('--gs', t.value + 'px')); return; }
+  if (d.rs) { const k = d.rs; S.r[k] = k === 'font' ? t.value : +t.value; save('r'); const o = t.parentElement.querySelector('output'); if (o) o.textContent = t.value + ({fs: 'px', mx: '%', ps: 'em', ti: 'em', ls: 'em', mw: 'px'}[k] || ''); if (k === 'font') buildReader(); else liveR(); return; }
+  if (d.bm) { S.draft[d.bm] = t.value; const p = $('#bmprev'); if (p) p.innerHTML = bmSvg(S.draft); return; }
+  if (d.accent !== undefined) { S.prefs.accent = t.value; save('prefs'); applyLook(); return; }
+  if (d.accenthex !== undefined) { if (/^#[0-9a-f]{6}$/i.test(t.value)) { S.prefs.accent = t.value; save('prefs'); applyLook(); } return; }
+  if (d.g) { const ov = t.closest('.ov'); ov._g[d.g] = +t.value; t.parentElement.querySelector('output').textContent = t.value + (d.g === 'amount' ? ' ' + (ov._g.type === 'minutes' ? 'min' : ov._g.type) : ''); return; }
+  if (d.rem && t.type === 'range') { const ov = t.closest('.ov'); ov._r[d.rem] = +t.value; t.parentElement.querySelector('output').textContent = t.value; return; }
+  if (d.psize) { penCfg.size = +t.value; return; }
+  if (t.id === 'rscrub') { if (S.r.layout === 'scroll') { const f = $('#flow', R.el); f.scrollTop = t.value / 100 * (f.scrollHeight - f.clientHeight); } else if (R.b.fmt !== 'CBZ') { setPage(Math.round(t.value / 100 * (R.pages - 1))); drawInk(); } return; }
+  if (d.set && t.type === 'range') { setPath(d.set, +t.value); const o = t.parentElement.querySelector('output'); if (o) o.textContent = t.value + (d.set === 'prefs.textSize' ? '%' : 'px'); applyLook(); return; }
+});
+document.addEventListener('change', e => {
+  const t = e.target, d = t.dataset;
+  if (d.sw) {
+    const p = d.sw, v = t.checked;
+    if (p.startsWith('x.')) return toast(v ? 'On' : 'Off');
+    if (p === 'r2.side') { R.side = v; buildReader(); return; }
+    if (p.startsWith('draft.')) { S.draft[p.slice(6)] = v; const pv = $('#bmprev'); if (pv) pv.innerHTML = bmSvg(S.draft); return; }
+    if (p.startsWith('lib.f.')) { S.lib.f[p.slice(6)] = v; save('lib'); return refreshFilters(); }
+    setPath(p, v); applyLook();
+    if (R.el && (p === 'prefs.eink')) { buildReader(); return; }
+    if (S.view === 'prefs') render(true);
+    return;
+  }
+  if (d.set && t.tagName === 'SELECT') { if (d.set.startsWith('x.')) return toast('Saved'); setPath(d.set, t.value); applyLook(); if (R.el) buildReader(); return; }
+  if (d.rem && t.type !== 'range') { const ov = t.closest('.ov'); ov._r[d.rem] = t.type === 'checkbox' ? t.checked : t.value; if (d.rem === 'on') ov._draw(); return; }
+  if (d.rtime) { t.closest('.ov')._r.times[+d.rtime] = t.value; return; }
+  if (d.rb) { S.r[d.rb] = t.checked; save('r'); buildReader(); return; }
+  if (d.pstylus !== undefined) { penCfg.stylusOnly = t.checked; toast(t.checked ? 'Only a stylus draws. Fingers and mouse turn pages and select text.' : 'Mouse and fingers draw too. Use the side arrows or keys to turn pages.'); return; }
+  if (d.voice !== undefined) { S.prefs.voice = t.value; save('prefs'); return; }
+  if (d.vocab) { const v = store.get('vocab', null); if (v) { v[+d.vocab][3] = t.checked; store.set('vocab', v); } return; }
+  if (d.bmfilter !== undefined) { S.bmFilter = t.value; return render(true); }
+  if (d.citebook !== undefined) { $('#cite').textContent = citation(byId(t.value)); return; }
+  if (d.files !== undefined && t.files.length) return importFiles(t.files);
+  if (d.coverpick !== undefined && t.files.length) return toast('Cover updated');
+});
+
+/* ---------- keyboard ---------- */
+document.addEventListener('keydown', e => {
+  const k = e.key, typing = e.target.matches && e.target.matches('input, textarea, select');
+  if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'k') { e.preventDefault(); return palette(); }
+  if (k === 'Escape') {
+    if (menuEl) return closeMenu();
+    if (W) return wClose();
+    if (R.el) { const z = $('.zoomed', R.el); if (z) return z.remove(); if ($('.selbar', R.el)) { getSelection().removeAllRanges(); return closeSelbar(); } }
+    if (closeOv()) return;
+    if (R.el) { const o = $('.rsvp,.tele', R.el); if (o) { o.remove(); clearTimeout(R.rsvpH); R.focus = null; return; } if (R.panel) { R.panel = false; return buildReader(); } if (R.immersive) { R.immersive = false; return R.el.classList.remove('immersive'); } return closeReader(); }
+    return;
+  }
+  if (typing) return;
+  if (W) { if (k === 'ArrowRight') wShow(W.i + 1); if (k === 'ArrowLeft') wShow(W.i - 1); if (k === ' ') { e.preventDefault(); wPause(!W.paused); } return; }
+  if ($('#layer > .ov')) return;
+  if (R.el) {
+    const z = $('.zoomed', R.el); if (z && /Arrow/.test(k)) { const i = (+z.dataset.i + (k === 'ArrowRight' ? 1 : 4)) % 5; z.remove(); return zoomPanel(i); }
+    if (k === 'ArrowRight' || k === 'PageDown' || (k === ' ' && !e.shiftKey)) { e.preventDefault(); return turn(R.b.fmt === 'CBZ' && R.cdir === 'rtl' && k === 'ArrowRight' ? -1 : 1); }
+    if (k === 'ArrowLeft' || k === 'PageUp' || (k === ' ' && e.shiftKey)) { e.preventDefault(); return turn(R.b.fmt === 'CBZ' && R.cdir === 'rtl' && k === 'ArrowLeft' ? 1 : -1); }
+    if (k === '+' || k === '=') { S.r.fs = Math.min(32, S.r.fs + 1); save('r'); return liveR(); }
+    if (k === '-') { S.r.fs = Math.max(13, S.r.fs - 1); save('r'); return liveR(); }
+    const r = selRange();
+    if ((k === 'h' || k === 'n') && r) { const h = addHl(r, 'y'); refreshPanel(); if (k === 'n') noteSheet(h); return; }
+    if (k === 'b') return readerClick($('[data-r="bm"]', R.el), {r: 'bm'});
+    if (k === 'l') return readerClick($('[data-q="listen"]', R.el), {tts: 'toggle'});
+    if (k === 'f') { R.immersive = !R.immersive; return R.el.classList.toggle('immersive', R.immersive); }
+    if (k === 'd') return readerClick($('[data-q="display"]', R.el), {q: 'display'});
+    return;
+  }
+  if (k === '/') { const q = $('#gq'); if (q && q.offsetParent) { e.preventDefault(); q.focus(); } return; }
+  if (e.target.classList && e.target.classList.contains('spine') && /Arrow/.test(k)) {
+    e.preventDefault(); const sh = e.target.parentElement, row = $$('.spine[data-book]', sh);
+    if (k === 'ArrowRight' || k === 'ArrowLeft') { const n = row[row.indexOf(e.target) + (k === 'ArrowRight' ? 1 : -1)]; (n || e.target).focus(); }
+    else { const shs = $$('.shelf'); const n = shs[shs.indexOf(sh) + (k === 'ArrowDown' ? 1 : -1)]; const tg = n && $('.spine[data-book]', n); (tg || e.target).focus(); }
+  }
+});
+document.addEventListener('dragover', e => { const d = e.target.closest && e.target.closest('#drop'); if (d) { e.preventDefault(); d.classList.add('over'); } });
+document.addEventListener('dragleave', e => { const d = e.target.closest && e.target.closest('#drop'); if (d) d.classList.remove('over'); });
+document.addEventListener('drop', e => { const d = e.target.closest && e.target.closest('#drop'); if (!d) return; e.preventDefault(); if (e.dataTransfer.files.length) importFiles(e.dataTransfer.files); });
+let rzT; addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (R.el && $('#flow', R.el)) { R.anchor = anchorWord(); layoutPages(); setupInk(); } }, 120); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && R.autoH) { /* auto-scroll pauses itself while hidden */ } });
+
+/* ---------- mockup strip + start ---------- */
+$('#mkWrap').onclick = () => wrapped();
+$('#mkKeys').onclick = () => keysSheet();
+$('#mkReset').onclick = () => { store.clear(); location.hash = ''; location.reload(); };
+app().innerHTML = shellHTML();
+mk(); applyLook(); route();
+addEventListener('hashchange', route);

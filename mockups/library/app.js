@@ -1,52 +1,117 @@
-/* FluidLibrary clickable mockup. Simulates screens only; all people, books and numbers are made up. */
+/* FluidLibrary mockup. Built from source/*.js by source/build.sh. Simulates screens only; every person, book and number is made up. */
 {
+/* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const esc = v => String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const store = { get(k, d) { try { const v = localStorage.getItem('fl-' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('fl-' + k, JSON.stringify(v)); } catch {} } };
-const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY = 'fl2-';
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(KEY + k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch {} },
+  clear() { try { Object.keys(localStorage).filter(k => k.startsWith(KEY)).forEach(k => localStorage.removeItem(k)); } catch {} },
+};
+const sysReduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const hash = n => { const x = Math.sin(n * 99.13 + 7.7) * 10000; return x - Math.floor(x); };
+const uid = () => Math.random().toString(36).slice(2, 9);
+const fmtMin = m => m >= 60 ? `${Math.floor(m / 60)} h ${Math.round(m % 60)} min` : `${Math.round(m)} min`;
+const app = () => $('#app');
+
+const P = {
+  home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  lib:'<path d="M4 4h4v16H4zM10 4h4v16h-4zM15.5 5.5l3-.8 3.2 14-3 .8z"/>',
+  book:'<path d="M4 19V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0 0 4h13v-2"/>',
+  bm:'<path d="M6 3h12v18l-6-4-6 4z"/>', stats:'<path d="M5 20v-9M11 20V5M17 20v-6M3 20h18"/>',
+  study:'<path d="M3 8l9-4 9 4-9 4zM7 10v5c0 1.5 2.5 3 5 3s5-1.5 5-3v-5"/>',
+  gear:'<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M2.5 12h3M18.5 12h3M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', plus:'<path d="M12 5v14M5 12h14"/>',
+  filter:'<path d="M4 5h16l-6 8v6l-4-2v-4z"/>', sort:'<path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/>',
+  grid:'<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  list:'<path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+  shelf:'<path d="M3 20h18M5 20V7h3v13M10 20V5h3v15M15.6 20l-1.4-12 3-.4 1.4 12"/>',
+  chevl:'<path d="M15 18l-6-6 6-6"/>', chevr:'<path d="M9 6l6 6-6 6"/>', chevd:'<path d="M6 9l6 6 6-6"/>',
+  x:'<path d="M6 6l12 12M18 6L6 18"/>', more:'<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
+  share:'<path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7"/>', play:'<path d="M7 4l13 8-13 8z"/>', pause:'<path d="M8 4v16M16 4v16"/>',
+  head:'<path d="M4 16v-4a8 8 0 0 1 16 0v4M4 15h3v6H4zM17 15h3v6h-3z"/>',
+  aa:'<path d="M3 18l5-12 5 12M5 14h6M15 18v-5a2.5 2.5 0 0 1 5 0v5M20 15.5h-3a1.6 1.6 0 0 0 0 3.2h3"/>',
+  layers:'<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/>', pen:'<path d="M4 20l4-1 11-11-3-3L5 16zM14 6l3 3"/>',
+  hl:'<path d="M9 15l-4 4h5l2-2M8 12l4 4 8-8-4-4z"/>', eraser:'<path d="M8 20h12M5 15l9-9 5 5-9 9H7z"/>',
+  undo:'<path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/>', redo:'<path d="M15 14l5-5-5-5M20 9H9a5 5 0 0 0 0 10h3"/>', check:'<path d="M5 12l5 5 9-10"/>',
+  star:'<path d="M12 3l2.8 5.8 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.7l6.2-.9z"/>',
+  bell:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>', notes:'<path d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h4"/>',
+  toc:'<path d="M4 6h16M4 12h10M4 18h13"/>', lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  cloud:'<path d="M7 18a4 4 0 0 1-.6-8A6 6 0 0 1 18 9.5a4.3 4.3 0 0 1 0 8.5z"/>', phone:'<rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18h2"/>',
+  dl:'<path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>', info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
+  edit:'<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>', trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>', users:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20c.8-3.5 3.5-5 7-5s6.2 1.5 7 5M16 4.5a3.5 3.5 0 0 1 0 7M18 15c2 .6 3.5 2.2 4 5"/>',
+  spark:'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>', folder:'<path d="M3 6h6l2 2h10v11H3z"/>',
+  globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+  key:'<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
+  shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>', refresh:'<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>',
+  timer:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/>', target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  map:'<path d="M9 4l6 2 6-2v16l-6 2-6-2-6 2V6zM9 4v16M15 6v16"/>', moon:'<path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>',
+  expand:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', sound:'<path d="M4 9h4l5-4v14l-5-4H4zM16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/>',
+  copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
+  translate:'<path d="M4 5h8M8 3v2M5 11c2 0 5-2 6-6M6 7c1 2 3 4 6 4M13 21l4-10 4 10M14.5 18h5"/>',
+  cal:'<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  flame:'<path d="M12 3c3 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 3 3 5 1-3 1-6 1-9z"/>',
+  sliders:'<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+  palette:'<path d="M12 3a9 9 0 0 0 0 18c1.5 0 2-1 2-2s-1-1.5-1-2.5 1-1.5 2-1.5h2a4 4 0 0 0 4-4c0-4.5-4-8-9-8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>',
+  link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  quote:'<path d="M5 17h4l2-4V7H5v6h3zM13 17h4l2-4V7h-6v6h3z"/>', eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  wand:'<path d="M5 19L17 7M15 5l1-2 1 2 2 1-2 1-1 2-1-2-2-1zM6 4v3M4.5 5.5h3M19 15v3M17.5 16.5h3"/>', archive:'<path d="M3 5h18v4H3zM5 9v10h14V9M10 13h4"/>',
+  hand:'<path d="M8 13V5a1.5 1.5 0 0 1 3 0v6M11 10V4a1.5 1.5 0 0 1 3 0v7M14 10V5.5a1.5 1.5 0 0 1 3 0V14c0 4-2.5 7-6 7-2.5 0-4-1-5.5-3L3 14.5a1.5 1.5 0 0 1 2.3-2L8 15"/>',
+  scroll:'<path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4"/>', kid:'<circle cx="12" cy="7" r="3"/><path d="M8 21v-5l-3-3M16 21v-5l3-3M8 13h8"/>',
+  ink:'<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
+};
+const ico = (n, s = 20) => `<svg class="i" viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true">${P[n] || ''}</svg>`;
+const logo = (s = 32) => `<svg width="${s}" height="${s}" aria-hidden="true"><use href="#logo"/></svg>`;
 
 /* ---------- made-up data ---------- */
-const B = (id, t, a, c, pages, prog, genre, series, sn, rating, fmt, drm, moods, blurb) => ({id, t, a, c, pages, prog, genre, series, sn, rating, fmt, drm, moods, blurb});
-const books = [
-  B(1,'The Lantern Cartographer','Ilse Varrow',['#1d3b5c','#2f6690','#f3d27a'],412,.37,'Fantasy','The Saltglass Maps',1,5,'EPUB',false,['cozy'],'In a harbor city where every street moves with the tide, a young mapmaker inherits a lantern that shows the roads that are about to exist. To keep it, she must chart a route no one has survived.'),
-  B(2,'Tidewright','Ilse Varrow',['#0f4c4c','#1c7c7c','#e9f1df'],468,null,'Fantasy','The Saltglass Maps',2,0,'EPUB',false,[],'The second Saltglass map leads under the sea wall, into the drowned archive where the tide keeps its ledgers.'),
-  B(3,'A Quiet Number','Teodor Halsey',['#5a1e1e','#8f2d2d','#f5e6d8'],288,1,'Mystery',null,0,4,'EPUB',false,['short'],'A retired actuary notices that one name keeps reappearing in the death tables of a small coastal town, always one year early.'),
-  B(4,'Ninefold Garden','Priya Anand-Kell',['#2e4a1e','#4d7a2f','#f0f5d8'],196,null,'Literary',null,0,0,'PDF',false,['cozy','short'],'Nine short pieces set in one rooftop garden over a single summer, told by the plants\' unlikely caretakers.'),
-  B(5,'Static Over Ardent','Rook Delaney',['#14141c','#3a2d5c','#9ef0ff'],624,.72,'Science fiction','Ardent Relay',1,4,'MOBI',false,[],'A signal from a colony ship lost a century ago starts answering questions nobody has asked yet.'),
-  B(6,'The Ardent Silence','Rook Delaney',['#1a1430','#4a2f6b','#ffd38a'],588,null,'Science fiction','Ardent Relay',2,0,'EPUB',true,[],'Contact has a cost, and the relay crew are the first to pay it.'),
-  B(7,'Sourdough for Insomniacs','Marta Quill',['#c98a3a','#e3b46b','#3b2410'],164,.12,'Cooking',null,0,5,'PDF',false,['cozy','short'],'Night-shift bread: forty recipes timed around a sleepless schedule, with notes on starters that forgive you.'),
-  B(8,'Paper Moths','Juniper Hale',['#e9d6c5','#cfa98a','#4b2e2a'],240,null,'Romance',null,0,0,'EPUB',false,['cozy','short'],'Two rival bookbinders are forced to share a stall at the winter market. Neither will admit who is leaving the notes.'),
-  B(9,'Iron Orchard Vol. 1','Kaito Mirebeau',['#d63a2f','#f2683a','#fff3e0'],180,.5,'Manga','Iron Orchard',1,4,'CBZ',false,['short'],'A farm girl and a decommissioned war robot try to bring an orchard back from rust. Reads right to left.'),
-  B(10,'Iron Orchard Vol. 2','Kaito Mirebeau',['#2f6bd6','#3a9af2','#fff3e0'],176,null,'Manga','Iron Orchard',2,0,'CBZ',false,['short'],'Harvest season brings scrap hunters to the orchard gate.'),
-  B(11,'The Long Way Down the Map','Ilse Varrow',['#3e2a14','#7a5528','#f6e7c1'],352,null,'Fantasy',null,0,0,'EPUB',false,[],'A standalone tale of a courier who delivers letters to places that no longer exist.'),
-  B(12,'Grammar of Rivers','Odile Banerjee',['#16425b','#2f7f9e','#d9f0f7'],512,null,'Nonfiction',null,0,0,'PDF',false,[],'How rivers shaped the words we use for time, debt and belonging, told one delta at a time.'),
-  B(13,'Small Hours Club','Teodor Halsey',['#202a24','#3d5a4a','#e8d38f'],318,null,'Mystery',null,0,0,'EPUB',true,[],'Four night-shift workers find the same stranger in each of their security tapes.'),
-  B(14,'Wren and the Weather Engine','Bea Olatunde',['#f2b134','#f7d36b','#2a2335'],132,1,'Kids',null,0,5,'EPUB',false,['cozy','short'],'Wren builds a machine that can make one cloud. Then it makes a second one on its own.'),
-  B(15,'Field Notes on Patience','Hollis Brandt',['#6b6f5c','#9aa086','#fbfaf3'],224,null,'Nonfiction',null,0,0,'TXT',false,['short'],'Essays from a decade of birdwatching in the same three acres.'),
-  B(16,'Cinder Choir','Juniper Hale',['#3b0d24','#7a1d48','#ffc7da'],436,.05,'Romance',null,0,0,'AZW3',false,[],'A choir director with a ruined voice and a pyrotechnician who cannot sing a note.'),
-  B(17,'Atlas of Lost Recipes','Marta Quill',['#7a2e12','#b5541f','#fde7c8'],298,null,'Cooking',null,0,4,'EPUB',false,['cozy'],'Dishes recovered from letters, ledgers and one very stubborn grandmother.'),
-  B(18,'The Glass Committee','Odile Banerjee',['#2b2d42','#4a4e75','#edf2f4'],840,null,'Literary',null,0,0,'EPUB',false,[],'Three generations of a family that makes stained glass for buildings that keep being torn down.'),
+const BK = [
+  [1,'The Lantern Cartographer','Ilse Varrow',['#1c3a5e','#2e6a95','#f3d27a'],412,.37,'Fantasy',['The Saltglass Maps',1],5,'EPUB',false,'Saltmere Press',2024,['cozy','adventure'],'Playfair Display','In a harbor city where every street moves with the tide, a young mapmaker inherits a lantern that shows the roads that are about to exist. To keep it, she has to chart a route no one has come back from.',true],
+  [2,'Tidewright','Ilse Varrow',['#0f4b4b','#1d7d7b','#e9f1df'],468,0,'Fantasy',['The Saltglass Maps',2],0,'EPUB',false,'Saltmere Press',2025,['adventure'],'Playfair Display','The second Saltglass map leads under the sea wall, into the drowned archive where the tide keeps its ledgers.',false],
+  [3,'The Drowned Archive','Ilse Varrow',['#2b2350','#4b3d8c','#ffd9a8'],502,0,'Fantasy',['The Saltglass Maps',3],0,'EPUB',false,'Saltmere Press',2026,['adventure'],'Playfair Display','Wren follows her grandmother\'s cipher into the archive at the bottom of the tide, where the city remembers every street it ever lost.',false],
+  [4,'A Quiet Number','Teodor Halsey',['#5a1e1e','#8f2d2d','#f5e6d8'],288,1,'Mystery',null,4,'EPUB',false,'Greyline Books',2021,['short','twisty'],'Libre Baskerville','A retired actuary notices that one name keeps showing up in the death tables of a small coastal town, always one year early.',false],
+  [5,'Small Hours Club','Teodor Halsey',['#1f2a24','#3d5a4a','#e8d38f'],318,0,'Mystery',null,0,'AZW3',true,'Greyline Books',2023,['twisty'],'Libre Baskerville','Four night-shift workers find the same stranger on each of their security tapes.',false],
+  [6,'Ninefold Garden','Priya Anand-Kell',['#2e4a1e','#4d7a2f','#f0f5d8'],196,0,'Literary',null,0,'PDF',false,'Fernhouse',2022,['cozy','short'],'Literata','Nine short pieces set in one rooftop garden over a single summer, told by its unlikely caretakers.',false],
+  [7,'The Glass Committee','Odile Banerjee',['#2b2d42','#4a4e75','#edf2f4'],840,0,'Literary',null,0,'EPUB',false,'Northlight',2020,['epic'],'Cinzel','Three generations of a family who make stained glass for buildings that keep being torn down.',false],
+  [8,'Static Over Ardent','Rook Delaney',['#14141c','#3a2d5c','#9ef0ff'],624,.72,'Science fiction',['Ardent Relay',1],4,'MOBI',false,'Vantage SF',2023,['epic','twisty'],'Oswald','A signal from a colony ship lost a century ago starts answering questions nobody has asked yet.',true],
+  [9,'The Ardent Silence','Rook Delaney',['#1a1430','#4a2f6b','#ffd38a'],588,0,'Science fiction',['Ardent Relay',2],0,'EPUB',true,'Vantage SF',2025,['epic'],'Oswald','Contact has a cost, and the relay crew are the first to pay it.',false],
+  [10,'Sourdough for Insomniacs','Marta Quill',['#c98a3a','#e3b46b','#3b2410'],164,.12,'Cooking',null,5,'PDF',false,'Crumb & Co.',2022,['cozy','short'],'Bebas Neue','Night-shift bread: forty recipes timed around a sleepless schedule, with notes on starters that forgive you.',false],
+  [11,'Atlas of Lost Recipes','Marta Quill',['#7a2e12','#b5541f','#fde7c8'],298,0,'Cooking',null,4,'EPUB',false,'Crumb & Co.',2024,['cozy'],'Bebas Neue','Dishes recovered from letters, ledgers and one very stubborn grandmother.',false],
+  [12,'Paper Moths','Juniper Hale',['#ead7c6','#cfa98a','#4b2e2a'],240,0,'Romance',null,0,'EPUB',false,'Lindenleaf',2024,['cozy','short'],'Playfair Display','Two rival bookbinders have to share a stall at the winter market. Neither will admit who is leaving the notes.',false],
+  [13,'Cinder Choir','Juniper Hale',['#3b0d24','#7a1d48','#ffc7da'],436,.05,'Romance',null,0,'AZW3',false,'Lindenleaf',2025,[],'Playfair Display','A choir director with a ruined voice and a pyrotechnician who can\'t sing a note.',false],
+  [14,'Iron Orchard Vol. 1','Kaito Mirebeau',['#d63a2f','#f2683a','#fff3e0'],180,.5,'Manga',['Iron Orchard',1],4,'CBZ',false,'Paneltide',2023,['short'],'Bebas Neue','A farm girl and a retired war robot try to bring an orchard back from rust. Reads right to left.',false],
+  [15,'Iron Orchard Vol. 2','Kaito Mirebeau',['#2f6bd6','#3a9af2','#fff3e0'],176,0,'Manga',['Iron Orchard',2],0,'CBZ',false,'Paneltide',2024,['short'],'Bebas Neue','Harvest season brings scrap hunters to the orchard gate.',false],
+  [16,'Grammar of Rivers','Odile Banerjee',['#16425b','#2f7f9e','#d9f0f7'],512,0,'Nonfiction',null,0,'PDF',false,'Northlight',2019,[],'Cinzel','How rivers shaped the words we use for time, debt and belonging, one delta at a time.',false],
+  [17,'Field Notes on Patience','Hollis Brandt',['#6b6f5c','#9aa086','#fbfaf3'],224,1,'Nonfiction',null,5,'TXT',false,'Fernhouse',2021,['short','cozy'],'Literata','Essays from ten years of birdwatching in the same three acres.',false],
+  [18,'Wren and the Weather Engine','Bea Olatunde',['#f2b134','#f7d36b','#2a2335'],132,1,'Kids',null,5,'EPUB',false,'Puddlejump',2022,['cozy','short'],'Oswald','Wren builds a machine that can make one cloud. Then it makes a second one by itself.',false],
 ];
+const books = BK.map(([id,t,a,c,pages,prog,genre,series,rating,fmt,drm,pub,year,moods,sf,blurb,audio]) => ({
+  id, t, a, c, pages, prog, genre, series, rating, fmt, drm, pub, year, moods, sf, blurb, audio,
+  lang: 'English', size: (pages * (fmt === 'PDF' ? 18 : fmt === 'CBZ' ? 210 : 5.6) / 1000).toFixed(1) + ' MB',
+  isbn: '978-0-' + String(100000 + id * 7919).slice(0, 6) + '-' + (id % 9) + '-' + (id % 7),
+  added: new Date(2026, (id * 5) % 11, 1 + (id * 3) % 27), last: prog > 0 && prog < 1 ? new Date(2026, 11, 9 - (id % 4)) : prog === 1 ? new Date(2026, (id * 2) % 11, 12) : null,
+  tags: [genre.toLowerCase(), ...(moods || [])], path: `~/Books/${a.split(' ').pop()}/${t.replace(/[^\w]+/g, '_')}.${fmt.toLowerCase()}`,
+  words: pages * 270, src: 'From the book file',
+}));
+const byId = id => books.concat(S.imported || []).find(b => b.id == id);
+const allBooks = () => books.concat(S.imported || []);
 const wishlist = [
-  {t:'The Drowned Archive', a:'Ilse Varrow', price:'$14.99', drop:'$9.99 alert set', lib:'2 copies at your library'},
-  {t:'Ardent Relay: Shorts', a:'Rook Delaney', price:'$4.99', drop:'Lowest in 90 days', lib:'Waitlist, about 3 weeks'},
+  {t:'Ardent Relay: Short Transmissions', a:'Rook Delaney', price:'$4.99', alert:'$2.99', note:'Lowest in 90 days', lib:'Available now at your library', c:['#20123a','#5e3b8f','#ffe1a8']},
+  {t:'The Bindery at Winter Market', a:'Juniper Hale', price:'$13.99', alert:'$9.99', note:'Price alert set', lib:'Waitlist, about 3 weeks', c:['#6a1c2c','#b54a5a','#ffe6e0']},
 ];
-const friends = ['Juno Park','Rhea Talmadge','Sam Ostrowski'];
+const friends = [{n:'Juno Park', d:'Linked friend · Pixel 9'}, {n:'Rhea Talmadge', d:'Linked friend · Windows PC'}, {n:'Sam Ostrowski', d:'Linked friend · Web'}];
 const dict = {
-  lantern:['noun','A lamp with a transparent case protecting the flame.','linterna'],
-  cartographer:['noun','A person who draws or produces maps.','cartógrafa'],
-  harbor:['noun','A place on the coast where ships may moor in shelter.','puerto'],
-  ledger:['noun','A book in which accounts or records are kept.','libro mayor'],
-  tide:['noun','The alternate rising and falling of the sea.','marea'],
-  compass:['noun','An instrument showing the direction of magnetic north.','brújula'],
-  brine:['noun','Water strongly saturated with salt.','salmuera'],
-  quay:['noun','A stone or metal platform lying alongside water for loading ships.','muelle'],
-  vellum:['noun','Fine parchment, used for writing or maps.','vitela'],
-  meridian:['noun','A circle of constant longitude passing through a place.','meridiano'],
+  lantern:['noun','A lamp with a transparent case protecting the flame.','linterna'], cartographer:['noun','A person who draws or makes maps.','cartógrafa'],
+  harbor:['noun','A sheltered place on the coast where ships can moor.','puerto'], ledger:['noun','A book in which accounts or records are kept.','libro de registro'],
+  tide:['noun','The regular rising and falling of the sea.','marea'], compass:['noun','An instrument that shows the direction of magnetic north.','brújula'],
+  brine:['noun','Water strongly saturated with salt.','salmuera'], quay:['noun','A platform beside water for loading ships.','muelle'],
+  vellum:['noun','Fine parchment used for writing or maps.','vitela'], meridian:['noun','A line of constant longitude through a place.','meridiano'],
+  cipher:['noun','A secret or disguised way of writing; a code.','cifrado'], archive:['noun','A collection of historical records, or the place they are kept.','archivo'],
 };
-const chapterText = [
+const CH = [
   ['h','Chapter Two: The Moving Streets'],
   'Nobody in Saltmere trusted a map older than a week. The streets shifted with the tide, curling like ribbon around the harbor, and every morning the cartographers climbed the bell tower to measure where the city had wandered overnight.',
   'Wren Ostler had climbed it for six years. She knew which stairs complained, which bells were cracked, and which of the old guild masters would pretend not to see her vellum sheets spread across the landing.',
@@ -58,615 +123,1549 @@ const chapterText = [
   'She did what every good cartographer does when the world refuses to sit still. She took out her compass, wrote the date and the hour in the margin, and began to draw.',
   'The alley bent twice to the left and once, impossibly, upward. At the top was a square she had never seen, paved in green glass, with a fountain that ran in reverse, water climbing out of the basin and back into a stone fish\'s mouth.',
   'Corrin had followed her. He stood at the edge of the glass with his ledger pressed to his chest like a shield. "Write down everything," he said quietly. "Every turn. If the tide takes this square tonight, you are the only record it ever existed."',
-  'So she wrote. She measured the fountain by paces, the arches by the span of her hands, the angle of the light by the meridian line she had memorized as a child. The lantern hummed in her fist, warm as bread.',
+  'So she wrote. She measured the fountain by paces, the arches by the span of her hands, the angle of the light by the meridian line she had learned as a child. The lantern hummed in her fist, warm as bread.',
   'When the bells rang the half hour, the square shivered. The edges of the glass began to fold inward, like a page being turned by a careful hand, and Wren understood that she had perhaps a minute left to finish the map.',
+  'She drew faster. The fountain, the arches, the door she had come through, which was already narrowing into a seam of shadow. Corrin read her the angles aloud, his voice steady, as if he had done this before.',
+  'They ran. The glass folded behind them with a sound like a breath let out, and when Wren looked back from the alley mouth there was only a blank wall, damp with sea air, and a gull watching them with professional disinterest.',
   ['h','Chapter Three: The Ledger of Low Water'],
   'Morning in the archive smelled of dust and seawater. The ledgers were stacked to the ceiling, each one bound in sharkskin and tied with a ribbon whose color marked the year.',
-  'Corrin set a lamp between them and opened the oldest book he owned. Its pages were water-stained in the shape of tides, high marks and low marks running like a coastline across the text.',
+  'Corrin set a lamp between them and opened the oldest book he owned. Its pages were stained in the shape of tides, high marks and low marks running like a coastline across the text.',
   '"Your grandmother\'s road is in here," he said. "Somewhere. She wrote in a cipher only the tide could read."',
+  'Wren laid her new map beside the ledger. The square of green glass, the reversed fountain, the door. On the stained page, faint as a watermark, the same shapes waited, drawn forty years earlier by a hand she knew better than her own.',
+  'She traced the line with one finger. It did not stop at the square. It went on, down through the harbor wall, under the water, toward a place the ledger called only the low archive.',
+  '"That is not a road," Corrin said. "That is a door."',
+  'Outside, the bells began to ring for the turning tide, and the lantern on the table, which no one had lit, began very softly to glow.',
 ];
-const studyVocab = [
-  {w:'meridian', d:'A circle of constant longitude.', b:'The Lantern Cartographer', ok:true},
-  {w:'actuary', d:'A person who compiles and analyses statistics to calculate risk.', b:'A Quiet Number', ok:false},
-  {w:'quay', d:'A platform alongside water for loading ships.', b:'The Lantern Cartographer', ok:false},
-  {w:'heliograph', d:'A signalling device that reflects sunlight with a mirror.', b:'Static Over Ardent', ok:true},
-];
-
 /* ---------- state ---------- */
-const S = {
-  view: 'library', sort: store.get('sort','category'), layout: store.get('layout','shelf'), q: '', mood: null,
-  demo: 'normal',
-  prefs: Object.assign({theme:'system', accent:null, hc:false, curl:true, sound:true, perf:false, eink:false, sync:'webdav', autoImport:true, src:'openlibrary', channel:'stable', kids:false, lock:false, ambience:'off'}, store.get('prefs',{})),
-  r: Object.assign({mode:'paged', fs:19, lh:1.6, font:'Literata', margin:4, theme:'light', spread:true, justify:true}, store.get('reader',{})),
-  hl: store.get('hl', [{book:1, s:5, color:'y', text:'The light did not fall where it should.', note:'Foreshadowing for the gold line?'}]),
-  vocab: store.get('vocab', studyVocab),
-  bm: Object.assign({preset:'stripes', c1:'#1d3b5c', c2:'#f3d27a', text:'Keep going', font:'Playfair Display', hole:true, qr:false, size:'2x6'}, store.get('bm',{})),
-  myBms: store.get('mybms', []),
-  imported: [],
+const D = {
+  lib: {layout:'shelf', sort:'title', dir:1, group:'category', f:{fmt:[], status:[], rating:0, len:[], moods:[], drm:false, audio:false}, sv:'all', q:'', gs:138},
+  prefs: {anim:{lift:true, open:true, turn:'curl', speed:'normal', hover:true}, followMotion:true, perf:false, eink:false, appTheme:'library', accent:null, hc:false,
+    textSize:100, density:'comfortable', spine:'cloth', start:'home', sync:'webdav', autoCheck:'daily', channel:'stable', autoDl:false, lockOn:false, lockKind:'pin',
+    kids:false, voice:'Ava (natural, offline)', ttsSpeed:1, sound:true, metaSrc:'openlibrary', askReplace:true, dupes:true, autoImport:true, notifyShare:true, lang:'English'},
+  r: {layout:'auto', font:'Literata', fs:19, lh:1.6, mx:6, theme:'paper', align:'justify', ps:.9, ls:0, ti:1.4, tap:'sides', vol:true, bionic:false, guide:false, mw:720, bold:false},
+  goal: {type:'minutes', amount:30, days:[0,1,2,3,4,5,6], yearly:24},
+  rem: {on:true, mode:'fixed', times:['21:30'], from:'09:00', to:'21:00', count:2, quietFrom:'23:00', quietTo:'07:00', streak:true, style:'gentle', days:[0,1,2,3,4,5,6]},
 };
-const saveP = () => store.set('prefs', S.prefs);
-const saveR = () => store.set('reader', S.r);
+const clone = o => JSON.parse(JSON.stringify(o));
+const S = {
+  plat: store.get('plat', 'desktop'), theme: store.get('theme', 'system'), demo: 'normal',
+  view: 'home', param: null,
+  lib: Object.assign(clone(D.lib), store.get('lib', {})),
+  prefs: Object.assign(clone(D.prefs), store.get('prefs', {})),
+  r: Object.assign(clone(D.r), store.get('r', {})),
+  goal: Object.assign(clone(D.goal), store.get('goal', {})),
+  rem: Object.assign(clone(D.rem), store.get('rem', {})),
+  hl: store.get('hl', [
+    {id:'h1', book:1, a:58, b:76, color:'y', style:'hl', note:'', at:'Dec 7'},
+    {id:'h2', book:1, a:196, b:213, color:'b', style:'hl', note:'This is the whole book in one line.', at:'Dec 8'},
+    {id:'h3', book:8, a:10, b:30, color:'p', style:'hl', note:'', at:'Nov 30'},
+  ]),
+  bms: store.get('bms', [
+    {id:'b1', book:1, page:3, where:'Chapter 2 · page 3 of 14', note:'Corrin finally speaks', design:'d1', at:'Dec 8'},
+    {id:'b2', book:8, page:211, where:'Part 3 · page 211', note:'', design:'d2', at:'Dec 2'},
+    {id:'b3', book:14, page:61, where:'Chapter 4 · page 61', note:'Robot wakes up', design:'d1', at:'Nov 21'},
+    {id:'b4', book:10, page:18, where:'Starters · page 18', note:'Try this one Friday', design:'d3', at:'Oct 30'},
+  ]),
+  designs: store.get('designs', [
+    {id:'d1', name:'Saltglass', preset:'stripes', c1:'#1c3a5e', c2:'#f3d27a', text:'Keep going', font:'Playfair Display', hole:true, qr:false, size:'2x6', tassel:'#f3d27a'},
+    {id:'d2', name:'Night sky', preset:'stars', c1:'#14141c', c2:'#9ef0ff', text:'Ad astra', font:'Cinzel', hole:true, qr:true, size:'2x6', tassel:'#9ef0ff'},
+    {id:'d3', name:'Bakery', preset:'waves', c1:'#c98a3a', c2:'#fff3e0', text:'Rise', font:'Bebas Neue', hole:false, qr:false, size:'15x6', tassel:'#3b2410'},
+  ]),
+  defDesign: store.get('defDesign', 'd1'),
+  draft: null, imported: [], ink: {},
+};
+const save = (...keys) => keys.forEach(k => store.set(k, S[k]));
+const design = id => S.designs.find(d => d.id === id) || S.designs[0];
+const animOn = k => !S.prefs.perf && !S.prefs.eink && !(S.prefs.followMotion && sysReduced) && (k ? S.prefs.anim[k] : true);
+const turnSpeed = () => ({fast:.2, normal:.34, slow:.55}[S.prefs.anim.speed] || .34);
+const phone = () => app().clientWidth <= 760;
 
-function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 2600); }
-function applyPrefs() {
-  const root = document.documentElement;
-  if (S.prefs.theme === 'system') root.removeAttribute('data-theme'); else root.dataset.theme = S.prefs.theme;
-  root.classList.toggle('hc', S.prefs.hc);
-  document.body.classList.toggle('perf', S.prefs.perf || reduced);
-  if (S.prefs.accent) root.style.setProperty('--acc', S.prefs.accent); else root.style.removeProperty('--acc');
+/* ---------- toasts, overlays, menus ---------- */
+function toast(msg, label, fn) {
+  const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status');
+  t.innerHTML = `<span>${esc(msg)}</span>${label ? `<button>${esc(label)}</button>` : ''}`;
+  if (label) t.querySelector('button').onclick = () => { fn && fn(); t.remove(); };
+  $('#toasts').appendChild(t); setTimeout(() => t.remove(), label ? 5000 : 2800);
 }
-const fx = () => S.prefs.curl && !S.prefs.perf && !S.prefs.eink && !reduced;
+function layer() { return $('#layer'); }
+function sheet(title, body, o = {}) {
+  const ov = document.createElement('div'); ov.className = 'ov';
+  ov.innerHTML = `<div class="scrim"></div><div class="sheet ${o.center ? 'center' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+    <header>${o.back ? `<button class="ib" data-sback aria-label="Back">${ico('chevl')}</button>` : ''}<h2>${esc(title)}</h2>${o.head || ''}<button class="ib" data-sclose aria-label="Close">${ico('x')}</button></header>
+    <div class="body">${body}</div>${o.foot ? `<div class="foot">${o.foot}</div>` : ''}</div>`;
+  layer().appendChild(ov);
+  ov._prev = document.activeElement; ov._onClose = o.onClose;
+  ov.querySelector('.scrim').onclick = () => closeOv(ov);
+  ov.querySelector('[data-sclose]').onclick = () => closeOv(ov);
+  if (o.back) ov.querySelector('[data-sback]').onclick = () => { closeOv(ov); o.back(); };
+  setTimeout(() => { const f = ov.querySelector('[autofocus]') || ov.querySelector('.body button, .body input, .body select'); f && f.focus({preventScroll: true}); }, 40);
+  return ov;
+}
+function closeOv(ov) {
+  ov = ov || $$('#layer > .ov').pop(); if (!ov) return false;
+  ov.remove(); ov._onClose && ov._onClose(); ov._prev && ov._prev.isConnected && ov._prev.focus({preventScroll: true}); return true;
+}
+let menuEl = null;
+function closeMenu() { if (menuEl) { menuEl.remove(); menuEl = null; } }
+function menu(anchor, html, onPick) {
+  closeMenu();
+  const m = document.createElement('div'); m.className = 'menu'; m.setAttribute('role', 'menu'); m.innerHTML = html;
+  app().appendChild(m); menuEl = m;
+  const ar = anchor.getBoundingClientRect(), pr = app().getBoundingClientRect();
+  let left = ar.left - pr.left; if (left + m.offsetWidth > pr.width - 8) left = Math.max(8, ar.right - pr.left - m.offsetWidth);
+  let top = ar.bottom - pr.top + 6; if (top + m.offsetHeight > pr.height - 8) top = Math.max(8, ar.top - pr.top - m.offsetHeight - 6);
+  m.style.left = left + 'px'; m.style.top = top + 'px';
+  m.onclick = e => { const b = e.target.closest('button[data-v]'); if (!b) return; e.stopPropagation(); const keep = onPick(b.dataset.v, b); if (!keep) closeMenu(); };
+  const f = m.querySelector('button'); f && f.focus({preventScroll: true});
+}
+const mItems = (items, cur) => items.map(it => it === '-' ? '<hr>' : typeof it === 'string' ? `<h5>${esc(it)}</h5>` : `<button data-v="${esc(it[0])}" class="${String(cur) === String(it[0]) ? 'on' : ''}" role="menuitem">${it[2] ? ico(it[2], 18) : ''}${esc(it[1])}</button>`).join('');
+const seg = (name, opts, cur, wide) => `<div class="seg ${wide ? 'wide' : ''}" role="group" data-seg="${name}">${opts.map(([v, l, i]) => `<button type="button" data-v="${v}" class="${String(cur) === String(v) ? 'on' : ''}" aria-pressed="${String(cur) === String(v)}">${i ? ico(i, 16) : ''}${l}</button>`).join('')}</div>`;
+const sw = (key, on, label, sub = '', dis = false) => `<label class="row"><span class="grow">${label}${sub ? `<small>${sub}</small>` : ''}</span><input type="checkbox" class="sw" data-sw="${key}" ${on ? 'checked' : ''} ${dis ? 'disabled' : ''}></label>`;
+function getPath(path) { return path.split('.').reduce((o, k) => o && o[k], S); }
+function setPath(path, v) { const ks = path.split('.'); const last = ks.pop(); const o = ks.reduce((o, k) => o[k], S); o[last] = v; save(ks[0]); }
 
-/* ---------- covers, spines ---------- */
-function cover(b, size = 12) {
+/* ---------- covers and spines ---------- */
+function cover(b, extra = '') {
   const [c1, c2, c3] = b.c;
-  return `<div class="cv" style="font-size:${size}px;background:linear-gradient(160deg,${c1},${c2});color:${c3}"><span class="orn" style="background:${c3}"></span><div class="ct">${esc(b.t)}</div><div class="ca">${esc(b.a.toUpperCase())}</div></div>`;
+  return `<div class="cv ${b.fmt === 'CBZ' ? 'comic' : ''} ${extra}" style="background:linear-gradient(160deg,${c1},${c2});color:${c3}"><span class="orn" style="background:${c3}"></span><span class="orn2" style="background:${c3}"></span><div class="ct">${esc(b.t)}</div><div class="ca">${esc(b.a.toUpperCase())}</div></div>`;
 }
-const hash = n => { let x = Math.sin(n * 99.13) * 10000; return x - Math.floor(x); };
+function spineDims(b) { return {w: Math.round(24 + Math.min(1, (b.pages - 100) / 760) * 38), h: Math.round(176 + hash(b.id) * 34)}; }
 function spine(b) {
-  const [c1, c2, c3] = b.c;
-  const w = Math.round(22 + Math.min(1, (b.pages - 100) / 800) * 38);
-  const h = Math.round(168 + hash(b.id) * 40);
-  const mid = b.prog > 0 && b.prog < 1;
+  const [c1, c2, c3] = b.c; const {w, h} = spineDims(b);
+  const mid = b.prog > 0 && b.prog < 1; const d = design(S.defDesign);
+  const style = S.prefs.spine;
+  const bg = style === 'flat' ? c1 : style === 'leather' ? `linear-gradient(90deg,${c1},${c2} 50%,${c1})` : `linear-gradient(90deg,${c1},${c2} 50%,${c1})`;
+  const avail = h * .64 - (w > 34 ? 40 : 0), fs = Math.max(8.5, Math.min(15, w * .44, avail / (b.t.length * (b.sf === 'Bebas Neue' || b.sf === 'Oswald' ? .46 : .58))));
   const sur = b.a.split(' ').pop();
-  const label = `${b.t} by ${b.a}, ${b.pages} pages${mid ? ', ' + Math.round(b.prog * 100) + '% read' : b.prog === 1 ? ', finished' : ''}`;
-  return `<button class="spine" data-id="${b.id}" style="width:${w}px;height:${h}px;background:linear-gradient(90deg,${c1},${c2} 55%,${c1});color:${c3}" aria-label="${esc(label)}" title="${esc(b.t)}">
-    <span class="band1" style="background:${c3}"></span><span class="st">${esc(b.t)}</span><span class="band2" style="background:${c3}"></span><span class="sa">${esc(sur.slice(0,6))}</span>
-    ${mid ? `<span class="bm" style="background:linear-gradient(${S.bm.c1},${S.bm.c2})"></span>` : ''}</button>`;
+  const label = `${b.t} by ${b.a}. ${b.pages} pages${mid ? ', ' + Math.round(b.prog * 100) + '% read' : b.prog === 1 ? ', finished' : ''}`;
+  return `<button class="spine" data-book="${b.id}" style="width:${w}px;height:${h}px;--sp:${bg};--st:${c3};--fo:${c3};--sf:'${b.sf}';--fs:${fs}px;--fw:${b.sf === 'Bebas Neue' || b.sf === 'Oswald' ? 400 : 700}" aria-label="${esc(label)}" title="${esc(b.t)}">
+    <span class="foil"></span><span class="st">${esc(b.t)}</span>${w > 34 ? `<span class="sa">${esc(sur)}</span>` : ''}<span class="mark"></span>
+    ${mid ? `<span class="rib" style="--b1:${d.c1};--b2:${d.c2}"></span>` : ''}</button>`;
 }
-const allBooks = () => books.concat(S.imported);
-function filtered() {
-  const q = S.q.trim().toLowerCase();
-  return allBooks().filter(b => (!q || [b.t, b.a, b.genre, b.series || ''].join(' ').toLowerCase().includes(q))
-    && (!S.mood || (S.mood === 'short' ? b.pages <= 250 : b.moods.includes(S.mood))));
+
+/* ---------- shell ---------- */
+const NAV = [['home','Home','home'],['library','Library','lib'],['bookmarks','Bookmarks','bm'],['stats','Goals & stats','stats'],['study','Study','study'],['prefs','Settings','gear']];
+function shellHTML() {
+  return `<div class="shell"><aside class="side" aria-label="Main">
+      <div class="brand">${logo()}FluidLibrary</div>
+      <nav class="nav" id="nav"></nav>
+      <div class="sidefoot" id="syncfoot"></div>
+    </aside>
+    <header class="top" id="top"></header>
+    <main id="main" tabindex="-1"></main>
+    <nav class="tabs" id="tabs" aria-label="Main"></nav>
+    </div><div id="layer"></div><div id="toasts" aria-live="polite"></div>`;
 }
-function groups(list) {
-  const g = new Map(); const add = (k, b) => { if (!g.has(k)) g.set(k, []); g.get(k).push(b); };
-  if (S.sort === 'category') list.forEach(b => add(b.genre, b));
-  if (S.sort === 'series') { list.filter(b => b.series).sort((x, y) => x.sn - y.sn).forEach(b => add(b.series, b)); list.filter(b => !b.series).forEach(b => add('Standalone', b)); }
-  if (S.sort === 'reading') { list.forEach(b => add(b.prog > 0 && b.prog < 1 ? 'Currently reading' : b.prog === 1 ? 'Finished' : 'Not started', b)); }
-  if (S.sort === 'rating') { list.slice().sort((x, y) => y.rating - x.rating).forEach(b => add(b.rating ? '★'.repeat(b.rating) : 'Unrated', b)); }
-  if (S.sort === 'reading') return ['Currently reading','Not started','Finished'].filter(k => g.has(k)).map(k => [k, g.get(k)]);
-  return [...g];
+function syncFoot() {
+  const m = {normal:['', 'Synced 2 min ago · encrypted'], error:['err', 'Sync paused · tap to fix'], offline:['warn', 'Offline · 3 changes waiting'], loading:['', 'Importing 4 of 12…'], empty:['', 'Synced · encrypted']}[S.demo];
+  return `<span class="dot ${m[0]}"></span><a href="#prefs-sync" style="color:inherit;text-decoration:none">${m[1]}</a>`;
+}
+function navHTML() {
+  const reading = allBooks().filter(b => b.prog > 0 && b.prog < 1).length;
+  const lnk = ([v, l, i], n) => `<a href="#${v}" class="${S.view === v || (v === 'library' && ['book','series','authors'].includes(S.view)) ? 'on' : ''}" ${S.view === v ? 'aria-current="page"' : ''}>${ico(i)}${l}${n != null ? `<span class="n">${n}</span>` : ''}</a>`;
+  return lnk(NAV[0]) + lnk(NAV[1], allBooks().length) + `<a href="#series" class="${S.view === 'series' ? 'on' : ''}" style="padding-left:42px;font-size:14px">Series</a><a href="#authors" class="${S.view === 'authors' ? 'on' : ''}" style="padding-left:42px;font-size:14px">Authors</a>` +
+    lnk(NAV[2], S.bms.length) + lnk(NAV[3]) + lnk(NAV[4]) + `<h4>Shelves</h4>` +
+    [['reading','Currently reading',reading],['cozy','Cozy reads'],['short','Under 3 hours'],['wish','Wishlist',wishlist.length],['shared','Shared with me',1]].map(([k, l, n]) => `<a data-sv="${k}">${ico(k === 'wish' ? 'star' : k === 'shared' ? 'users' : 'bm', 18)}${l}${n != null ? `<span class="n">${n}</span>` : ''}</a>`).join('') + lnk(NAV[5]);
+}
+function tabsHTML() {
+  return [['home','Home','home'],['library','Library','lib'],['bookmarks','Bookmarks','bm'],['stats','Goals','stats'],['prefs','Settings','gear']].map(([v, l, i]) =>
+    `<a href="#${v}" class="${S.view === v || (v === 'library' && ['book','series','authors'].includes(S.view)) || (v === 'stats' && S.view === 'study') ? 'on' : ''}">${ico(i, 22)}${l}</a>`).join('');
+}
+function topHTML(v) {
+  return `${v.back ? `<button class="ib" data-go="${v.back}" aria-label="Back">${ico('chevl')}</button>` : ''}<h1 class="${v.tclass || ''}">${esc(v.title)}</h1><span class="grow"></span>
+    ${v.search !== false ? `<label class="search">${ico('search', 18)}<input id="gq" type="search" placeholder="Search books, authors, notes" value="${esc(S.lib.q)}" aria-label="Search everything"><kbd>Ctrl K</kbd></label>` : ''}
+    ${v.actions || ''}${v.search !== false ? `<button class="ib show-sm" data-act="palette" aria-label="Search">${ico('search')}</button>` : ''}`;
+}
+let views = {};
+function render(keepScroll) {
+  const m = $('#main'); const st = keepScroll ? m.scrollTop : 0;
+  const v = (views[S.view] || views.home)(S.param);
+  $('#nav').innerHTML = navHTML(); $('#tabs').innerHTML = tabsHTML(); $('#syncfoot').innerHTML = syncFoot();
+  $('#top').innerHTML = topHTML(v);
+  m.innerHTML = v.body; m.scrollTop = st;
+  v.after && v.after();
+}
+function route() {
+  const h = location.hash.slice(1) || S.prefs.start;
+  const [v, ...rest] = h.split('-'); const param = rest.join('-') || null;
+  S.view = views[v] ? v : 'home'; S.param = param; closeMenu();
+  while ($('#layer > .ov')) closeOv();
+  if (R.el) closeReader(true);
+  render(); $('#main').focus({preventScroll: true});
+}
+function go(h) { if (location.hash === '#' + h) route(); else location.hash = h; }
+
+/* ---------- mockup strip ---------- */
+function mk() {
+  const b = (g, v, l, cur) => `<button data-mk="${g}" data-v="${v}" class="${cur === v ? 'on' : ''}">${l}</button>`;
+  $('#mkPlat').innerHTML = [['desktop','Desktop (Linux, Windows)'],['web','Web app'],['tablet','Tablet'],['phone','Phone (Android)']].map(([v, l]) => b('plat', v, l, S.plat)).join('');
+  $('#mkTheme').innerHTML = [['system','System'],['light','Light'],['dark','Dark']].map(([v, l]) => b('theme', v, l, S.theme)).join('');
+  $('#mkState').innerHTML = [['normal','Normal'],['empty','Empty library'],['loading','Importing'],['error','Sync error'],['offline','Offline']].map(([v, l]) => b('demo', v, l, S.demo)).join('');
+}
+function applyLook() {
+  const root = document.documentElement;
+  if (S.theme === 'system') root.removeAttribute('data-theme'); else root.dataset.theme = S.theme;
+  document.body.className = (S.plat === 'phone' ? 'phone' : S.plat === 'tablet' ? 'tablet' : '') + (animOn() ? '' : ' noanim') + (S.prefs.anim.hover ? '' : ' nohover');
+  root.classList.toggle('hc', S.prefs.hc);
+  const t = THEMES.find(x => x.id === S.prefs.appTheme) || THEMES[0];
+  root.style.setProperty('--acc', S.prefs.accent || t.acc);
+  root.style.setProperty('--wall', t.wall ? `light-dark(${t.wall[0]},${t.wall[1]})` : '');
+  if (!t.wall) root.style.removeProperty('--wall');
+  root.style.fontSize = ''; app().style.zoom = S.prefs.textSize === 100 ? '' : S.prefs.textSize / 100;
+}
+const THEMES = [
+  {id:'library', n:'Library', acc:'#2f5bea', wall:null, sw:['#2f5bea','#efe9e1','#a87a50']},
+  {id:'ink', n:'Ink', acc:'#111827', wall:['#ececec','#121212'], sw:['#111827','#ececec','#555']},
+  {id:'forest', n:'Reading room', acc:'#1f7a55', wall:['#e7eee6','#101612'], sw:['#1f7a55','#e7eee6','#6d4d2f']},
+  {id:'rose', n:'Rose', acc:'#d6336c', wall:['#f6e9ec','#170f12'], sw:['#d6336c','#f6e9ec','#8a5a63']},
+  {id:'sunset', n:'Sunset', acc:'#e8590c', wall:['#f7ebe1','#17110d'], sw:['#e8590c','#f7ebe1','#9a5b32']},
+  {id:'ocean', n:'Harbor', acc:'#0c7bb3', wall:['#e4eef3','#0d1418'], sw:['#0c7bb3','#e4eef3','#4f6b7a']},
+  {id:'violet', n:'Twilight', acc:'#6741d9', wall:['#ece8f6','#110f18'], sw:['#6741d9','#ece8f6','#5e4e86']},
+  {id:'mono', n:'Paper', acc:'#5c5346', wall:['#f3efe6','#14120f'], sw:['#5c5346','#f3efe6','#b8a98f']},
+  {id:'hcblue', n:'High contrast', acc:'#0039d6', wall:['#ffffff','#000000'], sw:['#0039d6','#ffffff','#000']},
+];
+/* ---------- home ---------- */
+const reading = () => allBooks().filter(b => b.prog > 0 && b.prog < 1).sort((x, y) => (y.last || 0) - (x.last || 0));
+const mini = b => `<button class="mini" data-book="${b.id}" aria-label="${esc(b.t)} by ${esc(b.a)}">${cover(b)}<b>${esc(b.t)}</b><small>${esc(b.a)}</small>${b.prog > 0 && b.prog < 1 ? `<div class="bar"><i style="width:${b.prog * 100}%"></i></div>` : ''}</button>`;
+function ring(p, label, sub) {
+  const r = 40, c = 2 * Math.PI * r;
+  return `<svg class="ring" viewBox="0 0 100 100" role="img" aria-label="${esc(label)}"><circle cx="50" cy="50" r="${r}" fill="none" stroke="var(--bg3)" stroke-width="10"/><circle cx="50" cy="50" r="${r}" fill="none" stroke="var(--acc)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${c * Math.min(1, p)} ${c}" transform="rotate(-90 50 50)"/><text x="50" y="50" text-anchor="middle" font-size="20" font-weight="800" fill="currentColor">${esc(label)}</text><text x="50" y="68" text-anchor="middle" font-size="10" fill="var(--ink2)">${esc(sub)}</text></svg>`;
+}
+const goalText = () => ({minutes:`${S.goal.amount} min a day`, pages:`${S.goal.amount} pages a day`, chapters:`${S.goal.amount} chapter${S.goal.amount > 1 ? 's' : ''} a day`, books:`${S.goal.yearly} books this year`}[S.goal.type]);
+function nextReminder() {
+  const r = S.rem; if (!r.on) return 'Reminders are off';
+  if (r.mode === 'random') return `${r.count} random nudge${r.count > 1 ? 's' : ''} between ${r.from} and ${r.to}`;
+  if (r.mode === 'smart') return 'Around 9:40 PM, when you usually read';
+  return 'Today at ' + r.times.join(', ');
+}
+views.home = () => {
+  if (S.demo === 'empty') return {title: 'Home', body: `<div class="pad">${emptyLibrary()}</div>`};
+  const cur = reading(); const b = cur[0]; const today = 18;
+  const pct = Math.round(b.prog * 100); const left = Math.round(b.pages * (1 - b.prog) * 1.55);
+  const upNext = books.filter(x => x.series && x.prog === 0 && books.some(y => y.series && y.series[0] === x.series[0] && y.series[1] === x.series[1] - 1 && y.prog > 0));
+  return {title: 'Home', body: `<div class="pad">${banners()}
+    <div class="hero">
+      <section class="cont" style="--c1:${b.c[0]};--c2:${b.c[1]};--c3:${b.c[2]}" aria-label="Continue reading">
+        <button data-book="${b.id}" aria-label="Open ${esc(b.t)} details" style="flex:none">${cover(b)}</button>
+        <div style="flex:1;min-width:0"><div class="sm" style="opacity:.85;font-weight:600">Continue reading · Chapter 2</div><h2>${esc(b.t)}</h2><div style="opacity:.9">${esc(b.a)}${b.series ? ` · ${esc(b.series[0])} #${b.series[1]}` : ''}</div>
+          <div class="bar"><i style="width:${pct}%"></i></div><div class="sm" style="opacity:.85">${pct}% · ${fmtMin(left)} left in the book · 6 min left in the chapter</div>
+          <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn" data-read="${b.id}">${ico('book', 18)}Resume</button>${b.audio ? `<button class="btn ghost" data-listen="${b.id}">${ico('head', 18)}Listen</button>` : ''}</div></div>
+      </section>
+      <section class="card goalcard" aria-label="Today's goal">
+        <div class="ringw">${ring(today / S.goal.amount, today + ' min', 'of ' + S.goal.amount)}<div><h3 style="margin:0">Today's goal</h3><div class="muted sm">${esc(goalText())}</div><div style="display:flex;gap:6px;align-items:center;margin-top:6px;font-weight:700">${ico('flame', 18)}12-day streak</div></div></div>
+        <div class="row" style="padding:6px 0;border:0">${ico('bell', 18)}<span class="grow sm">${esc(nextReminder())}</span><button class="btn sm ghost" data-act="reminders">Change</button></div>
+        <div style="display:flex;gap:8px"><button class="btn sm" data-act="goal">Edit goal</button><button class="btn sm ghost" data-go="stats">See stats</button></div>
+      </section>
+    </div>
+    <button class="wrapban" data-act="wrapped">${ico('spark', 30)}<span style="flex:1"><b>Your 2026 Wrapped is ready</b><span style="opacity:.9">19 books, 6,204 pages and the line you highlighted most. Takes about a minute.</span></span>${ico('play', 26)}</button>
+    ${cur.length > 1 ? `<div class="secthead"><h2>Also reading</h2></div><div class="hscroll">${cur.slice(1).map(mini).join('')}</div>` : ''}
+    ${upNext.length ? `<div class="secthead"><h2>Up next in your series</h2></div><div class="hscroll">${upNext.map(mini).join('')}</div>` : ''}
+    <div class="secthead"><h2>Shared with you</h2><span class="grow"></span></div>
+    <div class="card" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div style="width:54px">${cover(byId(12))}</div><div style="flex:1 1 200px"><b>Juno Park shared “Paper Moths”</b><div class="muted sm">DRM-free book file, 14 highlights, 3 notes and her “Pressed flowers” bookmark. Yesterday.</div></div><button class="btn sm pri" data-act="acceptshare">Add to library</button><button class="btn sm ghost" data-act="howshare">How sharing works</button></div>
+    <div class="secthead"><h2>Recently added</h2><span class="grow"></span><a href="#library" class="sm">See all</a></div><div class="hscroll">${allBooks().slice().sort((x, y) => y.added - x.added).slice(0, 8).map(mini).join('')}</div>
+    <div class="secthead"><h2>Because you finished A Quiet Number</h2></div><div class="hscroll">${[5, 8, 7, 16].map(i => mini(byId(i))).join('')}</div>
+  </div>`};
+};
+function banners() {
+  if (S.demo === 'error') return `<div class="banner err" role="alert">${ico('cloud')}<div class="grow"><b>Sync is paused.</b> Your WebDAV server turned down the sign-in 3 minutes ago. Reading, notes and highlights keep working and will sync later.</div><button class="btn sm" data-act="retry">Try again</button><button class="btn sm ghost" data-go="prefs-sync">Sync settings</button></div>`;
+  if (S.demo === 'offline') return `<div class="banner warn">${ico('cloud')}<div class="grow"><b>You're offline.</b> Everything still works. 3 changes are queued and sync when you're back online.</div></div>`;
+  if (S.demo === 'loading') return `<div class="banner">${ico('dl')}<div class="grow"><b>Importing 4 of 12 books</b> from your watched folder ~/Downloads. Reading metadata and covers.<div class="bar" style="margin-top:6px"><i style="width:33%"></i></div></div><button class="btn sm ghost" data-act="cancelimport">Stop</button></div>`;
+  return '';
+}
+function emptyLibrary() {
+  return `<div class="empty"><div class="drop" id="drop">${logo(64)}<h2 style="margin-top:10px">Bring your books in</h2><p class="muted">Drop EPUB, PDF, MOBI, AZW3, CBZ, CBR, FB2, DJVU or TXT files here. They stay on this device, and nothing needs an account.</p>
+    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><label class="btn pri">${ico('plus', 18)}Choose files<input type="file" multiple hidden data-files></label><button class="btn" data-act="import">Watched folder, Calibre or OPDS</button></div></div>
+    <p class="muted sm">Already use FluidLibrary on another device? <a href="#prefs-devices">Link it</a> and your library syncs here.</p></div>`;
 }
 
 /* ---------- library ---------- */
-function viewLibrary() {
-  const sorts = [['category','Category'],['series','Series'],['reading','Currently reading'],['rating','Rating']];
-  const moods = [['cozy','Cozy reads'],['short','Under 3 hours'],['wish','Wishlist']];
-  let body = '';
-  if (S.demo === 'error') body += `<div class="banner err" role="alert"><div class="grow"><b>Sync paused.</b> Your WebDAV server rejected the login 3 minutes ago. Reading and notes keep working offline and will sync later.</div><button class="btn sm" data-act="retry">Retry</button><button class="btn sm ghost" data-go="prefs">Sync settings</button></div>`;
-  if (S.demo === 'loading') body += `<div class="banner"><div class="grow"><b>Importing 4 of 12 books</b> from the watched folder Downloads/Books. Reading metadata and covers.<div class="bar"><i style="width:33%"></i></div></div><button class="btn sm ghost" data-act="cancelimport">Cancel</button></div>`;
-  if (S.demo === 'empty') {
-    body += `<div class="empty"><div class="drop" id="drop"><svg width="72" height="72" viewBox="0 0 24 24" fill="var(--acc)" aria-hidden="true"><path d="M4 4h4v16H4zM10 4h3v16h-3zM15.5 5.2l3-.8 3.6 14.6-3 .8z"/></svg>
-      <h2>Your shelves are empty</h2><p class="muted">Drop EPUB, PDF, MOBI, AZW3, CBZ, CBR or TXT files here. Books stay on this device; nothing needs an account.</p>
-      <div class="chips" style="justify-content:center"><label class="btn pri">Choose files<input type="file" multiple hidden data-act="files"></label><button class="btn" data-act="import">Watched folder, Calibre, OPDS…</button></div></div></div>`;
-    return shell('Library', body);
-  }
-  body += `<div class="chips" role="group" aria-label="Sort shelves">${sorts.map(([k, l]) => `<button class="chip ${S.sort === k && !S.mood ? 'on' : ''}" data-sort="${k}">${l}</button>`).join('')}
-    <span style="width:1px;background:var(--line);margin:0 4px"></span>${moods.map(([k, l]) => `<button class="chip ${S.mood === k ? 'on' : ''}" data-mood="${k}">${l}</button>`).join('')}</div>`;
-  if (S.mood === 'wish') {
-    body += `<div class="cards">${wishlist.map(w => `<div class="card"><h3>${esc(w.t)}</h3><div class="muted">${esc(w.a)}</div><p><b>${w.price}</b> · ${esc(w.drop)}</p><p class="muted">${esc(w.lib)}</p><div class="chips"><a class="btn sm" href="#library" data-act="libby">Borrow with Libby</a><button class="btn sm ghost" data-act="alert">Edit price alert</button></div></div>`).join('')}</div>`;
-    return shell('Library', body);
-  }
-  const list = filtered();
-  if (!list.length) body += `<div class="empty"><h2>No books match “${esc(S.q)}”</h2><p class="muted">Try an author, a series or a genre.</p><button class="btn" data-act="clearq">Clear search</button></div>`;
-  else if (S.layout === 'grid') body += `<div class="grid">${list.map(b => `<button class="tile" data-id="${b.id}" aria-label="${esc(b.t)} by ${esc(b.a)}">${cover(b, 13)}<b>${esc(b.t)}</b><small>${esc(b.a)}</small>${b.prog ? `<div class="bar"><i style="width:${b.prog * 100}%"></i></div>` : ''}</button>`).join('')}</div>`;
-  else body += `<div class="wall"><div class="shelves">${groups(list).map(([k, bs]) => `<section class="shelfrow"><div class="shelfhead">${esc(k)} <small>${bs.length} book${bs.length > 1 ? 's' : ''}</small></div>
-      <div class="shelf" role="list">${S.demo === 'loading' && k === groups(list)[0][0] ? [1,2,3].map(i => `<span class="spine skel" style="width:${28 + i * 6}px;height:${180 + i * 6}px"></span>`).join('') : ''}${bs.map(spine).join('')}</div><div class="plank"></div></section>`).join('')}</div></div>
-      <p class="muted" style="font-size:13px">Tap a spine to pull the book out. Spine color comes from the cover; thicker spines are longer books. A ribbon marks books you're partway through. Arrow keys move along a shelf.</p>`;
-  return shell('Library', body);
+const SORTS = [['title','Title'],['author','Author'],['added','Date added'],['last','Last read'],['prog','Progress'],['rating','Your rating'],['pages','Length'],['year','Year published'],['series','Series order']];
+const GROUPS = [['none','No grouping'],['category','Category'],['series','Series'],['author','Author'],['status','Reading status'],['rating','Rating'],['format','Format'],['letter','First letter'],['year','Year published']];
+const SVIEWS = [['all','All books'],['reading','Currently reading'],['cozy','Cozy reads'],['short','Under 3 hours'],['unread','Not started'],['finished','Finished'],['wish','Wishlist'],['shared','Shared with me']];
+const status = b => b.prog === 1 ? 'Finished' : b.prog > 0 ? 'Reading' : 'Not started';
+const lenBand = b => b.pages <= 250 ? 'Under 3 h' : b.pages <= 500 ? '3 to 8 h' : 'Over 8 h';
+function libList() {
+  const L = S.lib, f = L.f, q = L.q.trim().toLowerCase();
+  let list = allBooks().filter(b => {
+    if (q && ![b.t, b.a, b.genre, b.series ? b.series[0] : '', b.pub, b.isbn, ...b.tags].join(' ').toLowerCase().includes(q)) return false;
+    if (L.sv === 'reading' && status(b) !== 'Reading') return false;
+    if (L.sv === 'cozy' && !b.moods.includes('cozy')) return false;
+    if (L.sv === 'short' && b.pages > 250) return false;
+    if (L.sv === 'unread' && b.prog !== 0) return false;
+    if (L.sv === 'finished' && b.prog !== 1) return false;
+    if (L.sv === 'shared' && b.id !== 12) return false;
+    if (f.fmt.length && !f.fmt.includes(b.fmt)) return false;
+    if (f.status.length && !f.status.includes(status(b))) return false;
+    if (f.rating && b.rating < f.rating) return false;
+    if (f.len.length && !f.len.includes(lenBand(b))) return false;
+    if (f.moods.length && !f.moods.some(m => b.moods.includes(m))) return false;
+    if (f.drm && b.drm) return false;
+    if (f.audio && !b.audio) return false;
+    return true;
+  });
+  const k = L.sort, d = L.dir;
+  const val = b => ({title: b.t.replace(/^(The|A|An) /, ''), author: b.a.split(' ').pop() + b.a, added: +b.added, last: +(b.last || 0), prog: b.prog, rating: b.rating, pages: b.pages, year: b.year, series: (b.series ? b.series[0] + String(b.series[1]).padStart(3, '0') : '~' + b.t)}[k]);
+  list.sort((x, y) => { const a = val(x), c = val(y); return (typeof a === 'string' ? a.localeCompare(c) : a - c) * d; });
+  return list;
 }
-function shell(title, body) {
-  const lib = S.view === 'library';
-  return `<div class="top"><h1>${title}</h1>${lib ? `<label class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/></svg><input id="q" type="search" placeholder="Search title, author, series, genre" value="${esc(S.q)}" aria-label="Search library"></label>
-    <div class="seg" role="group" aria-label="Layout"><button data-layout="shelf" class="${S.layout === 'shelf' ? 'on' : ''}">Shelf</button><button data-layout="grid" class="${S.layout === 'grid' ? 'on' : ''}">Grid</button></div>
-    <button class="btn pri" data-act="import">Add books</button>` : ''}</div>${body}`;
+function libGroups(list) {
+  const g = new Map(), add = (key, b) => { if (!g.has(key)) g.set(key, []); g.get(key).push(b); };
+  const G = S.lib.group;
+  list.forEach(b => add(G === 'none' ? 'All books' : G === 'category' ? b.genre : G === 'series' ? (b.series ? b.series[0] : 'Standalone') : G === 'author' ? b.a : G === 'status' ? status(b) : G === 'rating' ? (b.rating ? '★'.repeat(b.rating) : 'Not rated') : G === 'format' ? b.fmt : G === 'letter' ? b.t.replace(/^(The|A|An) /, '')[0].toUpperCase() : String(b.year), b));
+  let arr = [...g];
+  if (G === 'series') { arr.sort((a, b) => a[0] === 'Standalone' ? 1 : b[0] === 'Standalone' ? -1 : a[0].localeCompare(b[0])); arr.forEach(([, bs]) => bs.sort((x, y) => (x.series ? x.series[1] : 0) - (y.series ? y.series[1] : 0))); }
+  else if (G === 'status') arr.sort((a, b) => ['Reading','Not started','Finished'].indexOf(a[0]) - ['Reading','Not started','Finished'].indexOf(b[0]));
+  else if (G === 'rating') arr.sort((a, b) => b[0].length - a[0].length);
+  else if (G !== 'none') arr.sort((a, b) => a[0].localeCompare(b[0]));
+  return arr;
+}
+const fCount = () => { const f = S.lib.f; return f.fmt.length + f.status.length + (f.rating ? 1 : 0) + f.len.length + f.moods.length + (f.drm ? 1 : 0) + (f.audio ? 1 : 0); };
+function activePills() {
+  const f = S.lib.f, p = [];
+  f.fmt.forEach(v => p.push(['fmt', v, v])); f.status.forEach(v => p.push(['status', v, v])); f.len.forEach(v => p.push(['len', v, v])); f.moods.forEach(v => p.push(['moods', v, v[0].toUpperCase() + v.slice(1)]));
+  if (f.rating) p.push(['rating', f.rating, f.rating + '★ and up']); if (f.drm) p.push(['drm', 1, 'DRM-free']); if (f.audio) p.push(['audio', 1, 'Has audiobook']);
+  if (S.lib.q) p.push(['q', 1, `“${S.lib.q}”`]);
+  return p.length ? `<div class="active-f">${p.map(([k, v, l]) => `<button class="chip on" data-unf="${k}" data-v="${esc(v)}" aria-label="Remove filter ${esc(l)}">${esc(l)}<span class="x">×</span></button>`).join('')}<button class="chip" data-act="clearf">Clear all</button></div>` : '';
+}
+views.library = () => {
+  const L = S.lib;
+  if (S.demo === 'empty') return {title: 'Library', body: `<div class="pad">${emptyLibrary()}</div>`};
+  const sortL = SORTS.find(s => s[0] === L.sort)[1], dirL = L.sort === 'title' || L.sort === 'author' ? (L.dir > 0 ? 'A–Z' : 'Z–A') : (L.dir > 0 ? 'low to high' : 'high to low');
+  const tool = `<div class="ltool">${seg('layout', [['shelf','<span class="lbl">Shelf</span>','shelf'],['grid','<span class="lbl">Grid</span>','grid'],['list','<span class="lbl">List</span>','list']], L.layout)}
+    <button class="btn sm ghost" data-act="sortmenu" aria-haspopup="menu">${ico('sort', 18)}<span class="lbl">${esc(sortL)} · ${dirL}</span></button>
+    ${L.layout !== 'list' ? `<button class="btn sm ghost" data-act="groupmenu" aria-haspopup="menu">${ico('layers', 18)}<span class="lbl">${L.group === 'none' ? 'No grouping' : 'By ' + GROUPS.find(g => g[0] === L.group)[1].toLowerCase()}</span></button>` : ''}
+    <button class="btn sm ${fCount() ? 'pri' : 'ghost'}" data-act="filters">${ico('filter', 18)}<span class="lbl">Filters</span>${fCount() ? ` ${fCount()}` : ''}</button>
+    <span class="grow"></span>${L.layout === 'grid' ? `<input type="range" min="96" max="200" value="${L.gs}" data-gs aria-label="Cover size" style="width:110px" class="hide-sm">` : ''}
+    <button class="btn sm pri" data-act="import">${ico('plus', 18)}<span class="lbl">Add books</span></button></div>`;
+  const svRow = `<div class="views" role="group" aria-label="Shelves">${SVIEWS.map(([k, l]) => `<button class="chip ${L.sv === k ? 'on' : ''}" data-sv="${k}">${l}</button>`).join('')}<button class="chip" data-act="newshelf">${ico('plus', 16)}New shelf</button></div>`;
+  if (L.sv === 'wish') return {title: 'Library', body: tool + svRow + `<div class="pad"><div class="cards">${wishlist.map((w, i) => `<div class="card" style="display:flex;gap:14px"><div style="width:70px;flex:none">${cover({t:w.t, a:w.a, c:w.c, fmt:'EPUB'})}</div><div style="flex:1"><b>${esc(w.t)}</b><div class="muted sm">${esc(w.a)}</div><div style="margin:8px 0"><b>${w.price}</b> <span class="pill acc">Alert at ${w.alert}</span></div><div class="sm muted">${esc(w.note)} · ${esc(w.lib)}</div><div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"><button class="btn sm" data-act="libby">Borrow with Libby</button><button class="btn sm ghost" data-act="pricealert">Price alert</button></div></div></div>`).join('')}</div><p class="muted sm" style="margin-top:14px">Prices come from stores you pick in Settings › Library. FluidLibrary only links to them.</p></div>`};
+  const list = libList();
+  let body = tool + svRow + activePills() + (S.demo !== 'normal' ? `<div class="pad" style="padding-bottom:0">${banners()}</div>` : '');
+  if (!list.length) body += `<div class="empty"><h2>No books match</h2><p class="muted">Try fewer filters or a different search.</p><button class="btn" data-act="clearf">Clear filters</button></div>`;
+  else if (L.layout === 'grid') body += libGroups(list).map(([k, bs]) => `${S.lib.group !== 'none' ? `<div class="secthead" style="margin:18px clamp(14px,3cqw,32px) 0"><h2>${esc(k)}</h2><span class="muted sm">${bs.length}</span></div>` : ''}<div class="grid" style="--gs:${L.gs}px">${bs.map(tile).join('')}</div>`).join('');
+  else if (L.layout === 'list') body += `<div class="listwrap"><table class="ltab"><thead><tr>${[['title','Title'],['author','Author'],['series','Series'],['prog','Progress'],['rating','Rating'],['pages','Length'],['added','Added']].map(([k, l]) => `<th data-sortcol="${k}" aria-sort="${L.sort === k ? (L.dir > 0 ? 'ascending' : 'descending') : 'none'}" class="${['series','added','pages'].includes(k) ? 'hide-sm' : ''}">${l}${L.sort === k ? (L.dir > 0 ? ' ↑' : ' ↓') : ''}</th>`).join('')}<th class="hide-sm">Format</th></tr></thead><tbody>
+      ${list.map(b => `<tr data-book="${b.id}" tabindex="0"><td><div style="display:flex;gap:10px;align-items:center"><span style="width:32px;flex:none">${cover(b)}</span><b>${esc(b.t)}</b></div></td><td>${esc(b.a)}</td><td class="hide-sm">${b.series ? `${esc(b.series[0])} #${b.series[1]}` : '<span class="muted">·</span>'}</td><td style="min-width:80px"><div class="bar"><i style="width:${b.prog * 100}%"></i></div><small class="muted">${status(b)}</small></td><td>${b.rating ? '★'.repeat(b.rating) : '<span class="muted">·</span>'}</td><td class="hide-sm">${b.pages} p</td><td class="hide-sm">${b.added.toLocaleDateString('en-US', {month:'short', day:'numeric'})}</td><td class="hide-sm"><span class="pill">${b.fmt}</span></td></tr>`).join('')}</tbody></table></div>`;
+  else body += `<div class="wall"><div class="shelves">${libGroups(list).map(([k, bs]) => `<section class="shelfrow" aria-label="${esc(k)}"><div class="shelfhead">${esc(k)} <small>${bs.length}</small></div><div class="shelf" role="list">${S.demo === 'loading' && k === libGroups(list)[0][0] ? [1, 2, 3].map(i => `<span class="spine skel" style="width:${26 + i * 6}px;height:${184 + i * 6}px"></span>`).join('') : ''}${bs.map(spine).join('')}</div><div class="plank"></div></section>`).join('')}</div></div>
+    <p class="muted sm" style="margin:0 clamp(14px,3cqw,32px) 20px">Spines use each cover's colors, and longer books have thicker spines. A ribbon in your bookmark design sticks out of books you're partway through. Tap a spine to lift it out. For very big libraries, Grid and List load faster.</p>`;
+  return {title: 'Library', actions: `<button class="ib hide-sm" data-act="select" aria-label="Select books">${ico('check')}</button>`, body};
+};
+const tile = b => `<button class="tile" data-book="${b.id}" aria-label="${esc(b.t)} by ${esc(b.a)}"><div class="cvw">${cover(b)}${b.prog === 1 ? `<span class="badge pill ok">${ico('check', 12)}Read</span>` : ''}</div><b>${esc(b.t)}</b><small>${esc(b.a)}</small>${b.prog > 0 && b.prog < 1 ? `<div class="bar"><i style="width:${b.prog * 100}%"></i></div>` : ''}</button>`;
+function filtersSheet() {
+  const f = S.lib.f;
+  const chipset = (k, opts) => `<div class="chips">${opts.map(v => { const val = Array.isArray(v) ? v[0] : v, l = Array.isArray(v) ? v[1] : v; return `<button class="chip ${f[k].includes(val) ? 'on' : ''}" data-f="${k}" data-v="${val}">${l}</button>`; }).join('')}</div>`;
+  const ov = sheet('Filters', `<div class="fgrp"><h4>Format</h4>${chipset('fmt', ['EPUB','PDF','MOBI','AZW3','CBZ','TXT'])}</div>
+    <div class="fgrp"><h4>Reading status</h4>${chipset('status', ['Not started','Reading','Finished'])}</div>
+    <div class="fgrp"><h4>Your rating</h4>${seg('frating', [[0,'Any'],[3,'3★+'],[4,'4★+'],[5,'5★']], f.rating, true)}</div>
+    <div class="fgrp"><h4>Length</h4>${chipset('len', ['Under 3 h','3 to 8 h','Over 8 h'])}</div>
+    <div class="fgrp"><h4>Mood</h4>${chipset('moods', [['cozy','Cozy'],['adventure','Adventure'],['twisty','Twisty'],['epic','Epic'],['short','Quick read']])}</div>
+    ${sw('lib.f.drm', f.drm, 'DRM-free only', 'Books you can share in full')}${sw('lib.f.audio', f.audio, 'Has a paired audiobook')}
+    <div class="fgrp"><h4>Language</h4><select aria-label="Language"><option>Any language</option><option>English</option><option>Spanish</option></select></div>`,
+    {foot: `<button class="btn ghost" data-act="clearf">Clear all</button><button class="btn pri" data-sclose2>Show ${libList().length} books</button>`});
+  ov.querySelector('[data-sclose2]').onclick = () => closeOv(ov);
+  return ov;
+}
+function refreshFilters() { const ov = $$('#layer > .ov').pop(); if (ov) { closeOv(ov); } render(true); filtersSheet(); }
+
+/* ---------- series & authors ---------- */
+views.series = () => {
+  const m = new Map(); allBooks().filter(b => b.series).forEach(b => { if (!m.has(b.series[0])) m.set(b.series[0], []); m.get(b.series[0]).push(b); });
+  return {title: 'Series', back: 'library', body: `<div class="pad"><div class="cards">${[...m].map(([n, bs]) => { bs.sort((a, b) => a.series[1] - b.series[1]); const done = bs.filter(b => b.prog === 1).length, rd = bs.find(b => b.prog > 0 && b.prog < 1);
+    return `<div class="card"><div style="display:flex;gap:6px;margin-bottom:12px">${bs.map(b => `<button style="width:62px" data-book="${b.id}" aria-label="${esc(b.t)}">${cover(b)}</button>`).join('')}</div><h3>${esc(n)}</h3><div class="muted sm">${esc(bs[0].a)} · ${bs.length} books · ${done} finished</div>${rd ? `<div class="sm" style="margin-top:6px">Reading #${rd.series[1]}, ${Math.round(rd.prog * 100)}%</div>` : ''}</div>`; }).join('')}</div></div>`};
+};
+views.authors = () => {
+  const m = new Map(); allBooks().forEach(b => { if (!m.has(b.a)) m.set(b.a, []); m.get(b.a).push(b); });
+  return {title: 'Authors', back: 'library', body: `<div class="pad"><div class="cards">${[...m].sort((a, b) => a[0].split(' ').pop().localeCompare(b[0].split(' ').pop())).map(([a, bs]) => `<button class="card" data-author="${esc(a)}" style="text-align:left;display:flex;gap:14px;align-items:center"><span style="width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,${bs[0].c[0]},${bs[0].c[1]});color:${bs[0].c[2]};display:grid;place-items:center;font-weight:800;flex:none">${esc(a.split(' ').map(x => x[0]).join(''))}</span><span><b>${esc(a)}</b><br><span class="muted sm">${bs.length} book${bs.length > 1 ? 's' : ''} · ${[...new Set(bs.map(b => b.genre))].join(', ')}</span></span></button>`).join('')}</div></div>`};
+};
+/* ---------- book page ---------- */
+const sessions = b => b.prog ? [['Today', 18, 'Phone'], ['Yesterday', 42, 'Desktop'], ['Dec 6', 25, 'Tablet'], ['Dec 4', 61, 'Desktop']].slice(0, b.prog === 1 ? 4 : 3) : [];
+function seriesOf(b) { return b.series ? allBooks().filter(x => x.series && x.series[0] === b.series[0]).sort((x, y) => x.series[1] - y.series[1]) : []; }
+function progLine(b) {
+  if (b.prog === 1) return `Finished on ${b.last.toLocaleDateString('en-US', {month:'long', day:'numeric'})} · read once`;
+  if (!b.prog) return `Not started · about ${fmtMin(b.pages * 1.55)} to read`;
+  return `${Math.round(b.prog * 100)}% · page ${Math.round(b.pages * b.prog)} of ${b.pages} · ${fmtMin(b.pages * (1 - b.prog) * 1.55)} left · last read today on your phone`;
+}
+views.book = id => {
+  const b = byId(id); if (!b) return views.library();
+  const ser = seriesOf(b), by = allBooks().filter(x => x.a === b.a && x.id !== b.id), sim = allBooks().filter(x => x.genre === b.genre && x.a !== b.a).concat(allBooks().filter(x => x.moods.some(m => b.moods.includes(m)) && x.genre !== b.genre && x.id !== b.id)).slice(0, 8);
+  const hls = S.hl.filter(h => h.book === b.id), bms = S.bms.filter(x => x.book === b.id);
+  const fact = (l, v) => `<div class="fact"><small>${l}</small><b title="${esc(v)}">${esc(v)}</b></div>`;
+  const st = status(b);
+  return {title: b.t, tclass: 'hide-sm', back: 'library', search: false,
+    actions: `<button class="ib" data-share="${b.id}" aria-label="Share">${ico('share')}</button><button class="ib" data-edit="${b.id}" aria-label="Edit details">${ico('edit')}</button><button class="ib" data-act="bookmore" data-id="${b.id}" aria-label="More">${ico('more')}</button>`,
+    body: `<div class="bk">
+    <div><div class="cvbox">${cover(b)}</div>
+      <div class="acts"><button class="btn pri lg" data-read="${b.id}">${ico('book', 18)}${b.prog > 0 && b.prog < 1 ? 'Continue' : b.prog === 1 ? 'Read again' : 'Start reading'}</button>${b.audio ? `<button class="btn lg" data-listen="${b.id}" aria-label="Listen">${ico('head', 18)}<span class="hide-sm">Listen</span></button>` : ''}</div>
+      <div class="acts" style="margin-top:8px"><button class="btn sm ghost" data-share="${b.id}">${ico('share', 16)}Share</button><button class="btn sm ghost" data-edit="${b.id}">${ico('edit', 16)}Edit details</button><button class="btn sm ghost" data-act="bookdesign" data-id="${b.id}">${ico('bm', 16)}Bookmark style</button></div></div>
+    <div>
+      <div class="head">${b.series ? `<a class="pill acc" href="#series" style="text-decoration:none">${esc(b.series[0])} · book ${b.series[1]} of ${ser.length}</a>` : `<span class="pill">${esc(b.genre)}</span>`}
+      <h1 style="margin-top:10px">${esc(b.t)}</h1><div class="by">by <a data-author="${esc(b.a)}">${esc(b.a)}</a></div>
+      <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:6px"><span class="stars" role="group" aria-label="Your rating">${[1,2,3,4,5].map(i => `<button data-rate="${i}" data-id="${b.id}" aria-label="Rate ${i} star${i > 1 ? 's' : ''}">${i <= b.rating ? '★' : '☆'}</button>`).join('')}</span>
+        <button class="btn sm ghost" data-act="statusmenu" data-id="${b.id}">${ico(st === 'Finished' ? 'check' : 'book', 16)}${st}${ico('chevd', 14)}</button></div></div>
+      <div style="margin-top:14px"><div class="bar" style="height:7px"><i style="width:${b.prog * 100}%"></i></div><div class="sm muted" style="margin-top:6px">${progLine(b)}</div></div>
+      <div class="facts">${fact('Format', b.fmt + ' · ' + b.size)}${fact('Length', b.pages + ' pages')}${fact('Reading time', fmtMin(b.pages * 1.55))}${fact('Published', b.year + ' · ' + b.pub)}${fact('Language', b.lang)}${fact('Sharing', b.drm ? 'DRM: notes only' : 'DRM-free')}${fact('Added', b.added.toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'}))}${b.audio ? fact('Audiobook', 'Paired · 11 h 20 min') : fact('Audiobook', 'None paired')}</div>
+      <h2>About this book</h2><p class="blurb">${esc(b.blurb)}</p>
+      <div class="sm muted" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${esc(b.src)}<button class="btn sm ghost" data-edit="${b.id}">Edit</button><button class="btn sm ghost" data-act="isbn" data-id="${b.id}">Look up by ISBN</button></div>
+      <div class="tags" style="margin-top:12px">${b.tags.map(t => `<span class="pill">${esc(t)}</span>`).join('')}<button class="pill" data-edit="${b.id}" style="cursor:pointer">${ico('plus', 12)}Tag</button></div>
+      ${ser.length ? `<div class="secthead"><h2>${esc(b.series[0])}</h2><span class="muted sm">${ser.length} books · reading order</span></div><div class="series">${ser.map(x => `<button class="it ${x.id === b.id ? 'cur' : ''}" data-book="${x.id}"><span class="num">${x.series[1]}</span>${cover(x)}<span style="flex:1;min-width:0"><b>${esc(x.t)}</b><br><span class="muted sm">${x.year} · ${x.pages} pages</span></span>${x.prog === 1 ? '<span class="pill ok">Read</span>' : x.prog > 0 ? `<span class="pill acc">${Math.round(x.prog * 100)}%</span>` : x.id === b.id ? '' : ser.some(y => y.series[1] === x.series[1] - 1 && y.prog > 0) ? '<span class="pill">Up next</span>' : ''}</button>`).join('')}</div>` : ''}
+      <div class="secthead"><h2>Your notes</h2><span class="muted sm">${hls.length} highlight${hls.length !== 1 ? 's' : ''} · ${bms.length} bookmark${bms.length !== 1 ? 's' : ''}</span><span class="grow"></span>${hls.length ? `<button class="btn sm ghost" data-act="exportmd" data-id="${b.id}">Export Markdown</button>` : ''}</div>
+      ${hls.length ? hls.slice(0, 3).map(h => `<div class="hlq" style="border-color:${{y:'#f5c400',g:'#3ca460',b:'#3d82f0',p:'#e8508f'}[h.color]}">${esc(hlText(h))}${h.note ? `<small>Note: ${esc(h.note)}</small>` : ''}</div>`).join('') : '<p class="muted">Highlights, notes and drawings you make while reading show up here.</p>'}
+      ${bms.length ? `<div class="bmlist" style="margin-top:10px">${bms.map(bmItem).join('')}</div>` : ''}
+      ${by.length ? `<div class="secthead"><h2>More by ${esc(b.a)}</h2></div><div class="hscroll">${by.map(mini).join('')}</div>` : ''}
+      <div class="secthead"><h2>Similar books</h2></div><div class="hscroll">${sim.map(mini).join('')}</div>
+      <div class="secthead"><h2>Details</h2></div>
+      <dl class="meta"><dt>Title</dt><dd>${esc(b.t)}</dd><dt>Author</dt><dd>${esc(b.a)}</dd><dt>Series</dt><dd>${b.series ? esc(b.series[0]) + ', book ' + b.series[1] : '·'}</dd><dt>Publisher</dt><dd>${esc(b.pub)}, ${b.year}</dd><dt>ISBN</dt><dd>${b.isbn}</dd><dt>Language</dt><dd>${b.lang}</dd><dt>Pages and words</dt><dd>${b.pages} pages · about ${b.words.toLocaleString()} words</dd><dt>File</dt><dd>${b.fmt}, ${b.size} · ${esc(b.path)}</dd><dt>DRM</dt><dd>${b.drm ? 'Protected: only notes and bookmarks can be shared' : 'None: the full book can be shared'}</dd><dt>Identifiers</dt><dd>Calibre #${200 + b.id} · Open Library OL${9000 + b.id}W</dd></dl>
+      ${sessions(b).length ? `<div class="secthead"><h2>Reading history</h2></div><div class="card" style="padding:4px 16px">${sessions(b).map(([d, m, dev]) => `<div class="row"><span class="grow">${d}<small>${dev}</small></span><b>${m} min</b></div>`).join('')}</div>` : ''}
+    </div></div>`};
+};
+const hlText = h => { const w = words(); return w.slice(h.a, h.b + 1).join(' '); };
+let _words = null;
+function words() { if (!_words) _words = CH.filter(p => !Array.isArray(p)).join(' ').split(/\s+/); return _words; }
+function bmItem(m) {
+  const b = byId(m.book), d = design(m.design);
+  return `<button class="bmitem" data-gobm="${m.id}">${bmSvg(d, 60, 180)}<span style="width:44px;flex:none">${cover(b)}</span><span style="flex:1;min-width:0"><b>${esc(b.t)}</b><br><span class="sm muted">${esc(m.where)} · ${esc(m.at)}</span>${m.note ? `<br><span class="sm">${esc(m.note)}</span>` : ''}</span>${ico('chevr', 18)}</button>`;
 }
 
-/* ---------- pull-out stage ---------- */
-let stageBook = null;
-function backFace(b) {
-  const by = allBooks().filter(x => x.a === b.a && x.id !== b.id);
-  const sim = allBooks().filter(x => x.genre === b.genre && x.a !== b.a);
-  const pct = Math.round((b.prog || 0) * 100);
-  return `<div class="back"><h3>${esc(b.t)}</h3><div class="muted">${esc(b.a)}${b.series ? ` · ${esc(b.series)} #${b.sn}` : ''} · ${b.fmt}${b.drm ? ' · DRM' : ''}</div>
-    <div class="stars" role="group" aria-label="Your rating">${[1,2,3,4,5].map(i => `<button class="icon" style="width:28px;height:28px;color:inherit" data-rate="${i}" aria-label="${i} star${i > 1 ? 's' : ''}">${i <= b.rating ? '★' : '☆'}</button>`).join('')}</div>
-    <div class="bar"><i style="width:${pct}%"></i></div><small class="muted">${b.prog === 1 ? 'Finished' : b.prog ? pct + '% read · about ' + Math.round(b.pages * (1 - b.prog) * 1.6 / 60) + ' h left' : 'Not started · about ' + Math.round(b.pages * 1.6 / 60) + ' h'}</small>
-    <p class="blurb" id="blurb">${esc(b.blurb)}</p><small class="muted">Blurb from the book file. <button class="btn sm ghost" data-act="editblurb">Edit</button><button class="btn sm ghost" data-act="isbn">Look up by ISBN</button></small>
-    ${by.length ? `<h3 style="margin-top:10px;font-size:13px">More by ${esc(b.a)}</h3><div class="minis">${by.map(x => `<button class="tile" data-mini="${x.id}" aria-label="${esc(x.t)}">${cover(x, 6)}</button>`).join('')}</div>` : ''}
-    ${sim.length ? `<h3 style="margin-top:10px;font-size:13px">Similar ${esc(b.genre.toLowerCase())}</h3><div class="minis">${sim.slice(0, 5).map(x => `<button class="tile" data-mini="${x.id}" aria-label="${esc(x.t)}">${cover(x, 6)}</button>`).join('')}</div>` : ''}</div>`;
+/* ---------- lift: spine to book page ---------- */
+function flyEl(b, W, H, D) {
+  const f = document.createElement('div'); f.className = 'fly';
+  f.style.cssText = `width:${W}px;height:${H}px;--w:${W}px;--d:${D}px`;
+  f.innerHTML = `<div class="f front">${cover(b)}</div><div class="f sp" style="background:linear-gradient(90deg,${b.c[0]},${b.c[1]},${b.c[0]})"></div><div class="f pg"></div>`;
+  app().appendChild(f); return f;
 }
-function openStage(b, fromEl) {
-  stageBook = b;
-  const st = $('#stage'); st.hidden = false;
-  const H = Math.min(430, innerHeight * .58), W = H * .66, D = Math.max(18, Math.min(56, b.pages / 14));
-  const sr = fromEl ? fromEl.getBoundingClientRect() : {left: innerWidth / 2, top: innerHeight / 2, width: D, height: H * .5};
-  st.innerHTML = `<p class="hint">Tap the cover to open · Flip for the back · Swipe down or press Esc to put it back</p>
-    <div class="book3d" id="b3d" tabindex="0" role="button" aria-label="${esc(b.t)}. Press Enter to open." style="--w:${W}px;--h:${H}px;--d:${D}px;width:${W}px;height:${H}px;--endp:${b.c[0]}">
-      <div class="firstpage"><p style="text-align:center;margin-top:30%"><b>${esc(b.t)}</b><br><i>${esc(b.a)}</i></p></div>
-      <div class="hinge"><div class="face">${cover(b, 17)}</div><div class="face endp"></div></div>
-      <div class="face back">${backFace(b)}</div>
-      <div class="face spinef" style="background:linear-gradient(90deg,${b.c[0]},${b.c[1]},${b.c[0]});color:${b.c[2]};display:grid;place-items:center"><span style="writing-mode:vertical-rl;transform:rotate(180deg);font-weight:800;font-size:12px">${esc(b.t)}</span></div>
-      <div class="face pages"></div></div>
-    <div class="stagebar"><button class="btn pri" data-st="open">Open</button><button class="btn" data-st="flip">Flip over</button><button class="btn" data-st="share">Share</button><button class="btn" data-st="back">Put back</button></div>`;
-  const el = $('#b3d');
-  const target = () => { el.style.left = (innerWidth / 2 - W / 2) + 'px'; el.style.top = (innerHeight / 2 - H / 2 - 20) + 'px'; };
-  el.style.left = (sr.left + sr.width / 2 - W / 2) + 'px'; el.style.top = (sr.top + sr.height / 2 - H / 2) + 'px';
-  const fromTile = fromEl && fromEl.classList.contains('tile');
-  el.style.transform = fromTile ? `scale(${(sr.width / W).toFixed(3)})` : `scale(${(sr.height / H).toFixed(3)}) rotateY(90deg)`;
-  el.dataset.side = 'front';
-  requestAnimationFrame(() => requestAnimationFrame(() => { st.classList.add('in'); target(); el.style.transform = 'rotateY(-8deg)'; el.focus({preventScroll: true}); }));
-  el._sr = sr;
+const pose = (x, y, ry, s, extra = '') => `translate(${x}px,${y}px) ${extra} rotateY(${ry}deg) scale(${s})`;
+function openBook(id, from) {
+  const b = byId(id);
+  if (!from || !from.classList.contains('spine') || !animOn('lift')) return go('book-' + id);
+  const pr = app().getBoundingClientRect(), sr = from.getBoundingClientRect();
+  const W = phone() ? 150 : 300, H = W * 1.5, D = Math.max(14, Math.min(46, b.pages / 14)) * (W / 300);
+  const cx = sr.left - pr.left + sr.width / 2 - W / 2, cy = sr.top - pr.top + sr.height / 2 - H / 2, s0 = sr.height / H;
+  const f = flyEl(b, W, H, D); from.classList.add('lift');
+  const k = turnSpeed() / .34;
+  const a1 = f.animate([{transform: pose(cx, cy, 90, s0)}, {transform: pose(cx, cy - 46, 55, s0 * 1.15, 'translateZ(60px)')}], {duration: 260 * k, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'forwards'});
+  let started = false;
+  const fin = () => { if (!f.isConnected) return; f.remove(); const t = $('.bk .cvbox .cv'); if (t) t.style.visibility = ''; };
+  setTimeout(() => { a1.onfinish && a1.onfinish(); setTimeout(fin, 560 * k + 400); }, 260 * k + 300);
+  a1.onfinish = () => {
+    if (started) return; started = true;
+    go('book-' + id);
+    requestAnimationFrame(() => {
+      const t = $('.bk .cvbox .cv'); if (!t) { f.remove(); return; }
+      const tr = t.getBoundingClientRect(); t.style.visibility = 'hidden';
+      const tx = tr.left - pr.left + tr.width / 2 - W / 2, ty = tr.top - pr.top + tr.height / 2 - H / 2, ts = tr.width / W;
+      const a2 = f.animate([{transform: pose(cx, cy - 46, 55, s0 * 1.15, 'translateZ(60px)')}, {transform: pose((cx + tx) / 2, (cy + ty) / 2 - 40, 18, (s0 + ts) / 1.6, 'translateZ(120px)'), offset: .55}, {transform: pose(tx, ty, 0, ts)}], {duration: 560 * k, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards'});
+      a2.onfinish = () => { t.style.visibility = ''; f.remove(); };
+    });
+  };
 }
-function flip() { const el = $('#b3d'); if (!el) return; const back = el.dataset.side !== 'back'; el.dataset.side = back ? 'back' : 'front'; el.style.transform = back ? 'rotateY(180deg)' : 'rotateY(-8deg)'; }
-function putBack() {
-  const st = $('#stage'), el = $('#b3d'); if (!el) return;
-  const sp = $(`.spine[data-id="${stageBook.id}"]`); const sr = sp ? sp.getBoundingClientRect() : el._sr;
-  const H = el.offsetHeight, W = el.offsetWidth;
-  el.style.left = (sr.left + sr.width / 2 - W / 2) + 'px'; el.style.top = (sr.top + sr.height / 2 - H / 2) + 'px';
-  el.style.transform = `scale(${(sr.height / H).toFixed(3)}) rotateY(90deg)`; st.classList.remove('in');
-  setTimeout(() => { st.hidden = true; st.innerHTML = ''; sp && sp.focus({preventScroll: true}); }, fx() ? 600 : 0);
-}
-function openFromStage() {
-  const el = $('#b3d'), b = stageBook;
-  if (el.dataset.side === 'back') { flip(); return; }
-  if (!fx()) { closeStage(); openReader(b); return; }
-  el.style.transform = `translateX(${el.offsetWidth / 2}px) rotateY(0deg) scale(1.05)`; el.classList.add('open');
-  setTimeout(() => { closeStage(); openReader(b); }, 950);
-}
-function closeStage() { const st = $('#stage'); st.hidden = true; st.classList.remove('in'); st.innerHTML = ''; }
 
+/* ---------- open: cover to full-size open book to reader ---------- */
+function openRead(id, from, opts = {}) {
+  const b = byId(id);
+  if (!animOn('open') || !from) return openReader(b, opts);
+  const pr = app().getBoundingClientRect(), sr = from.getBoundingClientRect();
+  const aw = pr.width, ah = pr.height, ph = aw <= 760;
+  let H = ah * .84, W = H * .66; if (!ph && W * 2 > aw * .94) { W = aw * .47; H = W / .66; } if (ph) { W = Math.min(aw * .78, W); H = W / .66; }
+  const op = document.createElement('div'); op.className = 'opener';
+  const first = CH.slice(0, 3).map(p => Array.isArray(p) ? `<h3 style="margin:0 0 10px;font-size:${W / 16}px">${esc(p[1])}</h3>` : `<p style="margin:0 0 8px;font-size:${W / 28}px;text-align:justify;line-height:1.55">${esc(p)}</p>`).join('');
+  op.innerHTML = `<div class="ob" style="width:${W}px;height:${H}px"><div class="pages" style="align-content:start;text-align:left;padding:9% 10%">${first}</div><span class="edge"></span><div class="hinge" style="--endp:${b.c[0]}"><div class="f">${cover(b)}</div><div class="f endp"></div></div></div>`;
+  app().appendChild(op);
+  const ob = op.querySelector('.ob'), hinge = op.querySelector('.hinge');
+  const k = turnSpeed() / .34;
+  const x0 = sr.left - pr.left + sr.width / 2 - W / 2, y0 = sr.top - pr.top + sr.height / 2 - H / 2, s0 = sr.width / W;
+  const xc = aw / 2 - W / 2, yc = ah / 2 - H / 2;
+  const xo = ph ? xc + W * .02 : xc + W / 2, so = ph ? Math.max(aw / W, ah / H) * 1.02 : 1.04;
+  requestAnimationFrame(() => op.classList.add('dim'));
+  const a1 = ob.animate([{transform: `translate(${x0}px,${y0}px) scale(${s0})`}, {transform: `translate(${xc}px,${yc}px) rotateY(-14deg) rotateX(4deg) scale(1)`, offset: .75}, {transform: `translate(${xc}px,${yc}px) rotateY(-6deg) scale(1)`}], {duration: 520 * k, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards'});
+  let phase = 0;
+  const step2 = () => {
+    if (phase) return; phase = 1;
+    hinge.animate([{transform: 'rotateY(0)'}, {transform: 'rotateY(-180deg)'}], {duration: 760 * k, easing: 'cubic-bezier(.45,.05,.25,1)', fill: 'forwards'});
+    const a2 = ob.animate([{transform: `translate(${xc}px,${yc}px) rotateY(-6deg) scale(1)`}, {transform: `translate(${xo}px,${yc}px) rotateY(0) scale(1)`, offset: .7}, {transform: `translate(${xo}px,${yc}px) scale(${so})`}], {duration: 980 * k, easing: 'cubic-bezier(.45,.05,.25,1)', fill: 'forwards'});
+    a2.onfinish = done; setTimeout(done, 980 * k + 400);
+  };
+  const done = () => { if (phase === 2) return; phase = 2; openReader(b, opts); R.el.animate([{opacity: 0}, {opacity: 1}], {duration: 220, easing: 'ease-out'}); setTimeout(() => op.remove(), 230); };
+  a1.onfinish = step2; setTimeout(step2, 520 * k + 300);
+}
+
+/* ---------- edit details ---------- */
+function editSheet(id) {
+  const b = byId(id);
+  const ov = sheet('Edit details', `<div style="display:flex;gap:14px;align-items:flex-end;margin:10px 0 6px"><div style="width:90px">${cover(b)}</div><div style="display:grid;gap:6px"><label class="btn sm">${ico('edit', 16)}Choose image<input type="file" accept="image/*" hidden data-coverpick></label><button class="btn sm ghost" data-act="covers" data-id="${b.id}">Find covers online</button></div></div>
+    <div style="display:grid;gap:12px;margin-top:12px">
+    <label class="fld"><span>Title</span><input type="text" id="e-t" value="${esc(b.t)}"></label>
+    <label class="fld"><span>Author</span><input type="text" id="e-a" value="${esc(b.a)}"></label>
+    <div style="display:grid;grid-template-columns:1fr 90px;gap:10px"><label class="fld"><span>Series</span><input type="text" id="e-s" value="${esc(b.series ? b.series[0] : '')}" placeholder="Not in a series"></label><label class="fld"><span>Number</span><input type="number" id="e-n" value="${b.series ? b.series[1] : ''}"></label></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><label class="fld"><span>Publisher</span><input type="text" value="${esc(b.pub)}"></label><label class="fld"><span>Year</span><input type="number" value="${b.year}"></label></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><label class="fld"><span>ISBN</span><input type="text" value="${b.isbn}"></label><label class="fld"><span>Language</span><input type="text" value="${b.lang}"></label></div>
+    <label class="fld"><span>Category</span><input type="text" id="e-g" value="${esc(b.genre)}"></label>
+    <label class="fld"><span>Tags, separated by commas</span><input type="text" id="e-tags" value="${esc(b.tags.join(', '))}"></label>
+    <label class="fld"><span>Blurb</span><textarea id="e-bl" rows="6">${esc(b.blurb)}</textarea></label>
+    <div class="row" style="border:0">${ico('globe')}<span class="grow">Fill in blanks from Open Library<small>You'll see every change first. Anything you wrote stays unless you tick it.</small></span><button class="btn sm" data-act="fetchmeta" data-id="${b.id}">Look up</button></div></div>`,
+    {foot: `<button class="btn ghost" data-sclose3>Cancel</button><button class="btn pri" data-savemeta="${b.id}">Save</button>`});
+  ov.querySelector('[data-sclose3]').onclick = () => closeOv(ov);
+}
+function fetchMeta(id) {
+  const b = byId(id);
+  sheet('Found on Open Library', `<p class="muted sm">ISBN ${b.isbn}. Tick what to replace. Fields you edited yourself start unticked.</p>
+    ${[['Blurb', b.blurb.slice(0, 70) + '…', 'A cartographer\'s apprentice inherits a lantern that reveals roads not yet built…', b.src === 'Written by you'], ['Cover', 'Current cover', 'Higher resolution cover (1600 × 2400)', false], ['Subjects', b.tags.join(', '), 'Maps, Harbors, Coming of age', false], ['Published', String(b.year), b.year + ' (first edition)', false]].map(([f, a, c, mine]) => `<label class="row" style="align-items:flex-start"><input type="checkbox" ${mine ? '' : 'checked'} style="margin-top:4px;width:18px;height:18px"><span class="grow"><b>${f}</b>${mine ? ' <span class="pill warn">You wrote this</span>' : ''}<small>Now: ${esc(a)}</small><small>New: ${esc(c)}</small></span></label>`).join('')}`,
+    {center: true, foot: `<button class="btn ghost" data-sclose4>Keep everything</button><button class="btn pri" data-act="applymeta">Replace ticked</button>`}).querySelector('[data-sclose4]').onclick = () => closeOv();
+}
+
+/* ---------- sharing ---------- */
+function qrSvg(seed) {
+  let s = '';
+  for (let y = 0; y < 25; y++) for (let x = 0; x < 25; x++) {
+    const fin = (x < 7 && y < 7) || (x > 17 && y < 7) || (x < 7 && y > 17);
+    const fx = x > 17 ? x - 18 : x, fy = y > 17 ? y - 18 : y;
+    const on = fin ? (fx === 0 || fy === 0 || fx === 6 || fy === 6 || (fx > 1 && fx < 5 && fy > 1 && fy < 5)) : hash(x * 31 + y * 7 + seed) > .52;
+    if (on) s += `<rect x="${x}" y="${y}" width="1" height="1"/>`;
+  }
+  return `<svg class="qr" viewBox="0 0 25 25" fill="#000" role="img" aria-label="Share code">${s}</svg>`;
+}
+function shareSheet(id) {
+  const b = byId(id), n = S.hl.filter(h => h.book === b.id).length;
+  const ov = sheet('Share “' + b.t + '”', `<div style="display:flex;gap:14px;align-items:center;margin:8px 0 4px"><div style="width:56px">${cover(b)}</div><div><b>${esc(b.t)}</b><div class="muted sm">${b.fmt} · ${b.size} · ${b.drm ? 'DRM protected' : 'DRM-free'}</div></div></div>
+    ${b.drm ? `<div class="banner warn" style="margin-top:10px">${ico('lock')}<div class="grow sm">This book has DRM, so the file can't be passed on. Your friend gets your notes, highlights and bookmarks, which attach to their own copy when they have one.</div></div>` : ''}
+    <div class="group" style="margin-top:10px"><h3>What to include</h3>
+      ${sw('x.file', !b.drm, 'The book file', b.drm ? 'Not possible for DRM books' : b.size + ', DRM-free', b.drm)}
+      ${sw('x.meta', true, 'Details, cover and blurb', 'Including edits you made')}${sw('x.rate', true, 'Your rating and tags')}
+      ${sw('x.hl', true, 'Highlights and notes', n + ' items')}${sw('x.ink', true, 'Drawings in the margins')}${sw('x.bm', true, 'Your bookmark design', design(S.defDesign).name)}${sw('x.pos', false, 'Where you are in the book', 'Off by default')}</div>
+    <div class="group"><h3>Send to</h3>${friends.map(f => `<div class="devrow"><span class="ic">${ico('user')}</span><span class="grow" style="flex:1"><b>${esc(f.n)}</b><br><span class="muted sm">${esc(f.d)}</span></span><button class="btn sm pri" data-sendto="${esc(f.n)}">Send</button></div>`).join('')}</div>
+    <div class="group"><h3>Or share a code</h3><div style="display:flex;gap:16px;align-items:center;padding:10px 0;flex-wrap:wrap">${qrSvg(b.id)}<div style="flex:1 1 180px" class="sm"><b>fluidlibrary://share?k=7QX…</b><p class="muted">Scan in FluidLibrary on any device, or send the link. Encrypted end to end; it expires in 24 hours and works once.</p><button class="btn sm" data-act="copylink">Copy link</button></div></div></div>
+    <p class="sm"><a href="#" data-act="howshare">How sharing works</a></p>`);
+  return ov;
+}
+function howShare() {
+  sheet('How sharing works', `<div class="flowpic"><div><b>1</b>Pick a book and what to include</div><div><b>2</b>Send to a linked friend or share a code</div><div><b>3</b>It's encrypted on your device</div><div><b>4</b>They tap Add, and it lands with your notes</div></div>
+    <div class="steps">
+      <div><span><b>Choose what goes with it.</b> The file, its details and blurb, your rating and tags, highlights and notes, drawings, and your bookmark design. Each one has its own switch.</span></div>
+      <div><span><b>Send it the way you like.</b> To friends you've linked (on the same network, over Tailscale, or through your own FluidLibrary server), as a QR code, or as a one-time link. There's no FluidLibrary cloud in the middle.</span></div>
+      <div><span><b>Only DRM-free books go in full.</b> For DRM books and store purchases, only your notes and bookmarks are sent. They attach to your friend's own copy, matched by ISBN or title.</span></div>
+      <div><span><b>Private by design.</b> Everything is encrypted end to end, the link works once and expires in 24 hours, and you can see and revoke what you've shared in Settings › Sharing.</span></div>
+      <div><span><b>Their copy is theirs.</b> Your friend's highlights stay separate from yours. Shared notes show with your name, and they can hide them.</span></div></div>`, {center: true});
+}
 /* ---------- reader ---------- */
-const R = {}; // live reader state
-function renderText(bionic) {
-  let si = 0;
-  return chapterText.map(p => {
+const R = {el: null};
+const RTHEMES = [['paper','#fbf8f1','#29251f','Paper'],['white','#fff','#111','White'],['sepia','#f3e7cf','#47361f','Sepia'],['gray','#d9d9d6','#222','Gray'],['dark','#1a1a1c','#dcd7cd','Dark'],['black','#000','#c9c4ba','Black'],['eink','#fff','#000','E-ink']];
+const FONTS = [['Literata','Literata'],['Georgia','Georgia'],['Libre Baskerville','Baskerville'],['Atkinson Hyperlegible','Atkinson (dyslexia-friendly)'],['Inter','Inter (sans)'],['Oswald','Condensed']];
+function textHTML() {
+  let si = 0, wi = 0;
+  return CH.map(p => {
     if (Array.isArray(p)) return `<h2>${esc(p[1])}</h2>`;
     const sents = p.match(/[^.!?]+[.!?]+["”]?\s*|[^.!?]+$/g) || [p];
     return '<p>' + sents.map(s => `<span class="s" data-s="${si++}">` + s.trim().split(/\s+/).map(w => {
-      const inner = bionic ? `<b>${esc(w.slice(0, Math.ceil(w.length / 2)))}</b>${esc(w.slice(Math.ceil(w.length / 2)))}` : esc(w);
-      return `<span class="w">${inner}</span>`;
+      const inner = S.r.bionic ? `<b>${esc(w.slice(0, Math.ceil(w.length / 2)))}</b>${esc(w.slice(Math.ceil(w.length / 2)))}` : esc(w);
+      return `<span class="w" data-i="${wi++}">${inner}</span>`;
     }).join(' ') + '</span>').join(' ') + '</p>';
   }).join('');
 }
-const icons = {
-  back:'<path d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z"/>', aa:'<path d="M3 19 8 5h2l5 14h-2.2l-1.2-3.5H6.4L5.2 19zm4-5.5h4l-2-5.8zM17.5 19c-1.6 0-2.7-1-2.7-2.4 0-1.6 1.3-2.5 3.6-2.5h1.4v-.4c0-.8-.5-1.3-1.5-1.3-.8 0-1.4.3-1.7 1l-1.5-.7c.5-1.2 1.7-1.9 3.3-1.9 2.1 0 3.3 1.1 3.3 3V19h-1.8v-.9c-.5.6-1.4.9-2.4.9zm.5-1.4c1 0 1.8-.6 1.8-1.5v-.6h-1.3c-1.2 0-1.8.4-1.8 1 0 .7.5 1.1 1.3 1.1z"/>',
-  tts:'<path d="M3 9h4l5-4v14l-5-4H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/>',
-  focus:'<path d="M3 3h6v2H5v4H3zm12 0h6v6h-2V5h-4zM3 15h2v4h4v2H3zm16 0h2v6h-6v-2h4zM12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6z"/>',
-  notes:'<path d="M5 3h14v18l-7-4-7 4zm2 2v12.3l5-2.8 5 2.8V5z"/>', share:'<path d="M18 16a3 3 0 0 0-2.2 1l-7-4a3 3 0 0 0 0-2l7-4A3 3 0 1 0 15 5l-7 4a3 3 0 1 0 0 6l7 4A3 3 0 1 0 18 16z"/>',
-  more:'<path d="M12 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4zm0 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4zm0 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/>', bm:'<path d="M6 3h12v18l-6-4-6 4z"/>',
-};
-const ib = (k, label, act) => `<button class="icon" data-r="${act}" aria-label="${label}" title="${label}"><svg viewBox="0 0 24 24">${icons[k]}</svg></button>`;
-function openReader(b) {
-  Object.assign(R, {b, page: 0, pages: 1, tts: null, focus: null, bionic: false, side: false, draw: false, auto: null});
-  const el = document.createElement('div'); el.id = 'reader'; el.className = 'reader'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Reading ' + b.t);
-  document.body.appendChild(el); R.el = el; renderReader();
-  if (b.prog > 0 && b.prog < 1) setTimeout(() => toast('Resumed where you left off, 2 min ago on your phone'), 400);
+function openReader(b, opts = {}) {
+  closeReader(true);
+  Object.assign(R, {b, page: 0, pages: 1, panel: null, ptab: 'display', tts: null, focus: null, side: false, pen: null, auto: 0, cpage: 0, cmode: 'page', cdir: 'rtl', immersive: false, anchor: null});
+  if (b.prog > 0 && b.prog < 1) R.resume = true;
+  const el = document.createElement('div'); el.className = 'reader'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Reading ' + b.t);
+  app().appendChild(el); R.el = el;
+  buildReader();
+  if (R.resume) { R.anchor = 120; setTimeout(() => toast('Picked up where you left off on your phone, 2 min ago'), 300); }
+  if (opts.listen) { R.ptab = 'listen'; R.panel = true; startTTS(); buildReader(); }
 }
-function renderReader() {
+function closeReader(silent) {
+  if (!R.el) return;
+  stopTTS(); clearInterval(R.autoH); clearTimeout(R.rsvpH); R.el.remove(); R.el = null;
+  if (!silent) { render(true); }
+}
+function readerClasses() {
+  const t = S.prefs.eink ? 'eink' : S.r.theme;
+  return `reader t-${t} ${R.immersive ? 'immersive' : ''} ${animOn() ? '' : 'noanim'}`;
+}
+function buildReader() {
   const b = R.b, el = R.el, r = S.r, comic = b.fmt === 'CBZ';
-  el.className = `reader ${S.prefs.eink ? 'eink' : r.theme}`;
-  el.style.setProperty('--fs', r.fs + 'px'); el.style.setProperty('--lh', r.lh); el.style.setProperty('--rf', `'${r.font}'`);
-  el.innerHTML = `<div class="rbar">${ib('back','Back to library','close')}<span class="t">${esc(b.t)}${comic ? ' · ' + (R.rtl === false ? 'Left to right' : 'Right to left') : ' · Chapter 2'}</span>
-    ${comic ? `<button class="btn sm ghost" data-r="rtl">${R.rtl === false ? 'LTR' : 'RTL'}</button>` : ib('aa','Text and layout','aa') + ib('tts','Read aloud','tts') + ib('focus','Focus modes','focus')}
-    ${ib('bm','Add bookmark','bm')}${comic ? '' : ib('notes','Highlights and notes','notes')}${ib('share','Share book','share')}${ib('more','More','more')}</div>
-    ${R.tts ? ttsBar() : ''}
-    <div class="rbody" id="rbody">${comic ? comicPage() : R.side ? sideBySide() : `<div class="pagearea" id="pa" style="inset:8px ${r.margin}vw"><div class="flow ${r.mode === 'scroll' ? 'scroll' : ''} ${R.bionic ? 'bionic' : ''}" id="flow" style="text-align:${r.justify ? 'justify' : 'left'}">${renderText(R.bionic)}</div>${R.focus === 'guide' ? '<div class="guide" id="guide"></div>' : ''}</div>
-      ${r.mode === 'paged' ? '<button class="navzone l" data-r="prev" aria-label="Previous page"></button><button class="navzone r" data-r="next" aria-label="Next page"></button>' : ''}`}
-      ${R.draw ? '<canvas class="ink" id="ink"></canvas>' : ''}</div>
-    <div class="rfoot"><span id="rpos">${comic ? 'Page ' + ((R.cpage || 0) + 1) + ' of 24 · tap a panel to zoom' : 'Chapter 2 · 6 min left in chapter'}</span><div class="bar"><i id="rprog" style="width:${Math.round((b.prog || 0) * 100)}%"></i></div><span id="rpg"></span></div>`;
-  if (!comic && !R.side) { requestAnimationFrame(layoutPages); applyHl(); }
-  if (R.draw) setupInk();
+  if (R.el.querySelector('#flow')) R.anchor = anchorWord();
+  el.className = readerClasses();
+  Object.entries({'--fs': r.fs + 'px', '--lh': r.lh, '--rf': `'${r.font}'`, '--mx': r.mx + '%', '--ta': r.align, '--ps': r.ps + 'em', '--ls': r.ls + 'em', '--ti': r.ti + 'em', '--mw': r.mw + 'px'}).forEach(([k, v]) => el.style.setProperty(k, v));
+  const marked = S.bms.some(m => m.book === b.id && m.page === R.page);
+  el.innerHTML = `<div class="rtop"><button class="ib" data-r="close" aria-label="Close book">${ico('chevl')}</button><button class="ib" data-r="toc" aria-label="Contents">${ico('toc')}</button>
+      <div class="t"><b>${esc(b.t)}</b><small>${comic ? 'Volume 1 · ' + (R.cdir === 'rtl' ? 'right to left' : R.cdir === 'ltr' ? 'left to right' : 'vertical scroll') : 'Chapter 2 · The Moving Streets'}</small></div>
+      <button class="ib" data-r="search" aria-label="Search in book">${ico('search')}</button><button class="ib" data-r="bm" aria-label="${marked ? 'Remove bookmark' : 'Bookmark this page'}" aria-pressed="${marked}" style="${marked ? 'color:var(--acc)' : ''}">${marked ? `<svg class="i" viewBox="0 0 24 24" style="fill:currentColor">${P.bm}</svg>` : ico('bm')}</button><button class="ib" data-r="more" aria-label="More">${ico('more')}</button></div>
+    <div class="rbody" id="rbody">${bodyHTML()}</div>
+    <div class="rbot">${R.tts ? playerHTML() : ''}<div class="scrub"><span id="rpg">${comic ? 'Page ' + (R.cpage + 1) + ' of 24' : ''}</span><input type="range" id="rscrub" min="0" max="100" value="0" aria-label="Position in book"><span id="rleft"></span></div>
+      <div class="qs">${[['display','Display','aa'],['mode','Read mode','layers'],['listen','Listen','head'],['notes','Notes','notes'],['pen','Pen','pen'],['full','Focus','expand']].map(([k, l, i]) => `<button class="qb ${(k === 'pen' && R.pen) || (R.panel && R.ptab === k) ? 'on' : ''}" data-q="${k}" aria-label="${l}">${ico(i, 20)}${l}</button>`).join('')}</div></div>
+    ${R.panel ? panelHTML() : ''}`;
+  if (!comic && !R.side) requestAnimationFrame(() => { layoutPages(); applyHl(); });
+  if (R.pen) setupInk();
+  bindReader();
 }
+function bodyHTML() {
+  const b = R.b, r = S.r;
+  if (b.fmt === 'CBZ') return comicHTML();
+  if (R.side) return sideHTML();
+  const scroll = r.layout === 'scroll';
+  return `<div class="pagearea" id="pa"><div class="flow ${scroll ? 'scroll' : ''} ${r.bionic ? 'bionic' : ''}" id="flow" style="${r.bold ? 'font-weight:600' : ''}">${textHTML()}</div>${R.focus === 'guide' ? '<div class="guide" id="guide" style="top:35%"></div>' : ''}</div>
+    ${!scroll ? `<button class="tapnav l" data-r="prev" aria-label="Previous page" tabindex="-1"></button><button class="tapnav r" data-r="next" aria-label="Next page" tabindex="-1"></button>` : ''}
+    ${R.pen ? `<button class="edgebtn l" data-r="prev" aria-label="Previous page">${ico('chevl')}</button><button class="edgebtn r" data-r="next" aria-label="Next page">${ico('chevr')}</button><canvas class="ink pass" id="ink"></canvas>${penHTML()}` : '<canvas class="ink pass" id="ink"></canvas>'}`;
+}
+function sideHTML() {
+  const ps = CH.filter(p => !Array.isArray(p));
+  return `<div class="side2"><div><h3>The Lantern Cartographer · English</h3>${ps.slice(0, 9).map(p => `<p>${esc(p)}</p>`).join('')}</div><div><h3>Second pane · pick a book or translation <button class="btn sm ghost" data-act="pick2" style="margin-left:6px">Change</button></h3>${ps.slice(9, 18).map(p => `<p>${esc(p)}</p>`).join('')}<p class="muted" style="font-family:Inter;font-size:13px">Scrolling is linked so both panes stay at the same place. Turn it off in Read mode.</p></div></div>`;
+}
+
+/* layout */
+function step() { return R.W + R.gap; }
+function spread() { const r = S.r; return r.layout === 'spread' || (r.layout === 'auto' && R.W > 860); }
 function layoutPages() {
-  const pa = $('#pa'), fl = $('#flow'); if (!pa || !fl) return;
-  if (S.r.mode === 'scroll') { fl.style.columnWidth = ''; fl.style.width = ''; fl.style.transform = ''; $('#rpg').textContent = 'Scroll'; fl.onscroll = () => { const p = fl.scrollTop / (fl.scrollHeight - fl.clientHeight || 1); $('#rprog').style.width = Math.round(p * 100) + '%'; $('#rpos').textContent = `Chapter 2 · ${Math.max(1, Math.round(6 * (1 - p)))} min left in chapter`; }; return; }
-  const W = pa.clientWidth, gap = 48, spread = S.r.spread && W > 860;
-  R.W = W; R.gap = gap;
-  fl.style.width = W + 'px'; fl.style.columnGap = gap + 'px'; fl.style.columnWidth = (spread ? (W - gap) / 2 : W) + 'px';
-  R.pages = Math.max(1, Math.round((fl.scrollWidth + gap) / (W + gap)));
-  goPage(Math.min(R.page, R.pages - 1), 0);
-}
-function goPage(p, dir) {
-  const fl = $('#flow'); if (!fl) return;
-  p = Math.max(0, Math.min(R.pages - 1, p));
-  if (p === R.page && dir) { toast(dir > 0 ? 'End of the chapter sample' : 'Start of the chapter'); return; }
-  if (dir && fx()) {
-    const lf = document.createElement('div'); const full = !(S.r.spread && R.W > 860);
-    lf.className = `leaf ${dir < 0 ? 'l goback' : 'go'} ${full ? 'full' : ''}`; $('#rbody').appendChild(lf);
-    setTimeout(() => lf.remove(), 520);
-    if (S.prefs.sound) R.flipCount = (R.flipCount || 0) + 1;
+  const pa = $('#pa', R.el), fl = $('#flow', R.el); if (!pa || !fl) return;
+  if (S.r.layout === 'scroll') {
+    fl.style.columnWidth = ''; fl.style.width = ''; fl.style.transform = '';
+    if (R.anchor != null) { const w = $(`.w[data-i="${R.anchor}"]`, fl); if (w) fl.scrollTop = w.offsetTop - 20; }
+    const upd = () => { const p = fl.scrollTop / Math.max(1, fl.scrollHeight - fl.clientHeight); posUI(p); };
+    fl.onscroll = upd; upd(); return;
   }
-  R.page = p;
-  fl.style.transform = `translateX(${-p * (R.W + R.gap)}px)`;
-  if (S.prefs.eink || !fx()) fl.style.transition = 'none';
-  const pct = (p + 1) / R.pages;
-  $('#rpg').textContent = `${p + 1} / ${R.pages}`; $('#rprog').style.width = Math.round(pct * 100) + '%';
-  $('#rpos').textContent = `Chapter 2 · ${Math.max(1, Math.round(6 * (1 - pct)))} min left in chapter`;
+  const W = pa.clientWidth, gap = Math.max(32, W * .06); R.W = W; R.gap = gap;
+  fl.style.width = W + 'px'; fl.style.columnGap = gap + 'px'; fl.style.columnWidth = (spread() ? (W - gap) / 2 : W) + 'px';
+  R.pages = Math.max(1, Math.round((fl.scrollWidth + gap) / step()));
+  if (R.anchor != null) { const w = $(`.w[data-i="${R.anchor}"]`, fl); if (w) R.page = Math.floor(w.offsetLeft / step()); R.anchor = null; }
+  setPage(Math.min(R.page, R.pages - 1));
+  drawInk();
 }
-function applyHl() { S.hl.filter(h => h.book === R.b.id).forEach(h => { const s = $(`.s[data-s="${h.s}"]`, R.el); if (s) { s.classList.add('hl-' + h.color); if (h.note) s.title = 'Note: ' + h.note; } }); }
-function sideBySide() {
-  const p = chapterText.filter(x => !Array.isArray(x)).slice(0, 6);
-  return `<div class="pagearea"><div class="side2"><div><h3>English (original)</h3>${p.map(x => `<p>${esc(x)}</p>`).join('')}</div><div><h3>Second pane: The Long Way Down the Map</h3><p>Pick any second book or a translation for this pane. Scrolling can be linked so both stay at the same place.</p>${chapterText.slice(9, 13).map(x => `<p>${esc(x)}</p>`).join('')}</div></div></div>`;
+function anchorWord() {
+  const fl = $('#flow', R.el); if (!fl) return null;
+  const ws = $$('.w', fl);
+  if (S.r.layout === 'scroll') { const w = ws.find(w => w.offsetTop >= fl.scrollTop); return w ? +w.dataset.i : null; }
+  if (!R.W) return null; const w = ws.find(w => Math.floor(w.offsetLeft / step()) >= R.page); return w ? +w.dataset.i : null;
 }
-function comicPage() {
-  const pg = R.cpage || 0;
-  const scenes = [['#ffd27a','#d63a2f','Orchard at dawn'],['#9fd3ff','#2f6bd6','Robot wakes'],['#f7e3c1','#7a5528','Rust on the gate'],['#c8f2c0','#2e7a2f','First blossom'],['#ffcfd8','#a3324a','Storm coming']];
-  const panels = scenes.map((s, i) => `<button class="panel ${i === 2 ? 'big' : ''}" data-panel="${i}" aria-label="Panel ${i + 1}: ${s[2]}" style="background:linear-gradient(160deg,${s[0]},#fff)"><span class="n">${i + 1}</span><svg viewBox="0 0 100 60" preserveAspectRatio="xMidYMid slice" width="100%" height="100%"><circle cx="${30 + i * 9}" cy="30" r="14" fill="${s[1]}" opacity=".8"/><rect x="55" y="${20 + i * 3}" width="28" height="30" rx="3" fill="#333" opacity=".6"/><path d="M0 52 Q50 ${40 - i * 2} 100 52 V60 H0z" fill="${s[1]}" opacity=".4"/></svg></button>`).join('');
-  return `<div class="comic"><div class="cpage ${R.rtl === false ? '' : 'rtl'}" aria-label="Page ${pg + 1}">${panels}</div></div>
-    <button class="navzone l" data-r="cprev" aria-label="Previous page"></button><button class="navzone r" data-r="cnext" aria-label="Next page"></button>`;
+function setPage(p) {
+  const fl = $('#flow', R.el); if (!fl) return;
+  R.page = p; fl.style.transition = 'none'; fl.style.transform = `translateX(${-p * step()}px)`;
+  posUI(R.pages > 1 ? p / (R.pages - 1) : 0);
+}
+function posUI(frac) {
+  const total = 14, cur = R.b.fmt === 'CBZ' ? R.cpage + 1 : S.r.layout === 'scroll' ? Math.max(1, Math.round(frac * total)) : R.page + 1;
+  const n = S.r.layout === 'scroll' ? total : R.pages;
+  const pg = $('#rpg', R.el), lf = $('#rleft', R.el), sc = $('#rscrub', R.el); if (!pg) return;
+  if (R.b.fmt !== 'CBZ') pg.textContent = `Page ${cur} of ${n}${spread() && S.r.layout !== 'scroll' ? ' (spread)' : ''}`;
+  lf.textContent = `${Math.max(1, Math.round(6 * (1 - frac)))} min left in chapter · ${Math.round(30 + frac * 14)}%`;
+  sc.value = Math.round(frac * 100);
+  const bmb = $('[data-r="bm"]', R.el); if (bmb) { const on = S.bms.some(m => m.book === R.b.id && m.page === R.page); bmb.style.color = on ? 'var(--acc)' : ''; bmb.innerHTML = on ? `<svg class="i" viewBox="0 0 24 24" style="fill:currentColor">${P.bm}</svg>` : ico('bm'); bmb.setAttribute('aria-pressed', on); ribbonUI(on); }
+}
+
+/* page turns */
+function turn(dir) {
+  if (R.b.fmt === 'CBZ') return comicTurn(dir);
+  if (S.r.layout === 'scroll') { const fl = $('#flow', R.el); fl.scrollBy({top: dir * fl.clientHeight * .9, behavior: animOn() ? 'smooth' : 'auto'}); return; }
+  const np = R.page + dir;
+  if (np < 0 || np >= R.pages) { toast(dir > 0 ? 'That\'s the end of this sample chapter' : 'This is the start of the chapter'); return; }
+  const style = !animOn() ? 'none' : S.prefs.anim.turn, dur = turnSpeed() * 1000;
+  const pa = $('#pa', R.el), fl = $('#flow', R.el), body = $('#rbody', R.el);
+  if (style === 'curl') curl(dir, np, dur * 1.25, pa, fl, body);
+  else if (style === 'slide') { fl.style.transition = `transform ${dur}ms cubic-bezier(.25,.8,.25,1)`; fl.style.transform = `translateX(${-np * step()}px)`; R.page = np; posUI(R.pages > 1 ? np / (R.pages - 1) : 0); }
+  else if (style === 'vertical') { setPage(np); fl.animate([{transform: `translateX(${-np * step()}px) translateY(${dir * 60}px)`, opacity: .2}, {transform: `translateX(${-np * step()}px) translateY(0)`, opacity: 1}], {duration: dur, easing: 'cubic-bezier(.2,.8,.2,1)'}); }
+  else if (style === 'fade') { setPage(np); fl.animate([{opacity: 0}, {opacity: 1}], {duration: dur * .8, easing: 'ease-out'}); }
+  else setPage(np);
+  drawInk();
+  if (S.prefs.sound && style === 'curl') R.flips = (R.flips || 0) + 1;
+}
+function pageClone(fl, page, offset, w) {
+  const c = fl.cloneNode(true); c.removeAttribute('id'); c.style.transition = 'none'; c.style.position = 'absolute'; c.style.top = '0'; c.style.left = '0';
+  c.style.transform = `translateX(${-page * step() - offset}px)`; c.style.width = R.W + 'px';
+  const box = document.createElement('div'); box.style.cssText = `position:absolute;inset:0;overflow:hidden`; box.appendChild(c); return box;
+}
+function curl(dir, np, dur, pa, fl, body) {
+  const sp = spread(), half = (R.W - R.gap) / 2, pageW = sp ? half : R.W;
+  const L = pa.offsetLeft, T = pa.offsetTop, H = pa.clientHeight;
+  const leaf = document.createElement('div'); leaf.className = 'leaf';
+  const right = sp ? L + half + R.gap : L;
+  const fwd = dir > 0;
+  leaf.style.cssText = `left:${fwd ? right : (sp ? L : L)}px;top:${T}px;width:${pageW}px;height:${H}px;transform-origin:${fwd ? 'left' : (sp ? 'right' : 'left')} center`;
+  const front = document.createElement('div'), back = document.createElement('div');
+  [front, back].forEach(f => { f.style.cssText = 'position:absolute;inset:0;backface-visibility:hidden;background:var(--pg);overflow:hidden'; });
+  back.style.transform = 'rotateY(180deg)';
+  if (fwd) {
+    front.appendChild(pageClone(fl, R.page, sp ? half + R.gap : 0));
+    if (sp) back.appendChild(pageClone(fl, np, 0)); else back.style.background = 'linear-gradient(90deg,color-mix(in srgb,var(--pg) 88%,#000),var(--pg))';
+  } else {
+    if (sp) { front.appendChild(pageClone(fl, R.page, 0)); back.appendChild(pageClone(fl, np, half + R.gap)); }
+    else { front.appendChild(pageClone(fl, np, 0)); }
+  }
+  const sh1 = document.createElement('div'); sh1.className = 'shade'; front.appendChild(sh1);
+  leaf.append(front, back); body.appendChild(leaf);
+  const shadow = document.createElement('div'); shadow.style.cssText = `position:absolute;left:${L}px;top:${T}px;width:${R.W}px;height:${H}px;pointer-events:none;z-index:2;background:linear-gradient(${fwd ? 90 : 270}deg,transparent 40%,rgba(0,0,0,.18))`; body.appendChild(shadow);
+  const ease = 'cubic-bezier(.33,.08,.2,1)';
+  if (fwd || sp) {
+    setPage(np);
+    const from = fwd ? 0 : 0, to = fwd ? -180 : 180;
+    leaf.animate([{transform: `rotateY(${from}deg)`}, {transform: `rotateY(${to / 2}deg) skewY(${fwd ? -2.5 : 2.5}deg) scaleX(.98)`, offset: .5}, {transform: `rotateY(${to}deg)`}], {duration: dur, easing: ease});
+    sh1.animate([{background: 'linear-gradient(90deg,transparent,rgba(0,0,0,0))'}, {background: `linear-gradient(${fwd ? 270 : 90}deg,rgba(0,0,0,.28),rgba(255,255,255,.08))`, offset: .5}, {background: 'linear-gradient(90deg,transparent,rgba(0,0,0,0))'}], {duration: dur, easing: ease});
+  } else {
+    leaf.animate([{transform: 'rotateY(-180deg)'}, {transform: 'rotateY(-90deg) skewY(2.5deg)', offset: .5}, {transform: 'rotateY(0deg)'}], {duration: dur, easing: ease});
+    setTimeout(() => setPage(np), dur - 10);
+  }
+  shadow.animate([{opacity: 0}, {opacity: 1, offset: .45}, {opacity: 0}], {duration: dur, easing: 'ease-in-out'});
+  setTimeout(() => { leaf.remove(); shadow.remove(); }, dur + 20);
+}
+
+/* highlights */
+function applyHl() {
+  const fl = $('#flow', R.el); if (!fl) return;
+  $$('.w.hl', fl).forEach(w => { w.className = 'w'; delete w.dataset.h; });
+  S.hl.filter(h => h.book === R.b.id).forEach(h => {
+    for (let i = h.a; i <= h.b; i++) { const w = $(`.w[data-i="${i}"]`, fl); if (w) { w.classList.add('hl', 'hl-' + h.color); if (h.style === 'ul') w.classList.add('ul'); w.dataset.h = h.id; if (i === h.b) { w.classList.add('hle'); if (h.note) w.classList.add('hasnote'); } } }
+  });
+}
+function selRange() {
+  const sel = getSelection(); if (!sel.rangeCount || sel.isCollapsed) return null;
+  const rg = sel.getRangeAt(0); const fl = $('#flow', R.el); if (!fl || !fl.contains(rg.commonAncestorContainer)) return null;
+  const ws = $$('.w', fl).filter(w => rg.intersectsNode(w)); if (!ws.length) return null;
+  return {a: +ws[0].dataset.i, b: +ws[ws.length - 1].dataset.i, rect: rg.getBoundingClientRect(), text: sel.toString().trim()};
+}
+function closeSelbar() { const s = $('.selbar', R.el); if (s) s.remove(); }
+function selbar(rect, html, ctx) {
+  closeSelbar(); const body = $('#rbody', R.el); const br = body.getBoundingClientRect();
+  const s = document.createElement('div'); s.className = 'selbar'; s.setAttribute('role', 'toolbar'); s.innerHTML = html; body.appendChild(s); s._ctx = ctx;
+  let left = rect.left - br.left + rect.width / 2 - s.offsetWidth / 2; left = Math.max(8, Math.min(br.width - s.offsetWidth - 8, left));
+  let top = rect.top - br.top - s.offsetHeight - 10; if (top < 6) top = rect.bottom - br.top + 10;
+  s.style.left = left + 'px'; s.style.top = top + 'px';
+}
+const HLC = [['y','#ffd400','Yellow'],['g','#50c878','Green'],['b','#5aa0ff','Blue'],['p','#ff6eaa','Pink']];
+function selectionBar(r) {
+  selbar(r.rect, `${HLC.map(([k, c, n]) => `<button class="cdot" style="background:${c}" data-hlc="${k}" aria-label="Highlight ${n}"></button>`).join('')}<button data-hlc="ul" aria-label="Underline">U̲</button><span class="sep"></span>
+    <button data-sa="note">${ico('edit', 16)}Note</button><button data-sa="copy">${ico('copy', 16)}Copy</button>${r.a === r.b ? `<button data-sa="define">${ico('book', 16)}Define</button>` : ''}<button data-sa="translate">${ico('translate', 16)}Translate</button><button data-sa="quote">${ico('quote', 16)}Quote card</button><button data-sa="find">${ico('search', 16)}Search</button>`, {type: 'sel', ...r});
+}
+function hlBar(h, rect) {
+  selbar(rect, `${h.note ? `<div class="def">“${esc(h.note)}”</div>` : ''}${HLC.map(([k, c, n]) => `<button class="cdot ${h.color === k ? 'on' : ''}" style="background:${c}" data-recolor="${k}" aria-label="Change to ${n}"></button>`).join('')}<button data-hs="style">${h.style === 'ul' ? 'Highlight' : 'Underline'}</button><span class="sep"></span>
+    <button data-hs="note">${ico('edit', 16)}${h.note ? 'Edit note' : 'Add note'}</button><button data-hs="copy">${ico('copy', 16)}Copy</button><button data-hs="quote">${ico('quote', 16)}Quote card</button><button data-hs="del" style="color:#ff8f8f">${ico('trash', 16)}Remove</button>`, {type: 'hl', h});
+}
+function wordBar(w) {
+  const raw = w.textContent.replace(/[^A-Za-z'-]/g, ''), d = dict[raw.toLowerCase()];
+  const i = +w.dataset.i;
+  selbar(w.getBoundingClientRect(), `<div class="def"><b style="color:#fff">${esc(raw)}</b> ${d ? `<i>${d[0]}</i> · ${esc(d[1])}<br><span style="opacity:.7">Spanish: ${esc(d[2])} · offline dictionary</span>` : '<span style="opacity:.8">Not in the pocket dictionary. Add the full offline English dictionary (38 MB) in Settings.</span>'}</div>
+    ${HLC.map(([k, c, n]) => `<button class="cdot" style="background:${c}" data-hlc="${k}" aria-label="Highlight ${n}"></button>`).join('')}<span class="sep"></span><button data-sa="sentence">Select sentence</button><button data-sa="vocab">${ico('plus', 16)}Vocabulary</button><button data-sa="ask">${ico('spark', 16)}Ask the book</button>`, {type: 'sel', a: i, b: i, text: raw, word: raw, d});
+}
+function addHl(ctx, color, style = 'hl') {
+  const h = {id: uid(), book: R.b.id, a: ctx.a, b: ctx.b, color, style, note: '', at: 'Today'};
+  S.hl = S.hl.filter(x => !(x.book === h.book && x.a <= h.b && x.b >= h.a)); S.hl.push(h); save('hl');
+  getSelection().removeAllRanges(); closeSelbar(); applyHl(); return h;
+}
+function noteSheet(h) {
+  const ov = sheet(h.note ? 'Edit note' : 'Add a note', `<p class="hlq" style="border-color:${HLC.find(c => c[0] === h.color)[1]}">${esc(hlText(h))}</p><textarea id="ntx" rows="5" autofocus placeholder="What are you thinking?">${esc(h.note)}</textarea>`,
+    {center: true, foot: `<button class="btn ghost" data-ncan>Cancel</button><button class="btn pri" data-nsave>Save note</button>`});
+  ov.querySelector('[data-ncan]').onclick = () => closeOv(ov);
+  ov.querySelector('[data-nsave]').onclick = () => { h.note = $('#ntx').value.trim(); save('hl'); closeOv(ov); applyHl(); if (R.panel && R.ptab === 'notes') refreshPanel(); toast('Note saved'); };
+}
+
+/* pen */
+let penCfg = {tool: 'pen', color: '#c0392b', size: 3, stylusOnly: null};
+function penHTML() {
+  if (penCfg.stylusOnly === null) penCfg.stylusOnly = S.plat !== 'desktop' && S.plat !== 'web';
+  return `<div class="pentools" role="toolbar" aria-label="Pen tools">${seg('pentool', [['pen','Pen','pen'],['marker','Marker','hl'],['eraser','Eraser','eraser']], penCfg.tool)}
+    ${['#c0392b','#1d4ed8','#15803d','#111111','#f59e0b'].map(c => `<button class="cdot ${penCfg.color === c ? 'on' : ''}" style="background:${c}" data-pc="${c}" aria-label="Color ${c}"></button>`).join('')}
+    <input type="range" min="1" max="12" value="${penCfg.size}" data-psize aria-label="Size" style="width:70px">
+    <button class="ib" data-pu aria-label="Undo">${ico('undo', 18)}</button>
+    <label class="btn sm ghost" style="gap:6px"><input type="checkbox" data-pstylus ${penCfg.stylusOnly ? 'checked' : ''}>Stylus only</label>
+    <button class="btn sm pri" data-q="pen">Done</button></div>`;
+}
+function inkKey() { return R.b.id + ':' + (S.r.layout === 'scroll' ? 0 : R.page); }
+function setupInk() {
+  const c = $('#ink', R.el), body = $('#rbody', R.el); if (!c) return;
+  c.width = body.clientWidth * devicePixelRatio; c.height = body.clientHeight * devicePixelRatio; drawInk();
+}
+function drawInk() {
+  const c = $('#ink', R.el); if (!c) return; const x = c.getContext('2d'); x.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); x.clearRect(0, 0, c.width, c.height);
+  (S.ink[inkKey()] || []).forEach(st => { x.globalCompositeOperation = st.tool === 'eraser' ? 'destination-out' : 'source-over'; x.globalAlpha = st.tool === 'marker' ? .35 : 1; x.strokeStyle = st.color; x.lineCap = 'round'; x.lineJoin = 'round';
+    for (let i = 1; i < st.pts.length; i++) { x.lineWidth = st.pts[i][2]; x.beginPath(); x.moveTo(st.pts[i - 1][0], st.pts[i - 1][1]); x.lineTo(st.pts[i][0], st.pts[i][1]); x.stroke(); } });
+  x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+}
+
+/* panel */
+function panelHTML() {
+  const tabs = [['display','Display'],['mode','Read mode'],['listen','Listen'],['notes','Notes']];
+  return `<aside class="rpanel" aria-label="Reading options"><header><h2>${tabs.find(t => t[0] === R.ptab)[1]}</h2><button class="ib" data-q="close" aria-label="Close panel">${ico('x')}</button></header>
+    <div class="ptabs">${tabs.map(([k, l]) => `<button class="chip ${R.ptab === k ? 'on' : ''}" data-ptab="${k}">${l}</button>`).join('')}</div><div class="body" id="pbody">${panelBody()}</div></aside>`;
+}
+function refreshPanel() { const b = $('#pbody', R.el); if (b) { const st = b.scrollTop; b.innerHTML = panelBody(); b.scrollTop = st; } }
+const slider = (k, l, min, max, stp, unit = '') => `<label class="sl"><span>${l}</span><input type="range" min="${min}" max="${max}" step="${stp}" value="${S.r[k]}" data-rs="${k}"><output>${S.r[k]}${unit}</output></label>`;
+const optSvg = {
+  single:'<rect x="9" y="3" width="18" height="22" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 8h12M12 12h12M12 16h9" stroke="currentColor" stroke-width="1.3"/>',
+  spread:'<rect x="2" y="3" width="15" height="22" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="19" y="3" width="15" height="22" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5 8h9M5 12h9M22 8h9M22 12h9" stroke="currentColor" stroke-width="1.3"/>',
+  scroll:'<rect x="9" y="1" width="18" height="26" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 5h12M12 9h12M12 13h12M12 17h12M12 21h9" stroke="currentColor" stroke-width="1.3"/><path d="M31 9v10M29 17l2 2 2-2" stroke="currentColor" stroke-width="1.4" fill="none"/>',
+  auto:'<rect x="4" y="5" width="12" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="20" y="3" width="13" height="22" rx="2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2"/><path d="M16 14h4" stroke="currentColor" stroke-width="1.4"/>',
+  curl:'<path d="M6 4h16v20H6z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M22 4c6 3 8 10 6 20H22" fill="none" stroke="currentColor" stroke-width="1.6"/>',
+  slide:'<rect x="2" y="4" width="14" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".5"/><rect x="18" y="4" width="14" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 14h6M12 12l2 2-2 2" stroke="currentColor" stroke-width="1.4" fill="none"/>',
+  vertical:'<rect x="10" y="1" width="16" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".5"/><rect x="10" y="15" width="16" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/>',
+  fade:'<rect x="9" y="3" width="18" height="22" rx="2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 2"/>',
+  none:'<rect x="9" y="3" width="18" height="22" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 26L28 2" stroke="currentColor" stroke-width="1.4"/>',
+};
+const opt = (name, v, l, cur, icon) => `<button data-opt="${name}" data-v="${v}" class="${String(cur) === String(v) ? 'on' : ''}" aria-pressed="${String(cur) === String(v)}"><svg viewBox="0 0 36 28">${optSvg[icon || v] || ''}</svg>${l}</button>`;
+function panelBody() {
+  const r = S.r, comic = R.b.fmt === 'CBZ';
+  if (R.ptab === 'display') return `<h4>Page color</h4><div class="themesw">${RTHEMES.map(([k, bg, fg, n]) => `<button style="background:${bg};color:${fg}" data-rt="${k}" class="${(S.prefs.eink ? 'eink' : r.theme) === k ? 'on' : ''}" aria-label="${n}" title="${n}">Aa</button>`).join('')}</div>
+    <h4>Font</h4><select data-rs="font" aria-label="Font">${FONTS.map(([v, l]) => `<option value="${v}" ${r.font === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    <div style="display:flex;gap:6px;margin-top:8px"><button class="btn sm" data-fs="-1" aria-label="Smaller text">A−</button><button class="btn sm" data-fs="1" aria-label="Bigger text">A+</button><label class="btn sm ghost"><input type="checkbox" data-rb="bold" ${r.bold ? 'checked' : ''}>Bolder</label></div>
+    <h4>Spacing</h4>${slider('fs', 'Text size', 13, 32, 1, 'px')}${slider('lh', 'Line height', 1.2, 2.2, .1)}${slider('mx', 'Margins', 1, 18, 1, '%')}${slider('ps', 'Paragraphs', 0, 2, .1, 'em')}${slider('ti', 'Indent', 0, 3, .2, 'em')}${slider('ls', 'Letter spacing', 0, .12, .01, 'em')}
+    ${r.layout === 'scroll' ? slider('mw', 'Line length', 480, 1000, 20, 'px') : ''}
+    <h4>Alignment</h4>${seg('ralign', [['justify','Justified'],['left','Left']], r.align, true)}
+    <p class="muted xs" style="margin-top:14px">Changes apply as you go, and stay for this book. <button class="btn sm ghost" data-act="rdefault">Use for all books</button></p>`;
+  if (R.ptab === 'mode') {
+    if (comic) return `<h4>Reading direction</h4><div class="opt">${opt('cdir', 'rtl', 'Right to left (manga)', R.cdir, 'slide')}${opt('cdir', 'ltr', 'Left to right', R.cdir, 'slide')}${opt('cdir', 'webtoon', 'Vertical scroll', R.cdir, 'vertical')}</div>
+      <h4>Fit</h4><div class="opt">${opt('cmode', 'page', 'Whole page', R.cmode, 'single')}${opt('cmode', 'width', 'Fit width', R.cmode, 'scroll')}${opt('cmode', 'panel', 'Panel by panel', R.cmode, 'auto')}</div>
+      <h4>Page turn</h4><div class="opt">${['curl','slide','fade','none'].map(v => opt('turn', v, {curl:'Page curl', slide:'Slide', fade:'Fade', none:'Instant'}[v], S.prefs.anim.turn)).join('')}</div>
+      <p class="muted xs">Tap a panel to zoom in. With Panel by panel, arrows and taps move one panel at a time.</p>`;
+    return `<h4>Layout</h4><div class="opt">${opt('layout', 'auto', 'Auto', r.layout)}${opt('layout', 'single', 'One page', r.layout)}${opt('layout', 'spread', 'Two pages', r.layout)}${opt('layout', 'scroll', 'Scroll', r.layout)}</div>
+      <h4>Page turn</h4><div class="opt">${['curl','slide','vertical','fade','none'].map(v => opt('turn', v, {curl:'Page curl', slide:'Slide', vertical:'Swipe up', fade:'Fade', none:'Instant'}[v], S.prefs.anim.turn)).join('')}</div>
+      <div style="margin-top:8px">${seg('tspeed', [['fast','Fast'],['normal','Normal'],['slow','Slow']], S.prefs.anim.speed, true)}</div>
+      <h4>Tap and swipe</h4>${seg('tap', [['sides','Sides turn'],['next','Tap anywhere = next'],['off','Taps off']], r.tap, true)}
+      <p class="muted xs">Swipe left and right always works. Volume keys turn pages on Android.</p>
+      <h4>Focus</h4><div class="opt">${[['none','Off','fade'],['guide','Line guide','single'],['bionic','Bionic','single'],['rsvp','One word','auto'],['tele','One sentence','vertical']].map(([v, l, i]) => opt('focus', v, l, R.focus || (r.bionic ? 'bionic' : 'none'), i)).join('')}</div>
+      <h4>Hands-free</h4><div class="row" style="padding:6px 0"><span class="grow">Auto-scroll</span>${seg('auto', [[0,'Off'],[1,'Slow'],[2,'Medium'],[4,'Fast']], R.auto)}</div>
+      ${sw('r2.side', R.side, 'Side by side', 'A second book or a translation next to this one')}
+      ${sw('prefs.eink', S.prefs.eink, 'E-ink mode', 'No animations, pure black on white')}`;
+  }
+  if (R.ptab === 'listen') {
+    const t = R.tts;
+    return `<div class="card" style="text-align:center;margin-top:6px"><div class="big" style="font-size:22px">${t && t.on ? 'Reading aloud' : 'Ready to read aloud'}</div><p class="muted sm">Chapter 2 · from the top of this page</p>
+      <div style="display:flex;justify-content:center;gap:8px"><button class="ib" data-tts="back" aria-label="Previous sentence">${ico('undo')}</button><button class="btn pri lg" data-tts="toggle">${ico(t && t.on ? 'pause' : 'play', 18)}${t && t.on ? 'Pause' : 'Play'}</button><button class="ib" data-tts="fwd" aria-label="Next sentence">${ico('redo')}</button></div></div>
+      <h4>Speed</h4>${seg('ttsspeed', [[.75,'0.75×'],[1,'1×'],[1.25,'1.25×'],[1.5,'1.5×'],[2,'2×']], S.prefs.ttsSpeed, true)}
+      <h4>Voice</h4><select data-voice aria-label="Voice">${['Ava (natural, offline)','Theo (natural, offline)','Mira (natural, offline)','System voice'].map(v => `<option ${S.prefs.voice === v ? 'selected' : ''}>${v}</option>`).join('')}</select>
+      <h4>Sleep timer</h4>${seg('sleep', [[0,'Off'],[15,'15 min'],[30,'30 min'],['ch','End of chapter']], t ? t.sleep || 0 : 0, true)}
+      ${sw('x.follow', true, 'Highlight words as they are read', 'Turns pages for you')}
+      <h4>Audiobook</h4>${R.b.audio ? `<div class="row"><span class="grow">The Lantern Cartographer (audiobook)<small>Paired · 11 h 20 min · synced to this page</small></span><button class="btn sm" data-act="audiobook">Switch</button></div>` : `<div class="row"><span class="grow">No audiobook paired<small>Add an M4B or MP3 folder and FluidLibrary lines it up with the text</small></span><button class="btn sm ghost">Pair</button></div>`}`;
+  }
+  const hs = S.hl.filter(h => h.book === R.b.id), bms = S.bms.filter(m => m.book === R.b.id), inks = Object.keys(S.ink).filter(k => k.startsWith(R.b.id + ':') && S.ink[k].length);
+  return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px"><span class="pill">${hs.length} highlights</span><span class="pill">${hs.filter(h => h.note).length} notes</span><span class="pill">${bms.length} bookmarks</span><span class="pill">${inks.length} drawings</span></div>
+    ${hs.length ? hs.map(h => `<div class="row" style="align-items:flex-start"><span class="grow"><span class="hl-${h.color}" style="font-family:Literata,serif;font-size:14.5px;${h.style === 'ul' ? 'background:none;text-decoration:underline 2px' : ''}">${esc(hlText(h))}</span>${h.note ? `<small>✎ ${esc(h.note)}</small>` : ''}<small>${esc(h.at)}</small></span><button class="ib" data-gohl="${h.id}" aria-label="Go to highlight">${ico('chevr', 18)}</button><button class="ib" data-delhl="${h.id}" aria-label="Remove highlight">${ico('trash', 18)}</button></div>`).join('') : '<p class="muted sm">Select text with your mouse or finger, then pick a color.</p>'}
+    ${bms.length ? `<h4>Bookmarks</h4>${bms.map(m => `<div class="row"><span style="width:16px">${bmSvg(design(m.design), 32, 96)}</span><span class="grow">${esc(m.where)}${m.note ? `<small>${esc(m.note)}</small>` : ''}</span><button class="ib" data-delbm="${m.id}" aria-label="Remove bookmark">${ico('trash', 18)}</button></div>`).join('')}` : ''}
+    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn sm" data-act="exportmd" data-id="${R.b.id}">Export Markdown</button><button class="btn sm ghost" data-act="recap">Recap so far</button></div>`;
+}
+
+/* comics */
+const SC = [['#ffd27a','#d63a2f','Orchard at dawn'],['#9fd3ff','#2f6bd6','The robot wakes'],['#f7e3c1','#7a5528','Rust on the gate'],['#c8f2c0','#2e7a2f','First blossom'],['#ffcfd8','#a3324a','Storm coming']];
+const panelSvg = (s, i, p) => `<svg viewBox="0 0 100 70" preserveAspectRatio="xMidYMid slice"><rect width="100" height="70" fill="${s[0]}"/><circle cx="${24 + ((i + p) * 13) % 50}" cy="30" r="15" fill="${s[1]}" opacity=".85"/><rect x="58" y="${18 + i * 3}" width="26" height="32" rx="3" fill="#333" opacity=".65"/><circle cx="66" cy="${28 + i * 3}" r="2.5" fill="#ffd400"/><path d="M0 60 Q50 ${44 - i * 2} 100 60 V70 H0z" fill="${s[1]}" opacity=".45"/>${i === 1 ? '<path d="M8 8h34v14H20l-6 6v-6H8z" fill="#fff" stroke="#111"/><path d="M12 13h24M12 17h16" stroke="#111"/>' : ''}</svg>`;
+function comicHTML() {
+  const p = R.cpage;
+  if (R.cdir === 'webtoon') return `<div class="webtoon">${[0, 1, 2].flatMap(pg => SC.map((s, i) => `<div class="panel" style="--pb:${s[0]}">${panelSvg(s, i, pg)}</div>`)).join('')}</div>`;
+  return `<div class="cbody"><div class="cpage ${R.cdir === 'rtl' ? 'rtl' : ''} ${R.cmode === 'width' ? 'fitw' : ''}">${SC.map((s, i) => `<button class="panel ${i === 2 ? 'wide' : ''}" data-panel="${i}" style="--pb:${s[0]}" aria-label="Panel ${i + 1}: ${s[2]}"><span class="n">${i + 1}</span>${panelSvg(s, i, p)}</button>`).join('')}</div></div>
+    <button class="tapnav l" data-r="cl" aria-label="Page to the left" tabindex="-1"></button><button class="tapnav r" data-r="cr" aria-label="Page to the right" tabindex="-1"></button>`;
+}
+function comicTurn(dir) {
+  if (R.cmode === 'panel') { const z = $('.zoomed', R.el); const i = z ? +z.dataset.i + dir : dir > 0 ? 0 : 4; if (z) z.remove(); if (i >= 0 && i < 5) return zoomPanel(i); R.cpage = Math.max(0, R.cpage + dir); buildReader(); return; }
+  R.cpage = Math.max(0, Math.min(23, R.cpage + dir)); const c = $('.cpage', R.el);
+  buildReader();
+  if (animOn()) { const n = $('.cpage', R.el); n && n.animate([{transform: `translateX(${(R.cdir === 'rtl' ? -1 : 1) * dir * 40}px)`, opacity: .3}, {transform: 'none', opacity: 1}], {duration: turnSpeed() * 1000, easing: 'cubic-bezier(.2,.8,.2,1)'}); }
 }
 function zoomPanel(i) {
-  const body = $('#rbody'); const src = $(`.panel[data-panel="${i}"]`); if (!src) return;
-  const z = document.createElement('div'); z.className = 'zoomed'; z.innerHTML = src.outerHTML + `<p style="color:#fff;position:absolute;bottom:12px;font-size:13px">Panel ${i + 1} of 5 · arrows step panels · Esc or tap to zoom out</p>`;
-  z.querySelector('.panel').removeAttribute('data-panel'); z.onclick = () => z.remove(); z.dataset.i = i; body.appendChild(z);
+  const s = SC[i]; const z = document.createElement('div'); z.className = 'zoomed'; z.dataset.i = i;
+  z.innerHTML = `<button class="panel" style="--pb:${s[0]}" aria-label="Zoom out">${panelSvg(s, i, R.cpage)}</button><p>Panel ${i + 1} of 5 · arrows or taps move panels · Esc zooms out</p>`;
+  z.onclick = e => { if (R.cmode === 'panel' && e.target.closest('.zoomed') && !e.target.closest('.panel')) return; z.remove(); };
+  $('#rbody', R.el).appendChild(z);
 }
-function ttsBar() {
-  return `<div class="ttsbar" role="region" aria-label="Read aloud"><button class="btn sm pri" data-r="ttsplay">${R.tts.on ? 'Pause' : 'Play'}</button>
-    <label>Speed <select data-r="ttsspeed" style="width:auto;padding:4px 8px">${[.75,1,1.25,1.5,2].map(v => `<option ${v === R.tts.speed ? 'selected' : ''} value="${v}">${v}×</option>`).join('')}</select></label>
-    <label>Voice <select style="width:auto;padding:4px 8px"><option>Ava (neural, offline)</option><option>Theo (neural, offline)</option><option>System voice</option></select></label>
-    <label>Sleep <select data-r="ttssleep" style="width:auto;padding:4px 8px"><option value="0">Off</option><option value="15">15 min</option><option value="30">30 min</option><option value="ch">End of chapter</option></select></label>
-    <button class="btn sm ghost" data-r="audiobook">Switch to audiobook</button><span class="muted" id="ttsinfo">${R.tts.sleep ? 'Sleep timer: ' + R.tts.sleep : ''}</span></div>`;
+
+/* listening (simulated) */
+function startTTS() {
+  R.tts = R.tts || {on: false, s: firstSentence(), w: 0, sleep: 0};
+  R.tts.on = true; ttsStep();
 }
+function stopTTS() { if (R.tts) { clearTimeout(R.tts.h); R.tts.on = false; } if (R.el) $$('.speak,.speakw', R.el).forEach(x => x.classList.remove('speak', 'speakw')); }
+function firstSentence() { const ss = $$('.s', R.el); if (!R.W) return 0; const i = ss.findIndex(s => Math.floor(s.offsetLeft / step()) >= R.page); return Math.max(0, i); }
 function ttsStep() {
-  const t = R.tts; if (!t || !t.on) return;
-  const sents = $$('.s', R.el); let s = sents[t.s]; if (!s) { t.on = false; toast('Finished reading the chapter'); return; }
+  const t = R.tts; if (!t || !t.on || !R.el) return;
+  const ss = $$('.s', R.el), s = ss[t.s]; if (!s) { t.on = false; toast('End of the chapter sample'); refreshPanel(); return; }
   $$('.speak', R.el).forEach(x => x.classList.remove('speak')); $$('.speakw', R.el).forEach(x => x.classList.remove('speakw'));
-  s.classList.add('speak'); const ws = $$('.w', s); const w = ws[t.w];
-  if (S.r.mode === 'paged' && R.W) { const pg = Math.floor(s.offsetLeft / (R.W + R.gap)); if (pg !== R.page) goPage(pg, 1); }
-  else s.scrollIntoView({block: 'center', behavior: 'smooth'});
+  s.classList.add('speak'); const ws = $$('.w', s), w = ws[t.w];
+  if (S.r.layout !== 'scroll' && R.W) { const pg = Math.floor(s.offsetLeft / step()); if (pg > R.page) turn(1); }
+  else if (S.r.layout === 'scroll' && t.w === 0) s.scrollIntoView({block: 'center', behavior: 'smooth'});
   if (w) w.classList.add('speakw');
   t.w++; if (t.w >= ws.length) { t.w = 0; t.s++; }
-  t.h = setTimeout(ttsStep, 60000 / (190 * t.speed));
+  t.h = setTimeout(ttsStep, 60000 / (185 * S.prefs.ttsSpeed));
 }
-let rsvpH = null;
+function playerHTML() {
+  const t = R.tts;
+  return `<div style="display:flex;align-items:center;gap:6px;padding:4px 0;font-size:13px;flex-wrap:wrap;justify-content:center"><button class="ib" data-tts="back" aria-label="Previous sentence">${ico('undo', 18)}</button><button class="btn sm pri" data-tts="toggle">${ico(t.on ? 'pause' : 'play', 16)}${t.on ? 'Pause' : 'Play'}</button><button class="ib" data-tts="fwd" aria-label="Next sentence">${ico('redo', 18)}</button><span class="pill">${S.prefs.ttsSpeed}×</span><span class="pill">${esc(S.prefs.voice.split(' ')[0])}</span>${t.sleep ? `<span class="pill">${ico('moon', 12)}${t.sleep === 'ch' ? 'End of chapter' : t.sleep + ' min'}</span>` : ''}<button class="btn sm ghost" data-tts="stop">Stop</button></div>`;
+}
+
+/* focus overlays */
 function rsvp() {
-  const words = chapterText.filter(x => !Array.isArray(x)).join(' ').split(/\s+/); let i = 0, wpm = 300, on = true;
+  const ws = words(); let i = R.anchor || 0, wpm = 320, on = true;
   const ov = document.createElement('div'); ov.className = 'rsvp';
-  ov.innerHTML = `<div style="text-align:center"><div class="word" id="rw" aria-live="off"></div><p class="muted" style="margin:20px 0 8px">RSVP speed reading · <span id="wpm">300</span> words per minute</p><input type="range" min="150" max="800" step="25" value="300" id="wpmr" aria-label="Words per minute" style="max-width:300px"><div class="chips" style="justify-content:center;margin-top:10px"><button class="btn sm" id="rp">Pause</button><button class="btn sm ghost" id="rx">Close</button></div></div>`;
-  $('#rbody').appendChild(ov);
-  const show = () => { const w = words[i % words.length]; const o = Math.max(0, Math.floor(w.length * .35)); $('#rw', ov).innerHTML = esc(w.slice(0, o)) + '<em>' + esc(w[o] || '') + '</em>' + esc(w.slice(o + 1)); i++; };
-  const tick = () => { if (on) show(); rsvpH = setTimeout(tick, 60000 / wpm); }; tick();
+  ov.innerHTML = `<div><div class="word" id="rw"></div><p style="color:var(--pm);margin:22px 0 8px;font-family:Inter;font-size:13px"><span id="wpm">320</span> words a minute</p><input type="range" min="150" max="900" step="25" value="320" id="wpmr" aria-label="Words per minute" style="max-width:280px"><div style="display:flex;gap:8px;justify-content:center;margin-top:12px"><button class="btn sm" id="rp">Pause</button><button class="btn sm ghost" id="rx">Back to the page</button></div></div>`;
+  $('#rbody', R.el).appendChild(ov);
+  const show = () => { const w = ws[i % ws.length], o = Math.max(0, Math.floor(w.length * .35)); $('#rw', ov).innerHTML = esc(w.slice(0, o)) + '<em>' + esc(w[o] || '') + '</em>' + esc(w.slice(o + 1)); i++; };
+  const tick = () => { if (on) show(); R.rsvpH = setTimeout(tick, 60000 / wpm * (/[.,;!?]$/.test(ws[(i - 1) % ws.length]) ? 1.8 : 1)); }; tick();
   $('#wpmr', ov).oninput = e => { wpm = +e.target.value; $('#wpm', ov).textContent = wpm; };
   $('#rp', ov).onclick = e => { on = !on; e.target.textContent = on ? 'Pause' : 'Play'; };
-  $('#rx', ov).onclick = () => { clearTimeout(rsvpH); ov.remove(); R.focus = null; };
+  $('#rx', ov).onclick = () => { clearTimeout(R.rsvpH); ov.remove(); R.focus = null; refreshPanel(); };
 }
-function setupInk() {
-  const c = $('#ink'), body = $('#rbody'); c.width = body.clientWidth * devicePixelRatio; c.height = body.clientHeight * devicePixelRatio;
-  const x = c.getContext('2d'); x.scale(devicePixelRatio, devicePixelRatio); x.lineCap = 'round'; x.strokeStyle = '#c0392b';
-  let down = false;
-  c.onpointerdown = e => { down = true; x.beginPath(); x.moveTo(e.offsetX, e.offsetY); c.setPointerCapture(e.pointerId); };
-  c.onpointermove = e => { if (!down) return; x.lineWidth = e.pointerType === 'pen' ? 1 + e.pressure * 4 : 2.5; x.lineTo(e.offsetX, e.offsetY); x.stroke(); };
-  c.onpointerup = () => down = false;
-}
-function wordPop(w) {
-  closePop();
-  const raw = w.textContent.replace(/[^A-Za-z'-]/g, ''); const key = raw.toLowerCase(); const d = dict[key];
-  const r = w.getBoundingClientRect(); const p = document.createElement('div'); p.className = 'pop'; p.id = 'pop';
-  p.innerHTML = `<b style="font-size:16px">${esc(raw)}</b> ${d ? `<span class="muted">${d[0]}</span><div>${esc(d[1])}</div><div class="muted" style="font-size:13px">Spanish: ${esc(d[2])} · Offline English dictionary</div>` : `<div class="muted">No entry in the installed pocket dictionary. The full offline English dictionary (38 MB) can be added in Settings.</div>`}
-    <div class="acts" role="group" aria-label="Highlight color"><button class="dot" style="background:#ffd60a" data-hl="y" aria-label="Highlight yellow"></button><button class="dot" style="background:#5aa0ff" data-hl="b" aria-label="Highlight blue"></button><button class="dot" style="background:#ff78b4" data-hl="p" aria-label="Highlight pink"></button>
-    <button class="btn sm" data-pop="note">Note</button><button class="btn sm" data-pop="vocab">Add to vocab</button><button class="btn sm" data-pop="quote">Quote card</button><button class="btn sm ghost" data-pop="ask">Ask the book</button></div>`;
-  document.body.appendChild(p);
-  p.style.left = Math.max(8, Math.min(innerWidth - p.offsetWidth - 8, r.left + r.width / 2 - p.offsetWidth / 2)) + 'px';
-  p.style.top = (r.bottom + 8 + p.offsetHeight > innerHeight ? r.top - p.offsetHeight - 8 : r.bottom + 8) + 'px';
-  p._w = w; p._word = raw; p._d = d;
-}
-function closePop() { const p = $('#pop'); if (p) p.remove(); }
-
-/* ---------- sheets ---------- */
-function sheet(title, html, center) {
-  const w = $('#sheet'); w.hidden = false;
-  w.innerHTML = `<div class="sheet ${center ? 'center' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><header><h2>${esc(title)}</h2><button class="icon" data-close aria-label="Close">✕</button></header>${html}</div>`;
-  w._prev = document.activeElement; setTimeout(() => ($('.sheet [autofocus]', w) || $('.sheet button', w)).focus(), 30);
-}
-function closeSheet() { const w = $('#sheet'); if (w.hidden) return; w.hidden = true; w.innerHTML = ''; w._prev && w._prev.focus && w._prev.focus(); }
-const sw = (id, on, label, sub = '', dis = false) => `<label class="row"><span class="grow">${label}${sub ? `<small>${sub}</small>` : ''}</span><input type="checkbox" class="sw" data-pref="${id}" ${on ? 'checked' : ''} ${dis ? 'disabled' : ''}></label>`;
-function seg(name, opts, cur) { return `<div class="seg" role="group" data-seg="${name}">${opts.map(([v, l]) => `<button data-v="${v}" class="${String(cur) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`; }
-function aaSheet() {
-  const r = S.r;
-  sheet('Text and layout', `<div class="row"><span class="grow">Layout</span>${seg('mode', [['paged','Pages'],['scroll','Scroll']], r.mode)}</div>
-    <div class="row"><span class="grow">Theme</span>${seg('theme', [['light','Light'],['sepia','Sepia'],['dark','Dark']], r.theme)}</div>
-    <div class="row"><span class="grow">Font</span><select data-rs="font" style="max-width:220px">${[['Literata','Literata'],['Atkinson Hyperlegible','Atkinson Hyperlegible (dyslexia-friendly)'],['Georgia','Georgia'],['Manrope','Sans serif']].map(([v, l]) => `<option value="${v}" ${r.font === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-    <div class="row"><span class="grow">Size <small>${r.fs}px</small></span><input type="range" min="14" max="30" value="${r.fs}" data-rs="fs" aria-label="Font size" style="max-width:200px"></div>
-    <div class="row"><span class="grow">Line spacing <small>${r.lh}</small></span><input type="range" min="1.2" max="2.2" step=".1" value="${r.lh}" data-rs="lh" aria-label="Line spacing" style="max-width:200px"></div>
-    <div class="row"><span class="grow">Margins <small>${r.margin}%</small></span><input type="range" min="1" max="14" value="${r.margin}" data-rs="margin" aria-label="Margins" style="max-width:200px"></div>
-    <label class="row"><span class="grow">Two pages side by side<small>On wide screens</small></span><input type="checkbox" class="sw" data-rs="spread" ${r.spread ? 'checked' : ''}></label>
-    <label class="row"><span class="grow">Justify text</span><input type="checkbox" class="sw" data-rs="justify" ${r.justify ? 'checked' : ''}></label>
-    ${sw('curl', S.prefs.curl, '3D page curl and hardcover opening', 'Turn off for speed, battery or e-ink')}
-    ${sw('sound', S.prefs.sound, 'Soft page-turn sound')}
-    <div class="row"><span class="grow">Ambience</span>${seg('ambience', [['off','Off'],['rain','Rain'],['cafe','Café'],['fire','Fireplace']], S.prefs.ambience)}</div>
-    <p class="muted" style="font-size:13px">E-ink mode, high contrast and color themes live in Settings.</p>`);
-}
-function notesSheet() {
-  const hs = S.hl.filter(h => h.book === R.b.id);
-  const md = `# ${R.b.t}\n*${R.b.a}*\n\n` + hs.map(h => `> ${h.text}\n${h.note ? '\n' + h.note + '\n' : ''}`).join('\n');
-  sheet('Highlights and notes', `${hs.length ? hs.map(h => `<div class="row"><span class="grow"><span class="hl-${h.color}" style="font-family:Literata,serif">${esc(h.text)}</span>${h.note ? `<small>${esc(h.note)}</small>` : ''}</span></div>`).join('') : '<p class="muted">Tap any word to highlight its sentence or add a note.</p>'}
-    <h3 style="margin-top:16px">Export to Markdown</h3><pre id="md">${esc(md)}</pre><div class="chips"><button class="btn sm" data-copy="md">Copy Markdown</button><button class="btn sm ghost" data-act="recap">Recap where I left off</button></div>`);
-}
-function focusSheet() {
-  sheet('Focus modes', `<div class="row"><span class="grow">Reading guide</span>${seg('focus', [['none','Off'],['guide','Line guide'],['bionic','Bionic'],['rsvp','RSVP']], R.focus || (R.bionic ? 'bionic' : 'none'))}</div>
-    <p class="muted">Line guide follows your pointer or finger. Bionic bolds the start of each word. RSVP flashes one word at a time.</p>
-    <div class="row"><span class="grow">Auto-scroll<small>Switches to scroll layout</small></span>${seg('auto', [['0','Off'],['1','Slow'],['2','Medium'],['4','Fast']], R.auto || 0)}</div>`);
-}
-function moreSheet() {
-  sheet('More', `<div class="row"><span class="grow">Side-by-side reading<small>Two books or a translation</small></span><input type="checkbox" class="sw" data-r2="side" ${R.side ? 'checked' : ''}></div>
-    <div class="row"><span class="grow">Draw in the margins<small>Stylus pressure supported</small></span><input type="checkbox" class="sw" data-r2="draw" ${R.draw ? 'checked' : ''}></div>
-    <div class="row"><span class="grow">Recap where I left off</span><button class="btn sm" data-act="recap">Open</button></div>
-    <div class="row"><span class="grow">Cite this book</span><button class="btn sm" data-go="study">APA / MLA</button></div>
-    <div class="row"><span class="grow">Open a comic to try manga mode</span><button class="btn sm" data-act="comic">Iron Orchard</button></div>`);
-}
-function recapSheet() {
-  sheet('Recap', `<p style="font-family:Literata,serif">So far: Wren, a tower cartographer in the shifting city of Saltmere, receives her grandmother's lantern. Its light reveals an alley that did not exist that morning, leading to a glass square. Master Corrin, keeper of the city ledger, warns her the lantern once cost her grandmother forty years.</p>
-    <p class="muted" style="font-size:13px">Spoiler-safe: written only from pages you've read (up to 37%).</p>
-    <label class="search" style="max-width:none;margin:10px 0"><input id="ask" placeholder="Ask about this book, e.g. who is Corrin?" aria-label="Ask about this book"></label><div id="ans" class="muted"></div>
-    <p class="muted" style="font-size:12px">Simulated answer for the mockup.</p>`);
-  $('#ask').onkeydown = e => { if (e.key === 'Enter') $('#ans').textContent = /corrin/i.test(e.target.value) ? 'Corrin is the keeper of Saltmere\'s city ledger. He knew Wren\'s grandmother and is the first to recognize the lantern (Chapter 2).' : 'From what you\'ve read so far: the lantern shows roads that are about to exist, and maps go out of date within a week because the streets move with the tide.'; };
-}
-function qrSvg(seed) {
-  let s = ''; for (let y = 0; y < 25; y++) for (let x = 0; x < 25; x++) { const f = (x < 7 && y < 7) || (x > 17 && y < 7) || (x < 7 && y > 17); const on = f ? (x % 6 === 0 || y % 6 === 0 || (x % 6 > 1 && x % 6 < 5 && y % 6 > 1 && y % 6 < 5) || x === 24 || y === 24 || x === 18 || y === 18) : hash(x * 31 + y * 7 + seed) > .5; if (on) s += `<rect x="${x}" y="${y}" width="1" height="1"/>`; }
-  return `<svg class="qr" viewBox="0 0 25 25" fill="#000" role="img" aria-label="Pairing QR code">${s}</svg>`;
-}
-function shareSheet(b) {
-  sheet('Share “' + b.t + '”', `<div style="display:flex;gap:14px;align-items:center;margin-bottom:8px"><div style="width:60px">${cover(b, 6)}</div><div><b>${esc(b.t)}</b><div class="muted">${b.fmt} · ${b.drm ? 'DRM protected' : 'DRM-free'}</div></div></div>
-    ${b.drm ? `<div class="banner"><div class="grow">This book has DRM, so the file itself can't be passed on. Your friend gets your notes, highlights and bookmarks, and can add them to their own copy.</div></div>` : ''}
-    <label class="row"><span class="grow">Book file<small>${b.drm ? 'Not available for DRM books' : '2.4 MB, DRM-free'}</small></span><input type="checkbox" class="sw" ${b.drm ? 'disabled' : 'checked'}></label>
-    <label class="row"><span class="grow">Metadata, cover and blurb</span><input type="checkbox" class="sw" checked></label>
-    <label class="row"><span class="grow">Rating and tags</span><input type="checkbox" class="sw" checked></label>
-    <label class="row"><span class="grow">Highlights and notes<small>${S.hl.filter(h => h.book === b.id).length} items</small></span><input type="checkbox" class="sw" checked></label>
-    <label class="row"><span class="grow">My bookmark design</span><input type="checkbox" class="sw" checked></label>
-    <label class="row"><span class="grow">Reading position</span><input type="checkbox" class="sw"></label>
-    <h3 style="margin-top:16px">Send to</h3><div class="chips">${friends.map(f => `<button class="chip" data-friend="${esc(f)}">${esc(f)}</button>`).join('')}</div>
-    <details><summary class="btn sm ghost">Or show a share code</summary><div style="display:flex;gap:14px;align-items:center;margin-top:8px">${qrSvg(b.id)}<p class="muted" style="font-size:13px">Scan in FluidLibrary on their device. End-to-end encrypted; the link expires in 24 hours.</p></div></details>`);
-}
-function importSheet() {
-  sheet('Add books', `<div class="empty" style="padding:10px"><div class="drop" id="drop" style="padding:20px"><b>Drop files here</b><p class="muted" style="margin:4px 0 10px">EPUB, PDF, MOBI, AZW3, CBZ, CBR, TXT, FB2, DJVU</p><label class="btn pri">Choose files<input type="file" multiple hidden data-act="files"></label></div></div>
-    <div class="row"><span class="grow">Watched folders<small>~/Books · ~/Downloads (new files import automatically)</small></span><button class="btn sm">Add folder</button></div>
-    <div class="row"><span class="grow">Calibre library<small>Imports books, metadata, tags and series</small></span><button class="btn sm" data-act="calibre">Connect</button></div>
-    <div class="row"><span class="grow">OPDS catalog</span></div><input type="url" placeholder="https://example-library.org/opds" aria-label="OPDS catalog address">
-    <div class="row"><span class="grow">Scan an ISBN barcode<small>Log a print book you own</small></span><label class="btn sm">Scan<input type="file" accept="image/*" hidden data-act="isbnscan"></label></div>
-    <div class="row"><span class="grow">Duplicate check<small>Skips files already on your shelves</small></span><input type="checkbox" class="sw" checked></div>`);
-}
-function quoteSheet(text) {
-  const b = R.b || books[0];
-  sheet('Quote card', `<div style="background:linear-gradient(150deg,${S.bm.c1},${b.c[1]});color:${S.bm.c2};border-radius:18px;padding:28px;aspect-ratio:4/5;max-width:340px;margin:auto;display:flex;flex-direction:column;justify-content:space-between">
-    <div style="font-family:'${S.bm.font}',serif;font-size:22px;line-height:1.3">“${esc(text)}”</div><div style="font-size:13px;font-weight:700">${esc(b.t)}<br>${esc(b.a)}</div></div>
-    <p class="muted" style="text-align:center">Styled with your bookmark design. In the app this saves a PNG or opens the share menu.</p><div class="chips" style="justify-content:center"><button class="btn sm" data-copytext="${esc(`“${text}” (${b.t}, ${b.a})`)}">Copy text</button></div>`, true);
+function tele() {
+  const ss = CH.filter(p => !Array.isArray(p)).join(' ').match(/[^.!?]+[.!?]+["”]?/g); let i = 0;
+  const ov = document.createElement('div'); ov.className = 'tele';
+  const show = () => { ov.innerHTML = `<div class="prev">${esc(ss[i - 1] || '')}</div><div>${esc(ss[i])}</div><div style="display:flex;gap:8px;font-family:Inter"><button class="btn sm" data-tl="-1">Back</button><button class="btn sm pri" data-tl="1">Next sentence</button><button class="btn sm ghost" data-tl="x">Back to the page</button></div>`; };
+  show(); $('#rbody', R.el).appendChild(ov);
+  ov.onclick = e => { const b = e.target.closest('[data-tl]'); if (!b) { i = Math.min(ss.length - 1, i + 1); return show(); } if (b.dataset.tl === 'x') { ov.remove(); R.focus = null; refreshPanel(); return; } i = Math.max(0, Math.min(ss.length - 1, i + +b.dataset.tl)); show(); };
 }
 
-/* ---------- other views ---------- */
-function viewStats() {
-  const genres = [['Fantasy',34],['Mystery',18],['Romance',14],['Sci-fi',12],['Cooking',8]];
-  const heat = Array.from({length: 126}, (_, i) => { const v = hash(i + 3); return v > .82 ? 'l3' : v > .6 ? 'l2' : v > .4 ? 'l1' : ''; });
-  return shell('Reading stats', `<div class="cards">
-    <div class="card"><div class="muted">Streak</div><div class="big">12 days</div><small class="muted">Best: 31 days</small></div>
-    <div class="card"><div class="muted">2026 goal</div><div class="big">19 / 24</div><div class="bar" style="height:8px"><i style="width:79%"></i></div><small class="muted">5 to go, about 1 every 4 days</small></div>
-    <div class="card"><div class="muted">This week</div><div class="big">4 h 40 m</div><small class="muted">612 pages · avg 31 min a day</small></div></div>
-    <div class="cards" style="margin-top:16px"><div class="card"><h2>Top genres</h2>${genres.map(([g, n]) => `<div class="hbar"><span>${g}</span><span class="tr"><i style="width:${n / 34 * 100}%"></i></span><span>${n}%</span></div>`).join('')}</div>
-    <div class="card"><h2>Reading calendar</h2><div class="heat" aria-label="Days read in the last 18 weeks">${heat.map(c => `<i class="${c}"></i>`).join('')}</div><small class="muted">Last 18 weeks</small></div>
-    <div class="card"><h2>Reading spots</h2><table><tr><td>Home, window seat</td><td style="text-align:right">58%</td></tr><tr><td>Northside café</td><td style="text-align:right">21%</td></tr><tr><td>Morning train</td><td style="text-align:right">17%</td></tr><tr><td>Elsewhere</td><td style="text-align:right">4%</td></tr></table><small class="muted">Location is off by default. These come from spots you tagged.</small></div></div>
-    <h2 style="margin-top:26px">Year in review</h2><div class="recap"><div class="big">19 books · 6,204 pages</div><div>Your year was mostly <b>Fantasy</b>, with a Saltglass Maps binge in October. Longest session: 3 h 12 m on a Sunday.</div>
-    <div class="q">“Write down everything. Every turn.”</div><small>Your most highlighted line · The Lantern Cartographer</small><div><button class="btn sm" data-act="sharerecap">Share recap</button></div></div>`);
+/* toc + search */
+function tocSheet() {
+  const chs = ['Chapter One: The Bell Tower', 'Chapter Two: The Moving Streets', 'Chapter Three: The Ledger of Low Water', 'Chapter Four: Brine and Vellum', 'Chapter Five: The Low Archive', 'Chapter Six: Forty Years', 'Chapter Seven: The Turning Tide'];
+  sheet('Contents', chs.map((c, i) => `<button class="row" style="width:100%;text-align:left" data-ch="${i}"><span class="grow">${c}<small>${i < 1 ? 'Read' : i === 1 ? 'You are here · 6 min left' : (i * 9 + 14) + ' min'}</small></span>${i === 1 ? '<span class="pill acc">Now</span>' : ''}</button>`).join(''));
 }
-function viewStudy() {
-  const cards = S.hl.map(h => [h.text, h.note || 'From ' + (books.find(b => b.id === h.book) || {}).t]).concat(S.vocab.map(v => [v.w, v.d]));
-  const i = (S.fi || 0) % cards.length; const b = books[0];
-  return shell('Study', `<div class="cards"><div class="card"><h2>Flashcards</h2><p class="muted">Made from your highlights and saved words. Tap to flip.</p>
-    <button class="flash" id="flash"><div class="in"><div class="f">${esc(cards[i][0])}</div><div class="f b">${esc(cards[i][1])}</div></div></button>
-    <div class="chips" style="margin-top:12px"><button class="btn sm" data-act="again">Again</button><button class="btn sm pri" data-act="gotit">Got it</button><span class="muted" style="align-self:center">${i + 1} of ${cards.length}</span></div></div>
-    <div class="card"><h2>Cite a book</h2>${seg('cite', [['apa','APA'],['mla','MLA']], S.cite || 'apa')}<pre id="cite" style="white-space:pre-wrap;margin-top:10px">${S.cite === 'mla' ? `Varrow, Ilse. ${b.t}. Saltmere Press, 2024.` : `Varrow, I. (2024). ${b.t}. Saltmere Press.`}</pre><button class="btn sm" data-copy="cite">Copy</button></div></div>
-    <h2 style="margin-top:24px">Vocabulary builder</h2><div class="card scroll"><table class="stack"><thead><tr><th>Word</th><th>Meaning</th><th>Found in</th><th>Learned</th></tr></thead><tbody>${S.vocab.map((v, k) => `<tr><td><b>${esc(v.w)}</b></td><td>${esc(v.d)}</td><td>${esc(v.b)}</td><td><input type="checkbox" class="sw" data-vocab="${k}" ${v.ok ? 'checked' : ''} aria-label="Mark ${esc(v.w)} learned"></td></tr>`).join('')}</tbody></table></div>`);
+function searchSheet() {
+  const ov = sheet('Search in book', `<input type="search" id="bsq" placeholder="Words or a phrase" autofocus aria-label="Search in this book"><div id="bsr" style="margin-top:10px"><p class="muted sm">Try “lantern” or “tide”.</p></div>`);
+  $('#bsq', ov).oninput = e => {
+    const q = e.target.value.trim().toLowerCase(), ws = words(); const res = [];
+    if (q.length > 1) ws.forEach((w, i) => { if (w.toLowerCase().includes(q) && res.length < 30) res.push(i); });
+    $('#bsr', ov).innerHTML = q.length < 2 ? '<p class="muted sm">Type at least 2 letters.</p>' : res.length ? `<p class="muted sm">${res.length} result${res.length > 1 ? 's' : ''} in this chapter</p>` + res.map(i => `<button class="row" style="width:100%;text-align:left" data-jump="${i}"><span class="grow" style="font-family:Literata,serif">…${esc(ws.slice(Math.max(0, i - 6), i).join(' '))} <mark>${esc(ws[i])}</mark> ${esc(ws.slice(i + 1, i + 7).join(' '))}…</span></button>`).join('') : '<p class="muted">No matches.</p>';
+  };
 }
+function jumpTo(i) {
+  if (S.r.layout === 'scroll') { const w = $(`.w[data-i="${i}"]`, R.el); w && w.scrollIntoView({block: 'center'}); }
+  else { const w = $(`.w[data-i="${i}"]`, R.el); if (w) setPage(Math.floor(w.offsetLeft / step())); }
+  const w = $(`.w[data-i="${i}"]`, R.el); if (w) w.animate([{background: 'rgba(255,200,0,.8)'}, {background: 'transparent'}], {duration: 1400});
+  drawInk();
+}
+/* ---------- bookmarks ---------- */
 function bmSvg(d, w = 200, h = 600) {
   const {c1, c2, preset, text, font, hole, qr} = d; let pat = '';
-  if (preset === 'stripes') for (let i = 0; i < 12; i++) pat += `<rect x="0" y="${60 + i * 40}" width="${w}" height="12" fill="${c2}" opacity=".85"/>`;
-  if (preset === 'stars') for (let i = 0; i < 40; i++) pat += `<circle cx="${hash(i) * w}" cy="${80 + hash(i + 50) * (h - 160)}" r="${1 + hash(i + 9) * 3}" fill="${c2}"/>` + (i % 8 === 0 ? `<line x1="${hash(i) * w}" y1="${80 + hash(i + 50) * (h - 160)}" x2="${hash(i + 1) * w}" y2="${80 + hash(i + 51) * (h - 160)}" stroke="${c2}" stroke-width="1" opacity=".6"/>` : '');
-  if (preset === 'deco') for (let i = 0; i < 8; i++) pat += `<path d="M${w / 2} ${90 + i * 55} l${w / 2 - 20} 40 h-${w - 40}z" fill="none" stroke="${c2}" stroke-width="3"/>`;
-  if (preset === 'waves') for (let i = 0; i < 14; i++) pat += `<path d="M0 ${70 + i * 34} q${w / 4} -18 ${w / 2} 0 t${w / 2} 0" fill="none" stroke="${c2}" stroke-width="4"/>`;
-  if (preset === 'cover') pat = `<circle cx="${w}" cy="${h * .7}" r="${w * .9}" fill="${c2}" opacity=".5"/><circle cx="0" cy="${h * .3}" r="${w * .5}" fill="${c2}" opacity=".3"/>`;
-  return `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg"><rect width="${w}" height="${h}" rx="10" fill="${c1}"/>${pat}
-    ${hole ? `<circle cx="${w / 2}" cy="34" r="9" fill="#fff" stroke="${c2}" stroke-width="2"/>` : ''}
-    <rect x="16" y="${h - 150}" width="${w - 32}" height="${qr ? 134 : 70}" rx="8" fill="${c1}" opacity=".85"/>
-    <text x="${w / 2}" y="${h - 108}" text-anchor="middle" font-family="${font}, serif" font-size="22" font-weight="700" fill="${c2}">${esc(text).slice(0, 18)}</text>
-    ${qr ? `<g transform="translate(${w / 2 - 25},${h - 90}) scale(2)" fill="${c2}">${Array.from({length: 225}, (_, i) => hash(i + 7) > .5 || (i % 15 < 4 && i < 60) ? `<rect x="${i % 15 * 1.66}" y="${Math.floor(i / 15) * 1.66}" width="1.7" height="1.7"/>` : '').join('')}</g>` : ''}</svg>`;
+  if (preset === 'stripes') for (let i = 0; i < 12; i++) pat += `<rect x="0" y="${h * .1 + i * h * .066}" width="${w}" height="${h * .02}" fill="${c2}" opacity=".85"/>`;
+  if (preset === 'stars') for (let i = 0; i < 46; i++) pat += `<circle cx="${hash(i) * w}" cy="${h * .12 + hash(i + 50) * h * .62}" r="${(1 + hash(i + 9) * 3) * w / 200}" fill="${c2}"/>`;
+  if (preset === 'deco') for (let i = 0; i < 8; i++) pat += `<path d="M${w / 2} ${h * .14 + i * h * .085} l${w / 2 - w * .1} ${h * .06} h-${w * .8}z" fill="none" stroke="${c2}" stroke-width="${w * .015}"/>`;
+  if (preset === 'waves') for (let i = 0; i < 14; i++) pat += `<path d="M0 ${h * .1 + i * h * .055} q${w / 4} -${h * .03} ${w / 2} 0 t${w / 2} 0" fill="none" stroke="${c2}" stroke-width="${w * .02}"/>`;
+  if (preset === 'cover') pat = `<circle cx="${w}" cy="${h * .55}" r="${w * .9}" fill="${c2}" opacity=".45"/><circle cx="0" cy="${h * .25}" r="${w * .5}" fill="${c2}" opacity=".28"/>`;
+  if (preset === 'botanic') for (let i = 0; i < 7; i++) pat += `<path d="M${w / 2} ${h * .14 + i * h * .08} c${w * .2} -${h * .03} ${w * .3} ${h * .01} ${w * .34} ${h * .04} M${w / 2} ${h * .16 + i * h * .08} c-${w * .2} -${h * .03} -${w * .3} ${h * .01} -${w * .34} ${h * .04}" fill="none" stroke="${c2}" stroke-width="${w * .014}"/><path d="M${w / 2} ${h * .1} V${h * .72}" stroke="${c2}" stroke-width="${w * .012}"/>`;
+  const fsz = w * .11;
+  return `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="${w}" height="${h}" rx="${w * .05}" fill="${c1}"/>${pat}
+    ${hole ? `<circle cx="${w / 2}" cy="${h * .055}" r="${w * .045}" fill="#fff" stroke="${c2}" stroke-width="${w * .01}"/>` : ''}
+    ${text || qr ? `<rect x="${w * .08}" y="${h * (qr ? .74 : .82)}" width="${w * .84}" height="${h * (qr ? .22 : .12)}" rx="${w * .04}" fill="${c1}" opacity=".9"/>` : ''}
+    ${text ? `<text x="${w / 2}" y="${h * (qr ? .79 : .9)}" text-anchor="middle" font-family="${esc(font)}, serif" font-size="${fsz}" font-weight="700" fill="${c2}">${esc(text).slice(0, 18)}</text>` : ''}
+    ${qr ? `<g transform="translate(${w / 2 - w * .14},${h * .81}) scale(${w * .28 / 25})" fill="${c2}">${Array.from({length: 625}, (_, i) => { const x = i % 25, y = Math.floor(i / 25), fin = (x < 7 && y < 7) || (x > 17 && y < 7) || (x < 7 && y > 17); return (fin ? (x % 18 === 0 || y % 18 === 0 || x % 18 === 6 || y % 18 === 6 || (x % 18 > 1 && x % 18 < 5 && y % 18 > 1 && y % 18 < 5)) : hash(i + 7) > .55) ? `<rect x="${x}" y="${y}" width="1" height="1"/>` : ''; }).join('')}</g>` : ''}</svg>`;
 }
-function viewBookmarks() {
-  const d = S.bm; const presets = [['stripes','Stripes'],['stars','Constellation'],['deco','Deco'],['waves','Waves'],['cover','From a cover']];
-  return shell('Bookmarks', `<div class="bmd"><div><div class="bmprev" id="bmprev">${bmSvg(d)}</div><p class="muted" style="font-size:13px;text-align:center">${{'2x6':'2 × 6 in (5 × 15 cm)','15x6':'1.5 × 6 in','2x7':'2 × 7 in'}[d.size]} · shows on your shelves and in the reader</p></div>
-    <div><h2>Design</h2><div class="presets">${presets.map(([k, l]) => `<button data-preset="${k}" class="${d.preset === k ? 'on' : ''}" aria-label="${l}" title="${l}">${bmSvg(Object.assign({}, d, {preset: k, text: '', qr: false}), 100, 300)}</button>`).join('')}</div>
-    <div class="row"><span class="grow">Colors</span><div class="colors"><input type="color" value="${d.c1}" data-bm="c1" aria-label="Base color"><input type="color" value="${d.c2}" data-bm="c2" aria-label="Accent color"><button class="btn sm ghost" data-act="fromcover">Use a book's colors</button></div></div>
-    <div class="row"><span class="grow">Text</span><input type="text" value="${esc(d.text)}" data-bm="text" maxlength="18" style="max-width:220px" aria-label="Bookmark text"></div>
-    <div class="row"><span class="grow">Lettering</span><select data-bm="font" style="max-width:220px">${['Playfair Display','Bebas Neue','Literata','Manrope'].map(f => `<option ${d.font === f ? 'selected' : ''}>${f}</option>`).join('')}</select></div>
+const PRESETS = [['stripes','Stripes'],['stars','Constellation'],['deco','Deco'],['waves','Waves'],['botanic','Botanical'],['cover','From a cover']];
+views.bookmarks = tab => {
+  tab = tab || 'saved';
+  const head = `<div class="ltool">${seg('bmtab', [['saved','Saved bookmarks'],['designs','My designs'],['designer','Designer']], tab)}<span class="grow"></span>${tab === 'saved' ? `<select data-bmfilter aria-label="Filter by book" style="width:auto;max-width:200px"><option value="">All books</option>${[...new Set(S.bms.map(m => m.book))].map(id => `<option value="${id}" ${S.bmFilter == id ? 'selected' : ''}>${esc(byId(id).t)}</option>`).join('')}</select>` : ''}${tab === 'designs' ? `<button class="btn sm pri" data-act="newdesign">${ico('plus', 16)}New design</button>` : ''}</div>`;
+  if (tab === 'saved') {
+    const list = S.bms.filter(m => !S.bmFilter || m.book == S.bmFilter);
+    const g = new Map(); list.forEach(m => { if (!g.has(m.book)) g.set(m.book, []); g.get(m.book).push(m); });
+    return {title: 'Bookmarks', body: head + `<div class="pad">${list.length ? [...g].map(([id, ms]) => `<div class="secthead" style="margin-top:8px"><h2>${esc(byId(id).t)}</h2><span class="muted sm">${ms.length}</span></div><div class="bmlist">${ms.map(m => `<div style="display:flex;gap:6px;align-items:center">${bmItem(m)}<button class="ib" data-bmmore="${m.id}" aria-label="Bookmark options">${ico('more')}</button></div>`).join('')}</div>`).join('') : `<div class="empty">${ico('bm', 40)}<h2>No bookmarks yet</h2><p class="muted">Tap the bookmark at the top of any page. It shows up here and as a ribbon on your shelf.</p></div>`}
+      <p class="muted sm" style="margin-top:20px">Each bookmark uses one of your designs, so it looks the same on the shelf, in the reader and when you print it.</p></div>`};
+  }
+  if (tab === 'designs') return {title: 'Bookmarks', body: head + `<div class="pad"><div class="presets" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px">${S.designs.map(d => `<div class="card" style="padding:12px;text-align:center"><div style="height:200px;display:flex;justify-content:center">${bmSvg(d, 70, 210)}</div><b style="display:block;margin-top:8px">${esc(d.name)}</b><span class="muted xs">${S.bms.filter(m => m.design === d.id).length} bookmarks${S.defDesign === d.id ? ' · default' : ''}</span>
+      <div style="display:flex;gap:4px;justify-content:center;margin-top:8px;flex-wrap:wrap"><button class="btn sm" data-editdesign="${d.id}">Edit</button>${S.defDesign !== d.id ? `<button class="btn sm ghost" data-defdesign="${d.id}">Make default</button>` : '<span class="pill acc">Default</span>'}<button class="ib" data-designmore="${d.id}" aria-label="More">${ico('more', 18)}</button></div></div>`).join('')}
+      <button class="card" data-act="newdesign" style="display:grid;place-items:center;gap:8px;min-height:300px;border-style:dashed">${ico('plus', 30)}<b>New design</b><span class="muted xs">Start from a preset or a book's colors</span></button></div></div>`};
+  const d = S.draft || (S.draft = clone(design(S.defDesign)));
+  return {title: 'Bookmarks', body: head + `<div class="pad"><div class="bmd"><div><div class="bmprev" id="bmprev">${bmSvg(d)}</div><p class="muted sm" style="text-align:center">${{'2x6':'2 × 6 in (5 × 15 cm)','15x6':'1.5 × 6 in (4 × 15 cm)','2x7':'2 × 7 in (5 × 18 cm)'}[d.size]}</p></div>
+    <div><label class="fld"><span>Name</span><input type="text" value="${esc(d.name)}" data-bm="name"></label>
+    <h3 style="margin-top:16px">Pattern</h3><div class="presets">${PRESETS.map(([k, l]) => `<button data-preset="${k}" class="${d.preset === k ? 'on' : ''}" aria-label="${l}" title="${l}">${bmSvg(Object.assign({}, d, {preset: k, text: '', qr: false}), 100, 300)}</button>`).join('')}</div>
+    <div class="group"><div class="row"><span class="grow">Colors</span><div class="colors"><input type="color" value="${d.c1}" data-bm="c1" aria-label="Base color"><input type="color" value="${d.c2}" data-bm="c2" aria-label="Pattern color"><button class="btn sm ghost" data-act="fromcover">From a book</button></div></div>
+    <div class="row"><span class="grow">Text</span><input type="text" value="${esc(d.text)}" data-bm="text" maxlength="18" style="max-width:200px" aria-label="Bookmark text"></div>
+    <div class="row"><span class="grow">Lettering</span><select data-bm="font">${['Playfair Display','Cinzel','Bebas Neue','Literata','Libre Baskerville','Inter'].map(f => `<option ${d.font === f ? 'selected' : ''}>${f}</option>`).join('')}</select></div>
     <div class="row"><span class="grow">Size</span>${seg('bmsize', [['2x6','2×6 in'],['15x6','1.5×6'],['2x7','2×7']], d.size)}</div>
-    <label class="row"><span class="grow">Tassel hole guide</span><input type="checkbox" class="sw" data-bm="hole" ${d.hole ? 'checked' : ''}></label>
-    <label class="row"><span class="grow">QR code to my notes<small>Links back to this book's highlights</small></span><input type="checkbox" class="sw" data-bm="qr" ${d.qr ? 'checked' : ''}></label>
-    <div class="chips" style="margin-top:14px"><button class="btn pri" data-act="usebm">Use in the app</button><button class="btn" data-act="printbm">Export for printing</button><button class="btn ghost" data-act="savebm">Save design</button></div>
-    ${S.myBms.length ? `<h3 style="margin-top:16px">My designs</h3><div class="presets">${S.myBms.map((m, i) => `<button data-mybm="${i}" aria-label="Saved design ${i + 1}">${bmSvg(m, 100, 300)}</button>`).join('')}</div>` : ''}</div></div>`);
-}
-function printSheet() {
-  sheet('Export for printing', `<div class="row"><span class="grow">Paper</span>${seg('paper', [['letter','US Letter'],['a4','A4']], 'letter')}</div>
-    <div class="row"><span class="grow">Per sheet</span>${seg('per', [['3','3'],['4','4']], '4')}</div>
-    <label class="row"><span class="grow">3 mm bleed and crop marks</span><input type="checkbox" class="sw" checked></label>
-    <label class="row"><span class="grow">Back side (double-sided)</span><input type="checkbox" class="sw"></label>
-    <div class="printsheet" aria-label="Print sheet preview">${[0,1,2,3].map(() => `<div style="position:relative;padding:8px;background:repeating-linear-gradient(0deg,#000 0 1px,transparent 1px 100%) 0 0/8px 8px no-repeat,repeating-linear-gradient(90deg,#000 0 1px,transparent 1px 100%) 0 0/8px 8px no-repeat">${bmSvg(S.bm)}</div>`).join('')}</div>
-    <p class="muted" style="font-size:13px">In the app this saves a 300 dpi PDF (CMYK-safe colors) and an SVG. This preview page can't download files, so the SVG is below to copy.</p>
-    <pre id="svgsrc">${esc(bmSvg(S.bm))}</pre><button class="btn sm" data-copy="svgsrc">Copy SVG</button>`, true);
-}
-function viewPrefs() {
-  const p = S.prefs;
-  return shell('Settings', `<div class="cards" style="align-items:start">
-  <div class="card"><h2>Appearance</h2><div class="row"><span class="grow">Theme</span>${seg('ptheme', [['system','System'],['light','Light'],['dark','Dark']], p.theme)}</div>
-    <div class="row"><span class="grow">Accent color</span><div class="colors"><input type="color" value="${p.accent || '#2448d8'}" data-pref="accent" aria-label="Accent color"><button class="btn sm ghost" data-act="resetacc">Reset</button></div></div>
-    ${sw('hc', p.hc, 'High contrast')}${sw('eink', p.eink, 'E-ink mode', 'No animation, pure black on white, fewer refreshes')}
-    ${sw('perf', p.perf || reduced, 'Performance mode', reduced ? 'On because your system asks for reduced motion' : 'Turns off 3D, blur and shadows')}${sw('curl', p.curl, '3D page curl and hardcover opening')}</div>
-  <div class="card"><h2>Sync and backup</h2><div class="row"><span class="grow">Sync to</span><select data-pref="sync" style="max-width:200px">${[['off','Off (this device only)'],['webdav','WebDAV / Nextcloud'],['gdrive','Google Drive'],['server','My FluidLibrary server']].map(([v, l]) => `<option value="${v}" ${p.sync === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-    <div class="row"><span class="grow">${S.demo === 'error' ? '<span style="color:var(--warn)">Paused: login rejected</span>' : 'Last synced 2 min ago'}<small>End-to-end encrypted. The storage only sees encrypted blobs.</small></span></div>
-    <div class="row"><span class="grow">Link another device<small>Phone, tablet or computer</small></span><button class="btn sm" data-act="link">Show QR</button></div>
-    <div class="row"><span class="grow">Keep books offline</span><select style="max-width:160px"><option>Currently reading</option><option>All books</option><option>None</option></select></div></div>
-  <div class="card"><h2>Library</h2>${sw('autoImport', p.autoImport, 'Auto-import from watched folders', '~/Books, ~/Downloads')}
-    <div class="row"><span class="grow">Metadata source</span>${seg('src', [['openlibrary','Open Library'],['google','Google Books']], p.src)}</div>
-    ${sw('askmeta', true, 'Ask before replacing anything I wrote', 'Always on', true)}${sw('dupes', true, 'Detect duplicates')}${sw('seriesgrp', true, 'Group books by series')}</div>
-  <div class="card"><h2>Dictionaries</h2><div class="row"><span class="grow">English pocket dictionary<small>Installed · 4 MB</small></span></div><div class="row"><span class="grow">Full English dictionary<small>38 MB</small></span><button class="btn sm">Download</button></div><div class="row"><span class="grow">English → Spanish<small>Installed · 9 MB</small></span></div></div>
-  <div class="card"><h2>Privacy and lock</h2>${sw('lock', p.lock, 'App lock', 'PIN, password or fingerprint')}${sw('kids', p.kids, 'Kids mode', 'Read-along highlighting, a locked shelf and PIN-protected settings')}</div>
-  <div class="card"><h2>Updates</h2><div class="row"><span class="grow">Channel</span>${seg('channel', [['stable','Stable'],['beta','Beta']], p.channel)}</div><div class="row"><span class="grow">Checks daily and tells you<small>Version 0.1.0 · up to date</small></span><button class="btn sm" data-act="update">Check now</button></div></div>
-  <div class="card"><h2>Keyboard</h2><table><tr><td>/</td><td>Search</td></tr><tr><td>← →</td><td>Move along a shelf, turn pages</td></tr><tr><td>Enter</td><td>Pull out / open book</td></tr><tr><td>Esc</td><td>Put back / close</td></tr><tr><td>+ −</td><td>Text size in the reader</td></tr></table></div></div>`);
+    ${sw('draft.hole', d.hole, 'Tassel hole', 'Adds a cut guide on the print file')}${sw('draft.qr', d.qr, 'QR code to your notes', 'Scan it to open this book\'s highlights')}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" data-act="savedesign">Save design</button><button class="btn" data-act="printbm">Print or export</button><button class="btn ghost" data-act="defdraft">Save and make default</button></div></div></div></div>`};
+};
+function printSheet(d) {
+  d = d || S.draft || design(S.defDesign);
+  const ov = sheet('Print or export', `<div class="row"><span class="grow">Paper</span>${seg('paper', [['letter','US Letter'],['a4','A4']], 'letter')}</div>
+    <div class="row"><span class="grow">How many</span>${seg('per', [['1','1'],['4','4 per sheet'],['8','8 per sheet']], '4')}</div>
+    ${sw('x.bleed', true, '3 mm bleed and crop marks', 'For clean edges when you cut')}${sw('x.back', false, 'Print a back side', 'Book title and your favorite line')}${sw('x.cmyk', true, 'Print-safe colors (CMYK)')}
+    <div class="printsheet" aria-label="Print preview">${[0, 1, 2, 3].map(() => bmSvg(d, 200, 600)).join('')}</div>
+    <p class="muted sm">The app saves a 300 dpi PDF and an SVG, ready for a home printer or a print shop. This preview page can't download files, so the SVG is below to copy.</p>
+    <pre id="svgsrc">${esc(bmSvg(d))}</pre>`, {center: true, foot: `<button class="btn ghost" data-copy="svgsrc">Copy SVG</button><button class="btn pri" data-act="fakeprint">Save PDF</button>`});
 }
 
-/* ---------- router ---------- */
-const views = {library: viewLibrary, stats: viewStats, study: viewStudy, bookmarks: viewBookmarks, prefs: viewPrefs};
-function render() {
-  const v = $('#view'); const focusQ = document.activeElement && document.activeElement.id === 'q';
-  v.innerHTML = views[S.view]();
-  $$('.rail a').forEach(a => a.classList.toggle('on', a.dataset.nav === S.view));
-  if (focusQ) { const q = $('#q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+/* ---------- goals & stats ---------- */
+const DAYS = ['S','M','T','W','T','F','S'];
+views.stats = per => {
+  per = per || 'week';
+  const mins = [34, 22, 0, 41, 30, 55, 18], g = S.goal.type === 'minutes' ? S.goal.amount : 30, mx = Math.max(...mins, g) * 1.15;
+  const heat = Array.from({length: 182}, (_, i) => { const v = hash(i + 3); return v > .8 ? 'l3' : v > .58 ? 'l2' : v > .38 ? 'l1' : ''; });
+  return {title: 'Goals & stats', body: `<div class="ltool">${seg('per', [['week','Week'],['month','Month'],['year','Year'],['all','All time']], per)}<span class="grow"></span><button class="btn sm" data-act="goal">${ico('target', 16)}Goals</button><button class="btn sm" data-act="reminders">${ico('bell', 16)}Reminders</button></div>
+  <div class="pad">
+    <button class="wrapban" data-act="wrapped" style="margin-top:0">${ico('spark', 30)}<span style="flex:1"><b>2026 Wrapped</b><span style="opacity:.9">Your year in books, story by story.</span></span>${ico('play', 26)}</button>
+    <div class="cards" style="margin-top:16px">
+      <div class="card"><div class="ringw">${ring(18 / g, '18 min', 'of ' + g)}<div><b>Today</b><div class="muted sm">${esc(goalText())}</div><div class="sm" style="margin-top:4px">12 min to go</div></div></div></div>
+      <div class="card"><div class="muted sm">Streak</div><div class="big">${ico('flame', 26)} 12 days</div><div class="muted sm" style="margin-top:6px">Best: 31 days · 1 streak freeze left this month</div></div>
+      <div class="card"><div class="muted sm">2026 books</div><div class="big">19 / ${S.goal.yearly}</div><div class="bar" style="margin-top:10px;height:7px"><i style="width:${19 / S.goal.yearly * 100}%"></i></div><div class="muted sm" style="margin-top:6px">${S.goal.yearly - 19} to go · about one every 4 days</div></div>
+      <div class="card"><div class="muted sm">This ${per === 'all' ? 'year' : per}</div><div class="big">${{week:'3 h 20 min', month:'14 h 5 min', year:'94 h', all:'212 h'}[per]}</div><div class="muted sm" style="margin-top:6px">${{week:'612 pages · 5 of 7 days on goal', month:'2,410 pages · 4 books', year:'6,204 pages · 19 books', all:'14,880 pages · 41 books'}[per]}</div></div></div>
+    <div class="cards" style="margin-top:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))">
+      <div class="card"><h2>Minutes per day</h2><div class="cols" role="img" aria-label="Minutes read each day this week">${mins.map((m, i) => `<div><i class="${m >= g ? 'met' : ''}" style="height:${m / mx * 100}%"></i>${['Thu','Fri','Sat','Sun','Mon','Tue','Wed'][i]}</div>`).join('')}<span class="gl" style="bottom:${g / mx * 100 * .82 + 18}px">goal ${g}</span></div></div>
+      <div class="card"><h2>What you read</h2>${[['Fantasy',34],['Mystery',18],['Romance',14],['Sci-fi',12],['Cooking',8],['Manga',7]].map(([n, v]) => `<div class="hbar"><span>${n}</span><span class="tr"><i style="width:${v / 34 * 100}%"></i></span><span>${v}%</span></div>`).join('')}</div>
+      <div class="card"><h2>When you read</h2><div class="cols" style="height:110px">${[2, 1, 0, 0, 0, 1, 3, 4, 2, 2, 3, 5, 4, 3, 3, 4, 5, 6, 8, 10, 14, 18, 12, 6].map((v, i) => `<div><i style="height:${v / 18 * 100}%;max-width:10px"></i>${i % 6 === 0 ? (i ? i + 'h' : '12a') : ''}</div>`).join('')}</div><p class="muted sm">Most of your reading happens between 9 and 11 PM.</p></div>
+      <div class="card"><h2>Reading calendar</h2><div class="heat" role="img" aria-label="Days you read over the last six months">${heat.map(c => `<i class="${c}"></i>`).join('')}</div><p class="muted sm" style="margin-top:8px">Last 26 weeks · darker means longer</p></div>
+      <div class="card"><h2>Reading spots</h2><div class="mapbox"><svg viewBox="0 0 400 220" role="img" aria-label="Map of places you read"><path d="M0 150 C80 120 120 170 200 140 S320 90 400 120 V220 H0z" fill="color-mix(in srgb,var(--acc) 14%,transparent)"/><path d="M30 40 L140 60 L220 30 L360 70" stroke="var(--line)" stroke-width="6" fill="none"/><path d="M60 0 V220 M250 0 V220" stroke="var(--line)" stroke-width="4"/>${[[120,80,'Home, window seat','58%'],[260,60,'Northside café','21%'],[200,150,'Morning train','17%']].map(([x, y, n, p]) => `<g><circle cx="${x}" cy="${y}" r="${parseInt(p) / 4 + 6}" fill="var(--acc)" opacity=".25"/><circle cx="${x}" cy="${y}" r="6" fill="var(--acc)"/><text x="${x + 12}" y="${y + 4}" font-size="12" fill="currentColor" font-weight="600">${n} · ${p}</text></g>`).join('')}</svg></div><p class="muted sm" style="margin-top:8px">Off unless you turn it on. Spots are named by you and never leave your devices.</p></div>
+    </div>
+    <div class="secthead"><h2>Milestones</h2></div><div class="hscroll">${[['flame','31-day streak','October'],['book','1,000 pages','in March'],['target','Goal met 5 weeks in a row','November'],['star','Finished a series','Iron Orchard'],['moon','Night owl','100 hours after 9 PM']].map(([i, t, s]) => `<div class="card" style="width:170px;text-align:center"><div style="width:48px;height:48px;margin:0 auto 8px;border-radius:50%;background:var(--accs);color:var(--acc);display:grid;place-items:center">${ico(i, 24)}</div><b class="sm">${t}</b><div class="muted xs">${s}</div></div>`).join('')}</div>
+  </div>`};
+};
+function goalSheet() {
+  const g = clone(S.goal);
+  const draw = () => `<h3>Daily goal</h3>${seg('gtype', [['minutes','Minutes'],['pages','Pages'],['chapters','Chapters']], g.type === 'books' ? 'minutes' : g.type, true)}
+    <label class="sl" style="grid-template-columns:auto 1fr 64px;margin-top:12px"><span>Each day</span><input type="range" min="${g.type === 'chapters' ? 1 : 5}" max="${g.type === 'pages' ? 150 : g.type === 'chapters' ? 6 : 180}" step="${g.type === 'chapters' ? 1 : 5}" value="${g.amount}" data-g="amount"><output>${g.amount} ${g.type === 'minutes' ? 'min' : g.type}</output></label>
+    <h3 style="margin-top:16px">On these days</h3><div class="goal-days">${DAYS.map((d, i) => `<button data-gday="${i}" class="${g.days.includes(i) ? 'on' : ''}" aria-pressed="${g.days.includes(i)}" aria-label="${['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][i]}">${d}</button>`).join('')}</div>
+    <h3 style="margin-top:18px">Yearly goal</h3><label class="sl" style="grid-template-columns:auto 1fr 64px"><span>Books in 2026</span><input type="range" min="1" max="100" value="${g.yearly}" data-g="yearly"><output>${g.yearly}</output></label>
+    ${sw('x.freeze', true, 'Streak freezes', 'Miss a day without losing your streak, twice a month')}${sw('x.vac', false, 'Pause goals', 'For holidays or busy weeks')}`;
+  const ov = sheet('Reading goals', `<div id="gbody">${draw()}</div>`, {foot: `<button class="btn pri" data-gsave>Save goals</button>`});
+  ov._g = g; ov._draw = () => { $('#gbody', ov).innerHTML = draw(); };
+  ov.querySelector('[data-gsave]').onclick = () => { S.goal = g; save('goal'); closeOv(ov); render(true); toast('Goal saved: ' + goalText()); };
+  return ov;
 }
-function route() { const h = location.hash.slice(1); S.view = views[h] ? h : 'library'; closeSheet(); closeStage(); if (R.el) closeReader(); render(); }
-addEventListener('hashchange', route);
+function remSheet() {
+  const r = clone(S.rem);
+  const draw = () => `${`<label class="row"><span class="grow"><b>Reading reminders</b><small>A nudge to read, on this device and your others</small></span><input type="checkbox" class="sw" data-rem="on" ${r.on ? 'checked' : ''}></label>`}
+    <div style="${r.on ? '' : 'opacity:.45;pointer-events:none'}">
+    <h3 style="margin-top:14px">When</h3>${seg('rmode', [['fixed','At set times'],['random','Random times'],['smart','When I usually read']], r.mode, true)}
+    ${r.mode === 'fixed' ? `<div style="display:grid;gap:8px;margin-top:12px">${r.times.map((t, i) => `<div style="display:flex;gap:8px"><input type="time" value="${t}" data-rtime="${i}" aria-label="Reminder time ${i + 1}">${r.times.length > 1 ? `<button class="ib" data-rdel="${i}" aria-label="Remove time">${ico('trash', 18)}</button>` : ''}</div>`).join('')}<button class="btn sm ghost" data-radd style="justify-self:start">${ico('plus', 16)}Add a time</button></div>` : ''}
+    ${r.mode === 'random' ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px"><label class="fld"><span>From</span><input type="time" value="${r.from}" data-rem="from"></label><label class="fld"><span>To</span><input type="time" value="${r.to}" data-rem="to"></label></div><label class="sl" style="grid-template-columns:auto 1fr 40px"><span>Nudges a day</span><input type="range" min="1" max="5" value="${r.count}" data-rem="count"><output>${r.count}</output></label>` : ''}
+    ${r.mode === 'smart' ? `<p class="muted sm" style="margin-top:10px">FluidLibrary learns when you usually open a book (right now around 9:40 PM) and reminds you then. This stays on your devices.</p>` : ''}
+    <h3 style="margin-top:16px">Days</h3><div class="goal-days">${DAYS.map((d, i) => `<button data-rday="${i}" class="${r.days.includes(i) ? 'on' : ''}" aria-pressed="${r.days.includes(i)}">${d}</button>`).join('')}</div>
+    ${sw('x.ifgoal', true, 'Skip if I already hit today\'s goal')}${`<label class="row"><span class="grow">Streak at risk<small>One extra nudge at 8 PM if you haven't read today</small></span><input type="checkbox" class="sw" data-rem="streak" ${r.streak ? 'checked' : ''}></label>`}
+    <div class="row"><span class="grow">Quiet hours</span><input type="time" value="${r.quietFrom}" style="width:auto" data-rem="quietFrom" aria-label="Quiet from"> to <input type="time" value="${r.quietTo}" style="width:auto" data-rem="quietTo" aria-label="Quiet until"></div>
+    <h3 style="margin-top:14px">Tone</h3>${seg('rstyle', [['gentle','Gentle'],['coach','Motivating'],['book','Just the book']], r.style, true)}
+    <div class="notif"><span class="ic">${ico('book', 18)}</span><div><b class="sm">FluidLibrary · now</b><div class="sm">${{gentle:'A few pages of The Lantern Cartographer before bed? You\'re 6 minutes from the end of the chapter.', coach:'12 minutes left on today\'s goal. Keep your 12-day streak going!', book:'The Lantern Cartographer · Chapter 2 · 6 min left'}[r.style]}</div><small>Tap to open right where you stopped</small></div></div>
+    <p class="muted xs">Android and desktop use system notifications. The web app asks for permission the first time.</p></div>`;
+  const ov = sheet('Reminders', `<div id="rbody2">${draw()}</div>`, {foot: `<button class="btn ghost" data-rtest>Send a test</button><button class="btn pri" data-rsave>Save</button>`});
+  ov._r = r; ov._draw = () => { $('#rbody2', ov).innerHTML = draw(); };
+  ov.querySelector('[data-rsave]').onclick = () => { S.rem = r; save('rem'); closeOv(ov); render(true); toast(r.on ? 'Reminders saved' : 'Reminders off'); };
+  ov.querySelector('[data-rtest]').onclick = () => toast('Test notification sent to this device');
+  return ov;
+}
 
-/* ---------- events ---------- */
-document.addEventListener('click', e => {
-  const t = e.target.closest('button, a, [data-act], .w, .panel') || e.target;
-  const d = t.dataset || {};
-  if (e.target.id === 'sheet') return closeSheet();
-  if (d.close !== undefined) return closeSheet();
-  if (t.id === 'stage' || e.target.id === 'stage') return putBack();
-  if (!t.closest('#pop') && !t.classList.contains('w')) closePop();
+/* ---------- wrapped ---------- */
+const WS = [
+  {bg:'linear-gradient(160deg,#ff3d6e,#ff8a3d)', blobs:[['#ffd23f',220,-40,-40],['#7b2cbf',260,180,520]], html:`<div class="k in">FluidLibrary Wrapped</div><div class="huge in2">Your 2026 in books</div><p class="in3">Tap to keep going.</p>`},
+  {bg:'linear-gradient(160deg,#1d1bd8,#5b2cd8)', blobs:[['#2ee6a6',240,200,-30],['#ff4f8b',180,-60,560]], html:`<div class="k in">You spent</div><div class="huge in2">94 hours</div><p class="in3">reading this year. That's 5,640 minutes, more than a full day every month.</p>`},
+  {bg:'linear-gradient(160deg,#0d9488,#14532d)', blobs:[['#fde047',200,220,600]], html:`<div class="k in">You finished</div><div class="big in2">19 books<br>6,204 pages</div><div class="in3" style="display:flex;margin-top:10px">${[1, 4, 8, 14, 17, 18, 10].map((id, i) => `<div style="width:70px;margin-left:${i ? -26 : 0}px;transform:rotate(${(i - 3) * 5}deg)">${cover(books.find(b => b.id === id))}</div>`).join('')}</div>`},
+  {bg:'linear-gradient(160deg,#f59e0b,#dc2626)', blobs:[['#fff',160,240,40]], html:`<div class="k in">Your top genre</div><div class="huge in2">Fantasy</div><div class="in3" style="display:grid;gap:8px">${[['Fantasy',34],['Mystery',18],['Romance',14],['Sci-fi',12]].map(([n, v]) => `<div style="display:flex;gap:10px;align-items:center;font-weight:700"><span style="width:80px">${n}</span><span style="flex:1;height:12px;background:rgba(255,255,255,.25);border-radius:9px"><i style="display:block;height:100%;width:${v / 34 * 100}%;background:#fff;border-radius:9px"></i></span>${v}%</div>`).join('')}</div>`},
+  {bg:'linear-gradient(160deg,#1c3a5e,#0b1320)', blobs:[['#f3d27a',260,160,-60]], html:`<div class="k in">Your top author</div><div class="big in2">Ilse Varrow</div><p class="in3">You spent 31 hours in Saltmere, and read all three Saltglass Maps books in October.</p>`},
+  {bg:'linear-gradient(160deg,#9333ea,#db2777)', blobs:[['#22d3ee',200,-50,560]], html:`<div class="k in">Your top books</div><div class="wlist in2">${[1, 4, 14, 17, 18].map(id => { const b = books.find(x => x.id === id); return `<div>${cover(b)}<span>${esc(b.t)}<br><small style="font-weight:500;opacity:.8;font-size:13px">${esc(b.a)}</small></span></div>`; }).join('')}</div>`},
+  {bg:'linear-gradient(160deg,#f3e7cf,#e9cfa0)', fg:'#2a2016', blobs:[['#c2410c',140,260,80]], html:`<div class="k in">The line you highlighted most</div><div class="in2" style="font-family:Literata,serif;font-size:clamp(26px,8cqw,38px);line-height:1.2;font-weight:600">“Write down everything. Every turn.”</div><p class="in3">The Lantern Cartographer · highlighted on 3 devices, shared twice</p>`},
+  {bg:'linear-gradient(160deg,#111827,#312e81)', blobs:[['#fde68a',90,280,120],['#a78bfa',260,-80,520]], html:`<div class="k in">Your reading personality</div><div class="big in2">The Night Owl Cartographer</div><p class="in3">68% of your reading happened after 9 PM, and you never skip the maps at the front.</p>`},
+  {bg:'linear-gradient(160deg,#16a34a,#065f46)', blobs:[['#bbf7d0',220,200,560]], html:`<div class="k in">Your longest streak</div><div class="huge in2">31 days</div><p class="in3">October 3 to November 2. Your best month was October, with 4 books.</p>`},
+  {bg:'linear-gradient(160deg,#ff3d6e,#1d1bd8)', blobs:[['#ffd23f',200,250,-40]], html:`<div class="k in">2026 Wrapped</div><div class="wcard in2"><div><small>Time reading</small><b>94 h</b></div><div><small>Books</small><b>19</b></div><div><small>Top genre</small><b>Fantasy</b></div><div><small>Top author</small><b>Ilse Varrow</b></div><div><small>Streak</small><b>31 days</b></div><div><small>You are</small><b>Night owl</b></div></div><div class="wshare in3"><button class="btn" data-act="wshare">${ico('share', 16)}Share</button><button class="btn" data-act="wsave">${ico('dl', 16)}Save image</button><button class="btn" data-wgo="0" style="background:rgba(255,255,255,.2);color:#fff">Watch again</button></div>`},
+];
+let W = null;
+function wrapped() {
+  const ov = document.createElement('div'); ov.className = 'wrapped'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', '2026 Wrapped');
+  ov.innerHTML = `<div class="wstory" tabindex="0"><div class="wbars">${WS.map(() => '<i><b></b></i>').join('')}</div><div class="wtop">${logo(22)}<span>2026 Wrapped</span><span class="grow"></span><button class="ib" data-w="pause" aria-label="Pause">${ico('pause', 18)}</button><button class="ib" data-w="close" aria-label="Close">${ico('x')}</button></div><div id="wsl"></div><button class="wtap l" data-w="prev" aria-label="Previous"></button><button class="wtap r" data-w="next" aria-label="Next"></button></div>`;
+  app().appendChild(ov); W = {ov, i: 0, paused: false}; wShow(0); $('.wstory', ov).focus();
+  const st = $('.wstory', ov); let holdT;
+  st.addEventListener('pointerdown', e => { if (e.target.closest('.wtop,.wshare')) return; holdT = setTimeout(() => { if (W) { W.held = true; wPause(true); } }, 220); });
+  st.addEventListener('pointerup', () => { clearTimeout(holdT); if (W && W.held) { W.held = false; wPause(false); W.skip = true; setTimeout(() => W && (W.skip = false), 30); } });
+}
+function wShow(i) {
+  if (!W) return; W.i = i = Math.max(0, Math.min(WS.length - 1, i)); const s = WS[i];
+  $$('.wbars i', W.ov).forEach((b, k) => { b.className = k < i ? 'done' : k === i ? 'now' : ''; });
+  const st = $('.wstory', W.ov); st.style.background = s.bg; st.style.color = s.fg || '#fff';
+  $('#wsl', W.ov).innerHTML = `<div class="wslide">${(s.blobs || []).map(([c, sz, x, y]) => `<span class="wblob" style="background:${c};width:${sz}px;height:${sz}px;left:${x}px;top:${y}px;opacity:.35"></span>`).join('')}${s.html}</div>`;
+  const bar = $('.wbars i.now b', W.ov); clearTimeout(W.t);
+  if (i < WS.length - 1 && animOn()) { bar.onanimationend = () => wShow(W.i + 1); } else { bar.onanimationend = null; if (!animOn()) bar.style.width = '100%'; }
+  if (W.paused) st.classList.add('paused');
+}
+function wPause(p) { if (!W) return; W.paused = p; $('.wstory', W.ov).classList.toggle('paused', p); const b = $('[data-w="pause"]', W.ov); if (b) b.innerHTML = ico(p ? 'play' : 'pause', 18); }
+function wClose() { if (!W) return; W.ov.remove(); W = null; }
 
-  if (t.classList.contains('spine') && d.id) return openStage(allBooks().find(b => b.id == d.id), t);
-  if (t.classList.contains('tile') && d.id) return openStage(allBooks().find(b => b.id == d.id), t);
-  if (d.mini) { const b = allBooks().find(x => x.id == d.mini); closeStage(); return openStage(b, null); }
-  if (t.closest('#b3d') && !t.closest('.back button, .back .tile, .back textarea')) return openFromStage();
-  if (d.st === 'open') return openFromStage();
-  if (d.st === 'flip') return flip();
-  if (d.st === 'back') return putBack();
-  if (d.st === 'share') return shareSheet(stageBook);
-  if (d.rate) { stageBook.rating = +d.rate; $('.back', $('#b3d')).outerHTML = backFace(stageBook); toast('Rated ' + d.rate + ' stars'); return; }
-  if (d.sort) { S.sort = d.sort; S.mood = null; store.set('sort', S.sort); return render(); }
-  if (d.mood) { S.mood = S.mood === d.mood ? null : d.mood; return render(); }
-  if (d.layout) { S.layout = d.layout; store.set('layout', S.layout); return render(); }
-  if (d.state) { S.demo = d.state; $$('#demo [data-state]').forEach(b => b.classList.toggle('on', b === t)); if (S.view !== 'library') location.hash = 'library'; return render(); }
-  if (d.go) { location.hash = d.go; if (R.el) closeReader(); return; }
-  if (d.friend) { closeSheet(); return toast('Sent to ' + d.friend + ' (simulated)'); }
-  if (d.copy || d.copytext) { const txt = d.copytext || $('#' + d.copy).textContent; navigator.clipboard && navigator.clipboard.writeText(txt).then(() => toast('Copied'), () => toast('Copy blocked here; select the text instead')); return; }
-  if (d.preset) { S.bm.preset = d.preset; store.set('bm', S.bm); return render(); }
-  if (d.mybm) { Object.assign(S.bm, S.myBms[d.mybm]); store.set('bm', S.bm); return render(); }
-  if (d.v && t.parentElement.dataset.seg) return segChange(t.parentElement.dataset.seg, d.v);
-  if (d.hl) { const p = $('#pop'); const s = p._w.closest('.s'); s.classList.remove('hl-y', 'hl-b', 'hl-p'); s.classList.add('hl-' + d.hl); S.hl = S.hl.filter(h => !(h.book === R.b.id && h.s == s.dataset.s)); S.hl.push({book: R.b.id, s: +s.dataset.s, color: d.hl, text: s.textContent.trim()}); store.set('hl', S.hl); closePop(); return toast('Highlighted'); }
-  if (d.pop) return popAct(d.pop);
-  if (d.panel !== undefined) return zoomPanel(+d.panel);
-  if (t.classList.contains('w') && R.el) return wordPop(t);
-  if (d.r) return readerAct(d.r);
-  if (d.act) return act(d.act, t);
-  if (t.id === 'flash' || t.closest('#flash')) return $('#flash').classList.toggle('flip');
+/* ---------- study ---------- */
+views.study = () => {
+  const cards = S.hl.map(h => [hlText(h), h.note || 'From ' + byId(h.book).t]).concat([['meridian', 'A line of constant longitude through a place.'], ['quay', 'A platform beside water for loading ships.'], ['actuary', 'Someone who works out risk using statistics.']]);
+  const i = (S.fi || 0) % cards.length, b = byId(1);
+  const vocab = store.get('vocab', [['meridian','A line of constant longitude through a place.','The Lantern Cartographer',true],['actuary','Someone who works out risk using statistics.','A Quiet Number',false],['quay','A platform beside water for loading ships.','The Lantern Cartographer',false],['heliograph','A signalling device that flashes sunlight with a mirror.','Static Over Ardent',true]]);
+  return {title: 'Study', body: `<div class="pad"><div class="cards">
+    <div class="card"><h2>Flashcards</h2><p class="muted sm">From your highlights and saved words. Tap the card to flip it.</p><button class="flash" id="flash" style="width:100%;height:210px;perspective:900px;display:block"><div class="fin" style="position:relative;height:100%;transform-style:preserve-3d;transition:transform .45s"><div style="position:absolute;inset:0;backface-visibility:hidden;border-radius:14px;background:var(--bg2);display:grid;place-items:center;padding:20px;font-family:Literata,serif;font-size:18px">${esc(cards[i][0])}</div><div style="position:absolute;inset:0;backface-visibility:hidden;border-radius:14px;background:var(--accs);display:grid;place-items:center;padding:20px;transform:rotateY(180deg)">${esc(cards[i][1])}</div></div></button>
+      <div style="display:flex;gap:8px;margin-top:12px;align-items:center"><button class="btn sm" data-act="again">Again</button><button class="btn sm pri" data-act="gotit">Got it</button><span class="muted sm" style="margin-left:auto">${i + 1} of ${cards.length}</span></div></div>
+    <div class="card"><h2>Cite a book</h2><select data-citebook style="margin-bottom:10px">${allBooks().map(x => `<option value="${x.id}">${esc(x.t)}</option>`).join('')}</select>${seg('cite', [['apa','APA'],['mla','MLA'],['chicago','Chicago']], S.cite || 'apa', true)}<pre id="cite" style="margin-top:10px">${citation(b)}</pre><button class="btn sm" data-copy="cite">Copy</button></div></div>
+    <div class="secthead"><h2>Vocabulary</h2><span class="muted sm">${vocab.length} words · tap a word while reading to add it</span></div>
+    <div class="card" style="padding:4px 16px">${vocab.map(([w, d, bk, ok], k) => `<div class="row"><span class="grow"><b>${esc(w)}</b><small>${esc(d)}</small><small>${esc(bk)}</small></span><label class="sm" style="display:flex;gap:6px;align-items:center">Learned<input type="checkbox" class="sw" data-vocab="${k}" ${ok ? 'checked' : ''}></label></div>`).join('')}</div></div>`};
+};
+function citation(b, s = S.cite || 'apa') {
+  const [first, ...rest] = b.a.split(' '), last = rest.join(' ');
+  return {apa: `${last}, ${first[0]}. (${b.year}). ${b.t}. ${b.pub}.`, mla: `${last}, ${first}. ${b.t}. ${b.pub}, ${b.year}.`, chicago: `${last}, ${first}. ${b.t}. ${b.pub}, ${b.year}.`}[s];
+}
+/* ---------- settings ---------- */
+const SECT = [
+  ['App'],
+  ['general','General','gear'],['appearance','Appearance','palette'],['animations','Animations','spark'],['notifications','Goals & reminders','bell'],
+  ['Reading'],
+  ['reading','Reading defaults','book'],['listening','Listening','head'],['dictionaries','Dictionaries','translate'],
+  ['Library'],
+  ['library','Library & import','lib'],['sharing','Sharing','users'],
+  ['Devices and data'],
+  ['sync','Sync','cloud'],['backups','Backups','archive'],['devices','Linked devices','phone'],
+  ['Privacy'],
+  ['privacy','Privacy & lock','lock'],['kids','Kids mode','kid'],['accessibility','Accessibility','eye'],
+  ['About'],
+  ['about','About & updates','info'],
+];
+const group = (title, inner) => `<div class="group">${title ? `<h3>${title}</h3>` : ''}${inner}</div>`;
+const selRow = (label, path, opts, sub = '') => `<div class="row"><span class="grow">${label}${sub ? `<small>${sub}</small>` : ''}</span><select data-set="${path}">${opts.map(o => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}" ${String(getPath(path)) === String(v) ? 'selected' : ''}>${esc(l)}</option>`; }).join('')}</select></div>`;
+const btnRow = (label, sub, btn, act, cls = '') => `<div class="row"><span class="grow">${label}${sub ? `<small>${sub}</small>` : ''}</span><button class="btn sm ${cls}" data-act="${act}">${btn}</button></div>`;
+const installType = () => ({desktop:'AppImage on Linux (updates itself)', web:'Installed web app (updates in the background)', tablet:'APK from GitHub (updates in the app)', phone:'APK from GitHub (updates in the app)'}[S.plat]);
+const SETS = {
+  general: () => group('', selRow('Language', 'prefs.lang', ['English'], 'More languages are on the way') + selRow('Open the app to', 'prefs.start', [['home','Home'],['library','Library'],['bookmarks','Bookmarks']]) + sw('x.resume', true, 'Reopen the book I was reading') + sw('x.confirm', true, 'Ask before removing a book')) +
+    group('Keyboard', `<p class="sm muted">Press <span class="kbd">Ctrl</span> <span class="kbd">K</span> anywhere to search books, notes and settings.</p><button class="btn sm" data-act="keys">See all shortcuts</button>`),
+  appearance: () => group('Mode', `<div class="row"><span class="grow">Light or dark</span>${seg('mode', [['system','System'],['light','Light'],['dark','Dark']], S.theme)}</div>`) +
+    group('Color theme', `<div class="thm">${THEMES.map(t => `<button data-thm="${t.id}" class="${S.prefs.appTheme === t.id && !S.prefs.accent ? 'on' : ''}"><div class="sw3">${t.sw.map(c => `<i style="background:${c}"></i>`).join('')}</div><span>${t.n}</span></button>`).join('')}</div>
+      <div class="row"><span class="grow">Custom accent<small>Pick any color, or paste a hex code</small></span><div class="colors"><input type="color" value="${S.prefs.accent || THEMES.find(t => t.id === S.prefs.appTheme).acc}" data-accent aria-label="Accent color"><input type="text" value="${S.prefs.accent || ''}" placeholder="#2f5bea" data-accenthex style="width:100px" aria-label="Accent hex"><button class="btn sm ghost" data-act="resetacc">Reset</button></div></div>`) +
+    group('Library look', `<div class="row"><span class="grow">Spines</span>${seg('spine', [['cloth','Cloth'],['leather','Leather'],['flat','Flat']], S.prefs.spine)}</div>${selRow('Density', 'prefs.density', [['comfortable','Comfortable'],['compact','Compact']])}`) +
+    group('Text', `<label class="sl" style="grid-template-columns:8em 1fr 50px"><span>App text size</span><input type="range" min="85" max="130" step="5" value="${S.prefs.textSize}" data-set="prefs.textSize"><output>${S.prefs.textSize}%</output></label>${sw('prefs.hc', S.prefs.hc, 'High contrast')}`),
+  animations: () => `<div class="banner">${ico('spark')}<div class="grow sm">Turn off any effect you don't want. Performance mode and e-ink mode switch them all off at once.</div><button class="btn sm" data-act="allanimoff">Turn all off</button></div>` +
+    group('Book effects', sw('prefs.anim.lift', S.prefs.anim.lift, 'Lift books off the shelf', 'The book slides out and turns to face you') + sw('prefs.anim.open', S.prefs.anim.open, 'Open like a hardcover', 'The book grows to full size and the cover swings open') + sw('prefs.anim.hover', S.prefs.anim.hover, 'Spines rise on hover') +
+      `<div class="row"><span class="grow">Page turns</span>${seg('turn', [['curl','Curl'],['slide','Slide'],['vertical','Swipe up'],['fade','Fade'],['none','Instant']], S.prefs.anim.turn)}</div><div class="row"><span class="grow">Speed</span>${seg('tspeed', [['fast','Fast'],['normal','Normal'],['slow','Slow']], S.prefs.anim.speed)}</div>` + sw('prefs.sound', S.prefs.sound, 'Page-turn sound')) +
+    group('System', sw('prefs.followMotion', S.prefs.followMotion, 'Follow the system\'s Reduce motion', sysReduced ? 'Your system asks for less motion, so effects are off' : 'Your system allows motion') + sw('prefs.perf', S.prefs.perf, 'Performance mode', 'No 3D, blur or shadows; best for older devices and battery') + sw('prefs.eink', S.prefs.eink, 'E-ink mode', 'Pure black on white, no animation, fewer screen refreshes')),
+  notifications: () => group('Goals', `<div class="row"><span class="grow">${esc(goalText())}<small>${S.goal.yearly} books in 2026</small></span><button class="btn sm" data-act="goal">Edit goals</button></div>`) +
+    group('Reminders', `<div class="row"><span class="grow">${esc(nextReminder())}<small>${S.rem.on ? {fixed:'At set times', random:'At random times', smart:'When you usually read'}[S.rem.mode] : 'Off'}</small></span><button class="btn sm" data-act="reminders">Change</button></div>`) +
+    group('Other notifications', sw('x.nstreak', true, 'Streak at risk') + sw('prefs.notifyShare', S.prefs.notifyShare, 'Someone shares a book with me') + sw('x.nsync', true, 'Sync or backup problems') + sw('x.nprice', true, 'Wishlist price drops') + sw('x.nupd', true, 'App updates')),
+  reading: () => group('New books open with', selRow('Font', 'r.font', FONTS) + `<label class="sl" style="grid-template-columns:8em 1fr 50px"><span>Text size</span><input type="range" min="13" max="32" value="${S.r.fs}" data-set="r.fs"><output>${S.r.fs}px</output></label>` + selRow('Page color', 'r.theme', RTHEMES.map(t => [t[0], t[3]])) + selRow('Layout', 'r.layout', [['auto','Auto (two pages on wide screens)'],['single','One page'],['spread','Two pages'],['scroll','Scroll']])) +
+    group('Turning pages', selRow('Taps', 'r.tap', [['sides','Tap the sides'],['next','Tap anywhere for next'],['off','Taps off (swipe only)']]) + sw('r.vol', S.r.vol, 'Volume keys turn pages', 'Android') + sw('x.keepon', true, 'Keep the screen on while reading') + `<p class="sm muted">Animation settings are in <a href="#prefs-animations">Animations</a>.</p>`) +
+    group('While reading', selRow('Show progress as', 'x.progas', ['Pages and time left', 'Percent', 'Time left in chapter']) + sw('x.tapdef', false, 'Tap a word to define it', 'Off: long-press or double-click instead') + sw('x.hyph', true, 'Hyphenate long words')),
+  listening: () => group('Read aloud', selRow('Voice', 'prefs.voice', ['Ava (natural, offline)', 'Theo (natural, offline)', 'Mira (natural, offline)', 'System voice']) + `<div class="row"><span class="grow">Speed</span>${seg('ttsspeed', [[.75,'0.75×'],[1,'1×'],[1.25,'1.25×'],[1.5,'1.5×'],[2,'2×']], S.prefs.ttsSpeed)}</div>` + sw('x.follow', true, 'Highlight words as they are read') + sw('x.bg', true, 'Keep playing with the screen off')) +
+    group('Audiobooks', `<div class="row"><span class="grow">Audiobook folder<small>~/Audiobooks · 2 paired</small></span><button class="btn sm ghost">Change</button></div>` + sw('x.autopair', true, 'Pair audiobooks with books automatically', 'Matched by title and author, then synced sentence by sentence')),
+  dictionaries: () => group('Installed', `${[['English pocket dictionary','4 MB',true],['English to Spanish','9 MB',true],['Full English dictionary','38 MB',false],['English to French','11 MB',false],['Japanese to English (for manga)','26 MB',false]].map(([n, s, on]) => `<div class="row"><span class="grow">${n}<small>${on ? 'Installed · ' : ''}${s} · works offline</small></span>${on ? '<button class="btn sm ghost">Remove</button>' : '<button class="btn sm" data-act="dldict">Download</button>'}</div>`).join('')}`) + group('Translation', selRow('Translate into', 'x.tl', ['Spanish', 'French', 'German', 'Japanese'])),
+  library: () => group('Watched folders', `${['~/Books', '~/Downloads'].map(f => `<div class="devrow"><span class="ic">${ico('folder')}</span><span style="flex:1"><b>${f}</b><br><span class="muted sm">New books are added automatically</span></span><button class="ib" aria-label="Remove folder">${ico('trash', 18)}</button></div>`).join('')}<div class="row"><button class="btn sm" data-act="addfolder">${ico('plus', 16)}Add a folder</button></div>` + sw('prefs.autoImport', S.prefs.autoImport, 'Import new books automatically')) +
+    group('Other sources', btnRow('Calibre library', 'Brings in books, tags, series and ratings', 'Connect', 'calibre') + `<div class="row"><span class="grow">OPDS catalogs<small>Project Gutenberg · Standard Ebooks</small></span><button class="btn sm ghost" data-act="opds">Add catalog</button></div>` + btnRow('Scan an ISBN barcode', 'Log print books you own', 'Scan', 'isbnscan')) +
+    group('Details and covers', `<div class="row"><span class="grow">Look up missing details on</span>${seg('meta', [['openlibrary','Open Library'],['google','Google Books']], S.prefs.metaSrc)}</div>` + sw('prefs.askReplace', true, 'Ask before replacing anything I wrote', 'Always on', true) + sw('prefs.dupes', S.prefs.dupes, 'Find duplicate books', 'Same book in two formats stays as one, with both files')) +
+    group('Wishlist', sw('x.prices', true, 'Track prices', 'Checks the stores you pick once a day') + `<div class="row"><span class="grow">Library app</span><select><option>Libby</option><option>Hoopla</option><option>None</option></select></div>`),
+  sharing: () => `<div class="banner">${ico('users')}<div class="grow sm">Send a book to a friend with your notes, highlights and bookmark design. Only DRM-free books go in full.</div><button class="btn sm" data-act="howshare">How it works</button></div>` +
+    group('Friends', friends.map(f => `<div class="devrow"><span class="ic">${ico('user')}</span><span style="flex:1"><b>${esc(f.n)}</b><br><span class="muted sm">${esc(f.d)}</span></span><button class="btn sm ghost">Remove</button></div>`).join('') + `<div class="row"><button class="btn sm" data-act="addfriend">${ico('plus', 16)}Add a friend</button></div>`) +
+    group('Shared by you', `<div class="devrow"><span class="ic">${ico('share')}</span><span style="flex:1"><b>The Lantern Cartographer → Juno Park</b><br><span class="muted sm">File, notes and bookmark · Dec 3 · opened</span></span><button class="btn sm ghost" data-act="revoke">Revoke</button></div><div class="devrow"><span class="ic">${ico('share')}</span><span style="flex:1"><b>Small Hours Club → Sam Ostrowski</b><br><span class="muted sm">Notes only (DRM book) · Nov 28</span></span><button class="btn sm ghost" data-act="revoke">Revoke</button></div>`) +
+    group('Include by default', sw('x.d1', true, 'Book file (DRM-free only)') + sw('x.d2', true, 'Highlights and notes') + sw('x.d3', true, 'Bookmark design') + sw('x.d4', false, 'Where I am in the book')),
+  sync: () => group('Sync to', `<div class="thm" style="grid-template-columns:repeat(auto-fill,minmax(130px,1fr))">${[['off','This device only','phone'],['webdav','WebDAV / Nextcloud','cloud'],['server','My FluidLibrary server','shield'],['gdrive','Google Drive','cloud'],['dropbox','Dropbox','cloud'],['onedrive','OneDrive','cloud'],['s3','S3 storage','archive']].map(([k, l, i]) => `<button data-sync="${k}" class="${S.prefs.sync === k ? 'on' : ''}" style="padding:12px;display:grid;gap:6px">${ico(i, 22)}<span style="padding:0">${l}</span></button>`).join('')}</div>`) +
+    (S.prefs.sync === 'off' ? '' : group('Connection', `<div class="row"><span class="dot ${S.demo === 'error' ? 'err' : S.demo === 'offline' ? 'warn' : ''}"></span><span class="grow">${S.demo === 'error' ? 'Paused: the server turned down the sign-in' : S.demo === 'offline' ? 'Offline: 3 changes waiting' : 'Synced 2 minutes ago'}<small>${S.prefs.sync === 'server' ? 'library.example.net · your own server' : S.prefs.sync === 'webdav' ? 'https://cloud.example.net/remote.php/dav' : 'Signed in'}</small></span><button class="btn sm" data-act="testconn">Test connection</button></div>` +
+      sw('x.sbooks', true, 'Sync book files too', 'Off: only positions, notes and settings') + sw('x.swifi', false, 'Only on Wi-Fi') + `<div class="row"><span class="grow">Encryption<small>End to end: XChaCha20-Poly1305, with X25519 + ML-KEM-768 keys. The storage only sees scrambled data.</small></span><span class="pill ok">${ico('lock', 12)}On</span></div>`)) +
+    group('Self-hosting', `<p class="sm muted">Run the FluidLibrary server on a Raspberry Pi, NAS or small VPS with Docker. It uses about 25 MB of RAM when idle, serves the web app and keeps your sync and backups.</p><button class="btn sm ghost" data-act="selfhost">Setup guide</button>`),
+  backups: () => group('Where', `${[['folder','External drive','/media/backup/FluidLibrary','Every day at 3:00 AM'],['shield','My FluidLibrary server','library.example.net','Every 6 hours']].map(([i, n, s, w]) => `<div class="devrow"><span class="ic">${ico(i)}</span><span style="flex:1"><b>${n}</b><br><span class="muted sm">${s} · ${w}</span></span><button class="btn sm ghost">Edit</button></div>`).join('')}<div class="row"><button class="btn sm" data-act="adddest">${ico('plus', 16)}Add a destination</button><span class="muted xs">S3, WebDAV, SFTP, SMB, Google Drive, OneDrive, Dropbox and more</span></div>`) +
+    group('Status', `<div class="row"><span class="grow">Last backup: today at 3:00 AM<small>Next: tomorrow at 3:00 AM · 214 MB, encrypted · keeps 7 daily, 4 weekly, 6 monthly</small></span><button class="btn sm" data-act="backupnow">Back up now</button></div>` + btnRow('Restore from a backup', 'Checks the backup first; nothing is replaced until you confirm', 'Restore', 'restore', 'ghost')),
+  devices: () => group('Your devices', `${[['phone','Pixel 8','This phone · Android','Now'],['key','Living-room PC','Windows · desktop app','2 min ago'],['globe','Firefox on the work laptop','Web app','Yesterday'],['shield','library.example.net','FluidLibrary server','Connected']].map(([i, n, s, w], k) => `<div class="devrow"><span class="ic">${ico(i)}</span><span style="flex:1"><b>${n}</b><br><span class="muted sm">${s} · ${w}</span></span>${k ? '<button class="btn sm ghost" data-act="revoke">Remove</button>' : '<span class="pill acc">This device</span>'}</div>`).join('')}`) +
+    group('Link a device', `<div class="cards" style="padding:10px 0"><button class="card" data-act="linkqr" style="text-align:left">${ico('grid', 24)}<h3 style="margin-top:8px">Show a QR code</h3><span class="muted sm">Scan it with the other device</span></button><button class="card" data-act="linknear" style="text-align:left">${ico('globe', 24)}<h3 style="margin-top:8px">Find nearby</h3><span class="muted sm">On the same Wi-Fi, with a match code</span></button><button class="card" data-act="linktype" style="text-align:left">${ico('key', 24)}<h3 style="margin-top:8px">Type it in</h3><span class="muted sm">Address and pairing code</span></button></div>`),
+  privacy: () => group('App lock', sw('prefs.lockOn', S.prefs.lockOn, 'Lock FluidLibrary', 'Ask for a PIN or password when the app opens') + (S.prefs.lockOn ? `<div class="row"><span class="grow">Unlock with</span>${seg('lockkind', [['pin','PIN'],['password','Password']], S.prefs.lockKind)}</div>${btnRow(S.prefs.lockKind === 'pin' ? 'Change PIN' : 'Change password', S.prefs.lockKind === 'pin' ? '4 to 12 digits' : '12 to 64 characters', 'Change', 'setpin')}${sw('x.bio', true, 'Fingerprint or Windows Hello')}${selRow('Lock after', 'x.lockafter', ['Right away', '1 minute', '5 minutes', '15 minutes'])}${sw('x.wipe', false, 'Erase app data after 10 wrong tries', 'Off by default. Backups are never touched.')}` : '')) +
+    group('Privacy', sw('x.tele', false, 'Send crash reports', 'Off by default; nothing is ever sent without this') + sw('x.spots', false, 'Remember reading spots', 'Places you name yourself, kept on your devices') + btnRow('Copy diagnostics', 'Leaves out titles, notes and anything private', 'Copy', 'diag', 'ghost')),
+  kids: () => group('', sw('prefs.kids', S.prefs.kids, 'Kids mode', 'A simpler app with only the shelves you choose') + (S.prefs.kids ? `${btnRow('Grown-up PIN', 'Needed to leave kids mode or change settings', 'Set PIN', 'setpin')}${selRow('Shelves they can see', 'x.kshelf', ['Kids', 'Kids and Cozy reads'])}${sw('x.kread', true, 'Read-along highlighting', 'Words light up as they are read aloud')}${selRow('Daily time limit', 'x.klimit', ['No limit', '30 minutes', '1 hour', '2 hours'])}${sw('x.kstore', true, 'Hide wishlist and store links')}` : '')),
+  accessibility: () => group('', `<div class="row"><span class="grow">Screen readers<small>Every button has a label, and books are read in order with TalkBack, Narrator and Orca</small></span><span class="pill ok">Ready</span></div>` + sw('prefs.hc', S.prefs.hc, 'High contrast') + sw('x.big', false, 'Bigger touch targets') + sw('prefs.followMotion', S.prefs.followMotion, 'Follow Reduce motion') + `<div class="row"><span class="grow">Dyslexia-friendly font<small>Atkinson Hyperlegible, in the reader's Display panel</small></span><button class="btn sm ghost" data-act="dysfont">Use it</button></div>`) + group('Keyboard shortcuts', keysTable()),
+  about: () => `<div style="display:flex;gap:16px;align-items:center;margin:8px 0 6px">${logo(64)}<div><h2 style="margin:0">FluidLibrary 0.1.0</h2><div class="muted sm">Stable channel · ${installType()}</div></div></div>` +
+    group('Updates', `<div class="row"><span class="grow">You're up to date<small>Checked today at 4:12 PM</small></span><button class="btn sm" data-act="checkupd">Check for updates</button></div>${selRow('Check automatically', 'prefs.autoCheck', [['daily','Every day'],['weekly','Every week'],['manual','Only when I ask']])}${sw('prefs.autoDl', S.prefs.autoDl, 'Download updates automatically', 'You still choose when to install')}<div class="row"><span class="grow">Channel</span>${seg('channel', [['stable','Stable'],['beta','Beta']], S.prefs.channel)}</div>`) +
+    group('This copy', `<div class="row"><span class="grow"><b style="color:var(--ok)">${ico('check', 16)} Matches the official FluidLibrary key</b><small>Release key fingerprint: 7A3F 91C2 0D4E 5B86 E21A  4C07 9F3D 22B1 6E58 0C94 (sample)</small></span></div>${btnRow('How to verify downloads yourself', '', 'Open guide', 'verify', 'ghost')}`) +
+    group('', btnRow('Release notes', 'What changed in 0.1.0', 'Read', 'notes', 'ghost') + btnRow('Licenses', 'Apache-2.0 and open-source libraries', 'View', 'licenses', 'ghost')),
+};
+function keysTable() {
+  return `<table style="width:100%;font-size:14px;border-collapse:collapse">${[['Ctrl K','Search everything'],['← →  Space','Turn pages'],['+  −','Text size in the reader'],['H','Highlight the selection'],['N','Add a note to the selection'],['B','Bookmark the page'],['L','Listen / pause'],['F','Focus (hide the controls)'],['D','Display panel'],['Esc','Close a panel, then the book']].map(([k, d]) => `<tr><td style="padding:7px 0;width:40%">${k.split('  ').map(x => `<span class="kbd">${x}</span>`).join(' ')}</td><td>${d}</td></tr>`).join('')}</table>`;
+}
+views.prefs = sec => {
+  const q = (S.setQ || '').toLowerCase();
+  const items = SECT.filter(s => s.length === 1 || !q || s[1].toLowerCase().includes(q) || SETS[s[0]]().toLowerCase().replace(/<[^>]+>/g, ' ').includes(q));
+  const cur = sec || (phone() ? null : 'general');
+  const nav = `<nav class="setnav" aria-label="Settings sections"><label class="search">${ico('search', 18)}<input id="setq" type="search" placeholder="Search settings" value="${esc(S.setQ || '')}" aria-label="Search settings"></label>${items.map(s => s.length === 1 ? `<h5>${s[0]}</h5>` : `<button data-go="prefs-${s[0]}" class="${cur === s[0] ? 'on' : ''}">${ico(s[2], 19)}${s[1]}</button>`).join('')}</nav>`;
+  const st = SECT.find(s => s[0] === cur);
+  return {title: phone() && st ? st[1] : 'Settings', back: phone() && sec ? 'prefs' : null, search: false,
+    body: `<div class="set ${sec ? 'sub' : ''}">${nav}<div class="setbody">${st ? `<h2 class="hide-sm">${st[1]}</h2>${SETS[cur]()}` : ''}</div></div>`};
+};
+function pinSheet() {
+  let v = '';
+  const isPin = S.prefs.lockKind === 'pin';
+  const draw = () => isPin ? `<div style="text-align:center"><div style="font-size:30px;letter-spacing:10px;min-height:44px">${'•'.repeat(v.length) || '<span class="muted" style="font-size:15px;letter-spacing:0">Enter a new PIN</span>'}</div><div class="muted sm">${v.length} / 12 digits${v.length < 4 ? ` · ${4 - v.length} more needed` : ''}</div>
+    <div style="display:grid;grid-template-columns:repeat(3,64px);gap:10px;justify-content:center;margin:16px 0">${[1,2,3,4,5,6,7,8,9,'⌫',0,'OK'].map(k => `<button class="btn" style="height:56px;font-size:20px" data-pk="${k}" ${k === 'OK' && v.length < 4 ? 'disabled' : ''}>${k}</button>`).join('')}</div></div>`
+    : `<label class="fld"><span>New password</span><input type="text" id="pw" autofocus value="${esc(v)}" maxlength="64"></label><div class="muted sm" id="pwc" style="margin-top:6px">${v.length} / 64 characters${v.length < 12 ? ` · ${12 - v.length} more needed` : ''}</div><button class="btn pri" style="margin-top:12px" data-pk="OK">Save password</button>`;
+  const ov = sheet(isPin ? 'Set a PIN' : 'Set a password', `<div id="pinb">${draw()}</div><p class="muted xs">Type it twice to confirm. Stored hashed with Argon2id; wrong tries wait longer each time (30 s after 5, up to 15 min).</p>`, {center: true});
+  ov.onclick = e => { const b = e.target.closest('[data-pk]'); if (!b) return; const k = b.dataset.pk; if (k === 'OK') { if ((isPin && v.length >= 4) || (!isPin && v.length >= 12)) { closeOv(ov); toast((isPin ? 'PIN' : 'Password') + ' saved'); } return; } if (k === '⌫') v = v.slice(0, -1); else if (v.length < 12) v += k; $('#pinb', ov).innerHTML = draw(); };
+  ov.oninput = e => { if (e.target.id === 'pw') { v = e.target.value; $('#pwc', ov).textContent = `${v.length} / 64 characters${v.length < 12 ? ` · ${12 - v.length} more needed` : ''}`; } };
+}
+function linkSheet(kind) {
+  if (kind === 'qr') return sheet('Link with a QR code', `<div style="display:grid;place-items:center;gap:12px;text-align:center">${qrSvg(42)}<p class="muted sm">Open FluidLibrary on the other device › Settings › Linked devices › Scan QR code. The code works once and expires in 10 minutes.</p><span class="pill">Expires in 9:42</span></div>`, {center: true});
+  if (kind === 'near') return sheet('Find nearby', `<p class="muted sm">Looking on your Wi-Fi…</p><div class="devrow"><span class="ic">${ico('key')}</span><span style="flex:1"><b>Living-room PC</b><br><span class="muted sm">192.168.1.24 · FluidLibrary 0.1.0</span></span></div><div class="card" style="text-align:center;margin-top:10px"><div class="muted sm">Check both screens show the same code</div><div class="big" style="letter-spacing:4px;margin:8px 0">482 913</div><div style="display:flex;gap:8px;justify-content:center"><button class="btn ghost" data-act="nothis">Not this one</button><button class="btn pri" data-act="linkok">Connect</button></div></div>`, {center: true});
+  return sheet('Type it in', `<div style="display:grid;gap:12px"><label class="fld"><span>Address</span><input type="text" placeholder="192.168.1.24:7800 or library.example.net"></label><label class="fld"><span>Pairing code</span><input type="text" placeholder="6 digits"></label><label class="fld"><span>Certificate fingerprint (optional)</span><input type="text" placeholder="AB:CD:…"></label></div>`, {center: true, foot: '<button class="btn pri" data-act="linkok">Connect</button>'});
+}
+/* ---------- reader input ---------- */
+function ribbonUI(on) {
+  const body = $('#rbody', R.el); if (!body) return; let rb = $('.pbm', body);
+  if (!on) { rb && rb.remove(); return; }
+  if (rb) return; const d = design((S.bms.find(m => m.book === R.b.id && m.page === R.page) || {}).design || S.defDesign);
+  rb = document.createElement('div'); rb.className = 'pbm'; rb.style.cssText = `position:absolute;top:0;right:calc(var(--mx,6%) + 8px);width:22px;height:56px;z-index:7;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))`;
+  rb.innerHTML = `<svg viewBox="0 0 22 56" width="22" height="56"><defs><linearGradient id="rbg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${d.c1}"/><stop offset="1" stop-color="${d.c2}"/></linearGradient></defs><path d="M0 0h22v56l-11-9-11 9z" fill="url(#rbg)"/></svg>`;
+  body.appendChild(rb); if (animOn()) rb.animate([{transform: 'translateY(-56px)'}, {transform: 'none'}], {duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)'});
+}
+let ptr = null;
+function bindReader() {
+  const body = $('#rbody', R.el); if (!body) return;
+  body.addEventListener('pointerdown', e => {
+    if (e.target.closest('.selbar,.pentools,.edgebtn,.rsvp,.tele,.zoomed,.webtoon button')) return;
+    ptr = {x: e.clientX, y: e.clientY, t: Date.now(), type: e.pointerType, id: e.pointerId, draw: false};
+    if (R.pen && (e.pointerType === 'pen' || !penCfg.stylusOnly)) {
+      e.preventDefault(); body.setPointerCapture(e.pointerId); const br = body.getBoundingClientRect();
+      ptr.draw = {tool: penCfg.tool, color: penCfg.color, pts: [[e.clientX - br.left, e.clientY - br.top, penCfg.size]]}; return;
+    }
+    clearTimeout(R.lp);
+    const w = e.target.closest('.w');
+    if (w && !e.target.closest('.hl')) R.lp = setTimeout(() => { if (ptr && !ptr.moved) { ptr.long = true; getSelection().removeAllRanges(); wordBar(w); } }, 520);
+  });
+  body.addEventListener('pointermove', e => {
+    if (R.focus === 'guide') { const g = $('#guide', R.el), pa = $('#pa', R.el); if (g && pa) g.style.top = Math.max(0, e.clientY - pa.getBoundingClientRect().top - 14) + 'px'; }
+    if (!ptr || ptr.id !== e.pointerId) return;
+    if (Math.abs(e.clientX - ptr.x) + Math.abs(e.clientY - ptr.y) > 8) { ptr.moved = true; clearTimeout(R.lp); }
+    if (ptr.draw) {
+      const br = body.getBoundingClientRect(), st = ptr.draw, p = [e.clientX - br.left, e.clientY - br.top, (e.pointerType === 'pen' ? .4 + e.pressure * 1.6 : 1) * penCfg.size * (st.tool === 'marker' ? 4 : st.tool === 'eraser' ? 5 : 1)];
+      const prev = st.pts[st.pts.length - 1]; st.pts.push(p);
+      const c = $('#ink', R.el), x = c.getContext('2d'); x.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+      x.globalCompositeOperation = st.tool === 'eraser' ? 'destination-out' : 'source-over'; x.globalAlpha = st.tool === 'marker' ? .35 : 1; x.strokeStyle = st.color; x.lineWidth = p[2]; x.lineCap = 'round';
+      x.beginPath(); x.moveTo(prev[0], prev[1]); x.lineTo(p[0], p[1]); x.stroke(); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+    }
+  });
+  body.addEventListener('pointerup', e => {
+    clearTimeout(R.lp);
+    if (!ptr || ptr.id !== e.pointerId) return; const p = ptr; ptr = null;
+    if (p.draw) { if (p.draw.pts.length > 1) { (S.ink[inkKey()] = S.ink[inkKey()] || []).push(p.draw); } drawInk(); return; }
+    if (p.long || e.target.closest('.selbar,.pentools,.edgebtn,.rpanel,.zoomed,.rsvp,.tele,button:not(.tapnav)')) return;
+    const r = selRange(); if (r) { selectionBar(r); return; }
+    const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    if (Math.abs(dx) > 50 && Math.abs(dy) < 70 && S.r.layout !== 'scroll') { closeSelbar(); const rtl = R.b.fmt === 'CBZ' && R.cdir === 'rtl'; turn((dx < 0) !== rtl ? 1 : -1); return; }
+    if (S.prefs.anim.turn === 'vertical' && Math.abs(dy) > 50 && Math.abs(dx) < 60 && S.r.layout !== 'scroll') { turn(dy < 0 ? 1 : -1); return; }
+    if (p.moved) return;
+    if ($('.selbar', R.el)) { closeSelbar(); return; }
+    const hw = e.target.closest('.w.hl');
+    if (hw) { const h = S.hl.find(x => x.id === hw.dataset.h); if (h) { const ws = $$(`.w[data-h="${h.id}"]`, R.el), a = ws[0].getBoundingClientRect(), b2 = ws[ws.length - 1].getBoundingClientRect(); hlBar(h, {left: Math.min(a.left, b2.left), right: Math.max(a.right, b2.right), top: a.top, bottom: b2.bottom, width: Math.abs(b2.right - a.left), height: b2.bottom - a.top}); return; } }
+    if (e.target.closest('.tapnav')) return;
+    if (S.r.tap === 'next' && R.b.fmt !== 'CBZ') { turn(1); return; }
+    if (!e.target.closest('.panel')) { R.immersive = !R.immersive; R.el.classList.toggle('immersive', R.immersive); }
+  });
+}
+document.addEventListener('selectionchange', () => {
+  if (!R.el || ptr) return; clearTimeout(R.selT);
+  R.selT = setTimeout(() => { const r = selRange(); if (r && (!$('.selbar', R.el) || $('.selbar', R.el)._ctx.type !== 'sel' || $('.selbar', R.el)._ctx.b !== r.b)) selectionBar(r); }, 350);
 });
-function popAct(a) {
-  const p = $('#pop'); const s = p._w.closest('.s');
-  if (a === 'note') { closePop(); sheet('Add a note', `<p style="font-family:Literata,serif" class="hl-y">${esc(s.textContent)}</p><textarea id="notetx" rows="4" autofocus placeholder="Your note"></textarea><div class="chips" style="margin-top:10px"><button class="btn pri" id="savenote">Save note</button></div>`); $('#savenote').onclick = () => { S.hl.push({book: R.b.id, s: +s.dataset.s, color: 'y', text: s.textContent.trim(), note: $('#notetx').value}); store.set('hl', S.hl); s.classList.add('hl-y'); closeSheet(); toast('Note saved'); }; return; }
-  if (a === 'vocab') { S.vocab.push({w: p._word.toLowerCase(), d: p._d ? p._d[1] : 'Definition pending (offline)', b: R.b.t, ok: false}); store.set('vocab', S.vocab); closePop(); return toast(`Added “${p._word}” to your vocabulary`); }
-  if (a === 'quote') { closePop(); return quoteSheet(s.textContent.trim()); }
-  if (a === 'ask') { closePop(); return recapSheet(); }
+function updateTTSUI() {
+  const rb = $('.rbot', R.el); if (!rb) return;
+  const old = rb.firstElementChild.classList.contains('scrub') ? null : rb.firstElementChild;
+  if (old) old.remove(); if (R.tts) rb.insertAdjacentHTML('afterbegin', playerHTML());
+  refreshPanel();
 }
-function closeReader() { if (!R.el) return; if (R.tts) clearTimeout(R.tts.h); clearInterval(R.autoH); clearTimeout(rsvpH); R.el.remove(); R.el = null; closePop(); const sp = $(`.spine[data-id="${R.b.id}"]`); sp && sp.focus(); }
-function readerAct(a) {
-  if (a === 'close') return closeReader();
-  if (a === 'next') return goPage(R.page + 1, 1);
-  if (a === 'prev') return goPage(R.page - 1, -1);
-  if (a === 'cnext' || a === 'cprev') { const fwd = (a === 'cnext') !== (R.rtl !== false); R.cpage = Math.max(0, (R.cpage || 0) + (fwd ? 1 : -1)); renderReader(); return toast('Page ' + (R.cpage + 1)); }
-  if (a === 'rtl') { R.rtl = R.rtl === false; return renderReader(); }
-  if (a === 'aa') return aaSheet();
-  if (a === 'notes') return notesSheet();
-  if (a === 'focus') return focusSheet();
-  if (a === 'more') return moreSheet();
-  if (a === 'share') return shareSheet(R.b);
-  if (a === 'bm') return toast('Bookmarked page ' + (R.page + 1) + ' with your “' + S.bm.text + '” design');
-  if (a === 'audiobook') return toast('Audiobook paired: jumping to 1:42:10 in the audio, the same spot');
-  if (a === 'tts') { if (R.tts) { clearTimeout(R.tts.h); $$('.speak,.speakw', R.el).forEach(x => x.classList.remove('speak', 'speakw')); R.tts = null; } else R.tts = {on: false, s: firstSentenceOnPage(), w: 0, speed: 1}; renderReader(); return; }
-  if (a === 'ttsplay') { R.tts.on = !R.tts.on; $('[data-r="ttsplay"]').textContent = R.tts.on ? 'Pause' : 'Play'; if (R.tts.on) ttsStep(); else clearTimeout(R.tts.h); }
+function quoteSheet(text) {
+  const b = R.b || byId(1), d = design(S.defDesign);
+  sheet('Quote card', `<div style="background:linear-gradient(150deg,${d.c1},${b.c[1]});color:${d.c2};border-radius:20px;padding:28px;aspect-ratio:4/5;max-width:320px;margin:10px auto;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden"><div style="position:absolute;right:-30px;bottom:-30px;width:150px;opacity:.5">${bmSvg(d, 60, 180)}</div>
+    <div style="font-family:'${d.font}',serif;font-size:22px;line-height:1.3;position:relative">“${esc(text)}”</div><div style="font-size:13px;font-weight:700;position:relative">${esc(b.t)}<br>${esc(b.a)}</div></div>
+    <p class="muted sm" style="text-align:center">Styled with your “${esc(d.name)}” bookmark. In the app this saves an image or opens the share menu.</p>`, {center: true, foot: `<button class="btn ghost" data-copytext="${esc(`“${text}” (${b.t}, ${b.a})`)}">Copy text</button><button class="btn pri" data-act="wsave">Save image</button>`});
 }
-function firstSentenceOnPage() { const ss = $$('.s', R.el); if (!R.W) return 0; const i = ss.findIndex(s => Math.floor(s.offsetLeft / (R.W + R.gap)) >= R.page); return Math.max(0, i); }
-function segChange(name, v) {
-  const rr = () => { saveR(); if (R.el) renderReader(); };
-  if (name === 'mode') { S.r.mode = v; rr(); return aaSheet(); }
-  if (name === 'theme') { S.r.theme = v; rr(); return aaSheet(); }
-  if (name === 'ambience') { S.prefs.ambience = v; saveP(); aaSheet(); return toast(v === 'off' ? 'Ambience off' : 'Playing ' + {rain:'rain',cafe:'café',fire:'fireplace'}[v] + ' sounds (simulated)'); }
-  if (name === 'focus') { closeSheet(); R.bionic = v === 'bionic'; R.focus = v === 'guide' ? 'guide' : v === 'rsvp' ? 'rsvp' : null; renderReader(); if (v === 'rsvp') rsvp(); return; }
-  if (name === 'auto') { clearInterval(R.autoH); R.auto = +v; closeSheet(); if (+v) { S.r.mode = 'scroll'; renderReader(); let acc = 0; R.autoH = setInterval(() => { const f = $('#flow'); if (!f || document.hidden) return; acc += .5 * v; if (acc >= 1) { f.scrollTop += Math.floor(acc); acc %= 1; } }, 40); toast('Auto-scroll on. Tap the page to pause.'); } return; }
-  if (name === 'ptheme') { S.prefs.theme = v; saveP(); applyPrefs(); return render(); }
-  if (name === 'src' || name === 'channel') { S.prefs[name] = v; saveP(); return render(); }
-  if (name === 'cite') { S.cite = v; return render(); }
-  if (name === 'bmsize') { S.bm.size = v; store.set('bm', S.bm); return render(); }
-  $$(`[data-seg="${name}"] button`).forEach(b => b.classList.toggle('on', b.dataset.v === v));
+function recapSheet(q = '') {
+  const ov = sheet('Recap so far', `<p style="font-family:Literata,serif;font-size:16px;line-height:1.6">Wren, a cartographer in the shifting harbor city of Saltmere, receives her grandmother's lantern. Its light reveals an alley that wasn't there that morning, leading to a square of green glass. Master Corrin, keeper of the city ledger, warns her the lantern once cost her grandmother forty years, then helps her map the square before the tide folds it away.</p>
+    <p class="muted xs">Spoiler-safe: written only from what you've read (up to 37%). Runs on this device.</p>
+    <label class="search" style="width:100%;margin:12px 0">${ico('spark', 18)}<input id="ask" placeholder="Ask about the book, like “who is Corrin?”" value="${esc(q)}"></label><div id="ans"></div>`, {center: true});
+  const ans = v => { $('#ans', ov).innerHTML = v ? `<div class="card sm">${/corrin/i.test(v) ? 'Corrin keeps Saltmere\'s city ledger. He knew Wren\'s grandmother and is the first to recognize the lantern (chapter 2).' : /lantern/i.test(v) ? 'The lantern shows roads that are about to exist. Wren\'s grandmother used it once, and it took her forty years to come back (chapter 2).' : 'From what you\'ve read so far: maps in Saltmere go out of date within a week because the streets move with the tide.'}<div class="muted xs" style="margin-top:6px">Simulated answer for the mockup</div></div>` : ''; };
+  $('#ask', ov).onkeydown = e => { if (e.key === 'Enter') ans(e.target.value); }; if (q) ans(q);
 }
+function importSheet() {
+  sheet('Add books', `<div class="drop" id="drop" style="text-align:center;margin:10px 0">${ico('dl', 30)}<p style="margin:8px 0"><b>Drop files here</b><br><span class="muted sm">EPUB, PDF, MOBI, AZW3, CBZ, CBR, FB2, DJVU, TXT</span></p><label class="btn pri">Choose files<input type="file" multiple hidden data-files></label></div>
+    ${btnRow('Watch a folder', 'New files there are added by themselves', 'Pick folder', 'addfolder')}${btnRow('Calibre library', 'Books, tags, series and ratings', 'Connect', 'calibre')}${btnRow('OPDS catalog', 'Browse and download from catalogs like Standard Ebooks', 'Add', 'opds')}${btnRow('Scan an ISBN barcode', 'Log a print book you own', 'Scan', 'isbnscan')}${btnRow('From another device', 'Linked devices sync your library', 'Link', 'linkqr')}`);
+}
+function palette() {
+  const ov = document.createElement('div'); ov.className = 'ov';
+  ov.innerHTML = `<div class="scrim"></div><div class="pal" role="dialog" aria-label="Search everything"><input id="palq" placeholder="Search books, authors, notes, settings…" aria-label="Search everything"><div class="res" id="palr"></div></div>`;
+  layer().appendChild(ov); ov.querySelector('.scrim').onclick = () => closeOv(ov);
+  let idx = 0, res = [];
+  const all = () => [...allBooks().map(b => ({i: 'book', l: b.t, s: b.a, f: () => go('book-' + b.id)})), ...S.hl.map(h => ({i: 'hl', l: hlText(h).slice(0, 60), s: 'Highlight · ' + byId(h.book).t, f: () => go('book-' + h.book)})),
+    ...NAV.map(([v, l, i]) => ({i, l, s: 'Go to', f: () => go(v)})), ...SECT.filter(s => s.length > 1).map(s => ({i: s[2], l: s[1], s: 'Settings', f: () => go('prefs-' + s[0])})),
+    {i: 'spark', l: 'Play 2026 Wrapped', s: 'Action', f: wrapped}, {i: 'target', l: 'Edit reading goal', s: 'Action', f: goalSheet}, {i: 'bell', l: 'Reading reminders', s: 'Action', f: remSheet}, {i: 'plus', l: 'Add books', s: 'Action', f: importSheet}, {i: 'spark', l: 'Turn off book animations', s: 'Action', f: () => { S.prefs.anim.lift = S.prefs.anim.open = false; S.prefs.anim.turn = 'none'; save('prefs'); toast('Book animations off'); }}];
+  const draw = () => { const q = $('#palq', ov).value.toLowerCase(); res = all().filter(r => !q || (r.l + ' ' + r.s).toLowerCase().includes(q)).slice(0, 12); idx = Math.min(idx, res.length - 1);
+    $('#palr', ov).innerHTML = res.length ? res.map((r, k) => `<button data-pal="${k}" class="${k === idx ? 'on' : ''}">${ico(r.i, 18)}<span>${esc(r.l)}</span><small>${esc(r.s)}</small></button>`).join('') : '<p class="muted" style="padding:12px">Nothing found.</p>'; };
+  draw(); $('#palq', ov).focus();
+  $('#palq', ov).oninput = () => { idx = 0; draw(); };
+  $('#palq', ov).onkeydown = e => { if (e.key === 'ArrowDown') { idx = Math.min(res.length - 1, idx + 1); draw(); e.preventDefault(); } if (e.key === 'ArrowUp') { idx = Math.max(0, idx - 1); draw(); e.preventDefault(); } if (e.key === 'Enter' && res[idx]) { closeOv(ov); res[idx].f(); } };
+  $('#palr', ov).onclick = e => { const b = e.target.closest('[data-pal]'); if (b) { closeOv(ov); res[+b.dataset.pal].f(); } };
+}
+function keysSheet() { sheet('Keyboard shortcuts', keysTable(), {center: true}); }
+function importFiles(files) {
+  const names = [...files].map(f => f.name); while ($('#layer > .ov')) closeOv();
+  S.demo = 'loading'; mk(); render();
+  setTimeout(() => {
+    names.forEach(n => S.imported.push(Object.assign({}, books[0], {id: 900 + S.imported.length, t: n.replace(/\.[^.]+$/, '').slice(0, 48) || 'Untitled', a: 'Unknown author', c: ['#3d4354', '#646c82', '#ffffff'], prog: 0, rating: 0, genre: 'Just added', series: null, fmt: (n.split('.').pop() || 'FILE').toUpperCase().slice(0, 4), moods: [], tags: ['new'], blurb: 'No description in the file yet. Look it up by ISBN or write your own.', src: 'No description in the file', audio: false, added: new Date(), sf: 'Inter'})));
+    S.demo = 'normal'; mk(); render(); toast(names.length + ' book' + (names.length > 1 ? 's' : '') + ' added', 'Show', () => { S.lib.group = 'category'; go('library'); });
+  }, 1500);
+}
+
+/* ---------- segmented controls ---------- */
+function segChange(name, v, btn) {
+  const ov = btn.closest('.ov');
+  const mark = () => $$('button', btn.parentElement).forEach(b => { b.classList.toggle('on', b === btn); b.setAttribute('aria-pressed', b === btn); });
+  const rr = () => { if (R.el) { buildReader(); } };
+  switch (name) {
+    case 'layout': S.lib.layout = v; save('lib'); return render();
+    case 'frating': S.lib.f.rating = +v; save('lib'); return refreshFilters();
+    case 'bmtab': return go(v === 'saved' ? 'bookmarks' : 'bookmarks-' + v);
+    case 'per': return go(v === 'week' ? 'stats' : 'stats-' + v);
+    case 'cite': S.cite = v; return render(true);
+    case 'bmsize': S.draft.size = v; return render(true);
+    case 'mode': S.theme = v; store.set('theme', v); applyLook(); mk(); return render(true);
+    case 'spine': S.prefs.spine = v; save('prefs'); return render(true);
+    case 'turn': S.prefs.anim.turn = v; save('prefs'); mark(); return;
+    case 'tspeed': S.prefs.anim.speed = v; save('prefs'); mark(); return;
+    case 'ttsspeed': S.prefs.ttsSpeed = +v; save('prefs'); mark(); if (R.el) updateTTSUI(); return;
+    case 'meta': S.prefs.metaSrc = v; save('prefs'); return mark();
+    case 'channel': S.prefs.channel = v; save('prefs'); toast(v === 'beta' ? 'You\'ll get beta updates (GitHub pre-releases)' : 'Back on the stable channel'); return mark();
+    case 'lockkind': S.prefs.lockKind = v; save('prefs'); return render(true);
+    case 'ralign': S.r.align = v; save('r'); return rr();
+    case 'tap': S.r.tap = v; save('r'); return mark();
+    case 'auto': R.auto = +v; clearInterval(R.autoH); if (R.auto) { if (S.r.layout !== 'scroll') { S.r.layout = 'scroll'; save('r'); buildReader(); } let acc = 0; R.autoH = setInterval(() => { const f = $('#flow', R.el); if (!f || document.hidden) return; acc += .45 * R.auto; if (acc >= 1) { f.scrollTop += Math.floor(acc); acc %= 1; } }, 40); toast('Auto-scroll on. Tap the page to show controls, set Off to stop.'); } return refreshPanel();
+    case 'sleep': if (!R.tts) R.tts = {on: false, s: firstSentence(), w: 0}; R.tts.sleep = v === '0' ? 0 : v; updateTTSUI(); return toast(v === '0' ? 'Sleep timer off' : 'Sleep timer set');
+    case 'gtype': ov._g.type = v; ov._g.amount = v === 'pages' ? 25 : v === 'chapters' ? 1 : 30; return ov._draw();
+    case 'rmode': ov._r.mode = v; return ov._draw();
+    case 'rstyle': ov._r.style = v; return ov._draw();
+    case 'pentool': penCfg.tool = v; return mark();
+    default: mark();
+  }
+}
+
+/* ---------- clicks ---------- */
+document.addEventListener('click', e => {
+  const t = e.target.closest('button, a, [data-book], [data-act], tr[data-book]');
+  if (menuEl && !e.target.closest('.menu')) closeMenu();
+  if (!t) return;
+  const d = t.dataset;
+  if (d.mk) { e.preventDefault(); if (d.mk === 'plat') { S.plat = d.v; store.set('plat', d.v); applyLook(); mk(); render(true); if (R.el) buildReader(); } if (d.mk === 'theme') { S.theme = d.v; store.set('theme', d.v); applyLook(); mk(); if (S.view === 'prefs') render(true); } if (d.mk === 'demo') { S.demo = d.v; mk(); render(); } return; }
+  if (W && (d.w || d.wgo)) { if (d.w === 'close') return wClose(); if (d.w === 'pause') return wPause(!W.paused); if (W.skip) return; if (d.w === 'next') return W.i === WS.length - 1 ? wClose() : wShow(W.i + 1); if (d.w === 'prev') return wShow(W.i - 1); if (d.wgo) return wShow(0); }
+  if (d.v && t.parentElement && t.parentElement.dataset.seg) return segChange(t.parentElement.dataset.seg, d.v, t);
+  if (d.go) { e.preventDefault(); return go(d.go); }
+  if (d.sv) { e.preventDefault(); S.lib.sv = d.sv; save('lib'); return go('library'); }
+  if (d.book && !t.closest('.reader')) { e.preventDefault(); return openBook(+d.book, t); }
+  if (d.read) { const from = t.closest('.cont') ? $('.cont .cv') : $('.bk .cvbox .cv'); return openRead(+d.read, from); }
+  if (d.listen) return openReader(byId(d.listen), {listen: true});
+  if (d.author) { S.lib.q = d.author; S.lib.sv = 'all'; save('lib'); return go('library'); }
+  if (d.f) { const a = S.lib.f[d.f]; const i = a.indexOf(d.v); i < 0 ? a.push(d.v) : a.splice(i, 1); save('lib'); return refreshFilters(); }
+  if (d.unf) { const f = S.lib.f; if (d.unf === 'q') S.lib.q = ''; else if (d.unf === 'rating') f.rating = 0; else if (d.unf === 'drm' || d.unf === 'audio') f[d.unf] = false; else f[d.unf] = f[d.unf].filter(x => x !== d.v); save('lib'); return render(); }
+  if (d.sortcol) { if (S.lib.sort === d.sortcol) S.lib.dir *= -1; else { S.lib.sort = d.sortcol; S.lib.dir = 1; } save('lib'); return render(); }
+  if (d.rate) { const b = byId(d.id); b.rating = b.rating === +d.rate ? 0 : +d.rate; render(true); return toast(b.rating ? `Rated ${b.rating} star${b.rating > 1 ? 's' : ''}` : 'Rating cleared'); }
+  if (d.share) return shareSheet(+d.share);
+  if (d.edit) return editSheet(+d.edit);
+  if (d.savemeta) { const b = byId(d.savemeta); b.t = $('#e-t').value || b.t; b.a = $('#e-a').value || b.a; b.genre = $('#e-g').value || b.genre; b.blurb = $('#e-bl').value; b.src = 'Written by you'; b.tags = $('#e-tags').value.split(',').map(x => x.trim()).filter(Boolean); const s = $('#e-s').value.trim(); b.series = s ? [s, +$('#e-n').value || 1] : null; closeOv(); render(true); return toast('Details saved. Shared copies carry your edits.'); }
+  if (d.sendto) { closeOv(); return toast(`Sent to ${d.sendto}. They'll see it next time they open FluidLibrary.`); }
+  if (d.thm) { S.prefs.appTheme = d.thm; S.prefs.accent = null; S.prefs.hc = d.thm === 'hcblue'; save('prefs'); applyLook(); return render(true); }
+  if (d.sync) { S.prefs.sync = d.sync; save('prefs'); render(true); return toast(d.sync === 'off' ? 'Sync off. Everything stays on this device.' : 'Sync target changed'); }
+  if (d.preset) { S.draft.preset = d.preset; return render(true); }
+  if (d.editdesign) { S.draft = clone(design(d.editdesign)); return go('bookmarks-designer'); }
+  if (d.defdesign) { S.defDesign = d.defdesign; save('defDesign'); render(true); return toast('New bookmarks and shelf ribbons use this design'); }
+  if (d.designmore) return menu(t, mItems([['dup','Duplicate','copy'],['print','Print','dl'],['del','Delete','trash']]), v => { const dz = design(d.designmore); if (v === 'dup') { S.designs.push(Object.assign(clone(dz), {id: uid(), name: dz.name + ' copy'})); save('designs'); render(true); } if (v === 'print') printSheet(dz); if (v === 'del') { if (S.designs.length < 2) return toast('Keep at least one design'); S.designs = S.designs.filter(x => x.id !== dz.id); if (S.defDesign === dz.id) S.defDesign = S.designs[0].id; save('designs', 'defDesign'); render(true); toast('Design deleted'); } });
+  if (d.bmmore) return menu(t, mItems([['open','Open at this page','book'],['note','Edit note','edit'],['style','Change design','bm'],['del','Remove','trash']]), v => { const m = S.bms.find(x => x.id === d.bmmore); if (v === 'open') goBm(m); if (v === 'note') { const n = prompt2(m); } if (v === 'style') { m.design = S.designs[(S.designs.findIndex(x => x.id === m.design) + 1) % S.designs.length].id; save('bms'); render(true); } if (v === 'del') { S.bms = S.bms.filter(x => x !== m); save('bms'); render(true); toast('Bookmark removed', 'Undo', () => { S.bms.push(m); save('bms'); render(true); }); } });
+  if (d.gobm) return goBm(S.bms.find(x => x.id === d.gobm));
+  if (d.gday) { const g = t.closest('.ov')._g, i = +d.gday; g.days = g.days.includes(i) ? g.days.filter(x => x !== i) : [...g.days, i]; return t.closest('.ov')._draw(); }
+  if (d.rday) { const r = t.closest('.ov')._r, i = +d.rday; r.days = r.days.includes(i) ? r.days.filter(x => x !== i) : [...r.days, i]; return t.closest('.ov')._draw(); }
+  if (d.radd !== undefined) { const ov = t.closest('.ov'); ov._r.times.push('12:30'); return ov._draw(); }
+  if (d.rdel) { const ov = t.closest('.ov'); ov._r.times.splice(+d.rdel, 1); return ov._draw(); }
+  if (d.copy || d.copytext) { const txt = d.copytext || $('#' + d.copy).textContent; (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copied'), () => toast('Copying is blocked in this preview; select the text instead')); return; }
+  if (d.pal) return;
+  if (t.closest('.reader') && readerClick(t, d, e)) return;
+  if (d.act) { e.preventDefault(); return act(d.act, t); }
+  if (t.id === 'flash' || t.closest('#flash')) { const f = $('#flash .fin'); f.style.transform = f.style.transform ? '' : 'rotateY(180deg)'; }
+});
+function prompt2(m) {
+  const ov = sheet('Bookmark note', `<textarea id="bmn" rows="3" autofocus>${esc(m.note)}</textarea>`, {center: true, foot: '<button class="btn pri" data-bmsave>Save</button>'});
+  ov.querySelector('[data-bmsave]').onclick = () => { m.note = $('#bmn').value; save('bms'); closeOv(ov); render(true); };
+}
+function goBm(m) { const b = byId(m.book); openReader(b); if (b.fmt !== 'CBZ') setTimeout(() => { if (S.r.layout !== 'scroll') setPage(Math.min(R.pages - 1, m.page % R.pages)); drawInk(); toast('Opened at your bookmark: ' + m.where); }, 80); }
+function readerClick(t, d, e) {
+  if (d.r) {
+    const r = d.r;
+    if (r === 'close') { closeReader(); return true; }
+    if (r === 'toc') { tocSheet(); return true; }
+    if (r === 'search') { searchSheet(); return true; }
+    if (r === 'bm') { const ex = S.bms.find(m => m.book === R.b.id && m.page === R.page); if (ex) { S.bms = S.bms.filter(m => m !== ex); save('bms'); toast('Bookmark removed'); } else { const m = {id: uid(), book: R.b.id, page: R.page, where: R.b.fmt === 'CBZ' ? `Page ${R.cpage + 1}` : `Chapter 2 · page ${R.page + 1} of ${R.pages}`, note: '', design: S.defDesign, at: 'Today'}; S.bms.push(m); save('bms'); toast(`Bookmarked page ${R.page + 1}`, 'Add a note', () => prompt2(m)); } posUI(R.pages > 1 ? R.page / (R.pages - 1) : 0); refreshPanel(); return true; }
+    if (r === 'more') { menu(t, mItems([['details','Book details','info'],['share','Share','share'],['side','Side by side','layers'],['recap','Recap so far','spark'],['eink','E-ink mode','sun'],['shortcuts','Keyboard shortcuts','key']]), v => { if (v === 'details') { const id = R.b.id; closeReader(true); go('book-' + id); } if (v === 'share') shareSheet(R.b.id); if (v === 'side') { R.side = !R.side; buildReader(); } if (v === 'recap') recapSheet(); if (v === 'eink') { S.prefs.eink = !S.prefs.eink; save('prefs'); buildReader(); } if (v === 'shortcuts') keysSheet(); }); return true; }
+    if (r === 'prev' || r === 'next') { if (t.classList.contains('tapnav')) { if (S.r.tap === 'off') return true; if (S.r.tap === 'next') { turn(1); return true; } } turn(r === 'next' ? 1 : -1); return true; }
+    if (r === 'cl' || r === 'cr') { const rtl = R.cdir === 'rtl'; turn((r === 'cr') !== rtl ? 1 : -1); return true; }
+  }
+  if (d.q) {
+    const q = d.q;
+    if (q === 'close') { R.panel = false; buildReader(); return true; }
+    if (q === 'pen') { R.pen = !R.pen; buildReader(); if (R.pen) toast(penCfg.stylusOnly ? 'Draw with your stylus. Fingers still turn pages and select text.' : 'Draw with your mouse or finger. Use the arrows at the sides or the keyboard to turn pages.'); return true; }
+    if (q === 'full') { R.immersive = true; R.panel = false; buildReader(); toast('Tap the middle of the page to bring the controls back'); return true; }
+    if (R.panel && R.ptab === q) R.panel = false; else { R.panel = true; R.ptab = q; }
+    buildReader(); return true;
+  }
+  if (d.ptab) { R.ptab = d.ptab; const p = $('.rpanel', R.el); p.outerHTML = panelHTML(); $$('.qb', R.el).forEach(b => b.classList.toggle('on', b.dataset.q === R.ptab)); return true; }
+  if (d.opt) {
+    const v = d.v;
+    if (d.opt === 'layout') { S.r.layout = v; save('r'); buildReader(); return true; }
+    if (d.opt === 'turn') { S.prefs.anim.turn = v; save('prefs'); refreshPanel(); turn(1); return true; }
+    if (d.opt === 'focus') { S.r.bionic = v === 'bionic'; save('r'); R.focus = v === 'guide' ? 'guide' : null; buildReader(); if (v === 'rsvp') { R.focus = 'rsvp'; rsvp(); } if (v === 'tele') { R.focus = 'tele'; tele(); } return true; }
+    if (d.opt === 'cdir') { R.cdir = v; buildReader(); return true; }
+    if (d.opt === 'cmode') { R.cmode = v; buildReader(); if (v === 'panel') zoomPanel(0); return true; }
+  }
+  if (d.rt) { if (d.rt === 'eink') { S.prefs.eink = true; } else { S.prefs.eink = false; S.r.theme = d.rt; } save('r', 'prefs'); R.el.className = readerClasses(); refreshPanel(); return true; }
+  if (d.fs) { S.r.fs = Math.max(13, Math.min(32, S.r.fs + +d.fs)); save('r'); liveR(); refreshPanel(); return true; }
+  if (d.hlc) { const ctx = $('.selbar', R.el)._ctx; const h = addHl(ctx, d.hlc === 'ul' ? 'y' : d.hlc, d.hlc === 'ul' ? 'ul' : 'hl'); refreshPanel(); toast('Highlighted', 'Undo', () => { S.hl = S.hl.filter(x => x !== h); save('hl'); applyHl(); refreshPanel(); }); return true; }
+  if (d.sa) {
+    const ctx = $('.selbar', R.el)._ctx;
+    if (d.sa === 'note') noteSheet(addHl(ctx, 'y'));
+    if (d.sa === 'copy') { navigator.clipboard && navigator.clipboard.writeText(ctx.text).catch(() => {}); closeSelbar(); toast('Copied'); }
+    if (d.sa === 'define') wordBar($(`.w[data-i="${ctx.a}"]`, R.el));
+    if (d.sa === 'translate') { const s = $('.selbar', R.el); s.insertAdjacentHTML('afterbegin', `<div class="def"><b style="color:#fff">Spanish</b> · ${esc(ctx.d ? ctx.d[2] : 'La luz no cayó donde debía.')}<br><span style="opacity:.7">Offline translation (sample)</span></div>`); }
+    if (d.sa === 'quote') { closeSelbar(); quoteSheet(ctx.text || hlText(ctx)); }
+    if (d.sa === 'find') { closeSelbar(); searchSheet(); setTimeout(() => { const i = $('#bsq'); if (i) { i.value = ctx.text.split(' ')[0]; i.dispatchEvent(new Event('input')); } }, 50); }
+    if (d.sa === 'sentence') { const s = $(`.w[data-i="${ctx.a}"]`, R.el).closest('.s'); const rg = document.createRange(); rg.selectNodeContents(s); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(rg); const r = selRange(); r && selectionBar(r); }
+    if (d.sa === 'vocab') { const v = store.get('vocab', null) || []; v.push([ctx.word.toLowerCase(), ctx.d ? ctx.d[1] : 'Definition added when online', R.b.t, false]); store.set('vocab', v); closeSelbar(); toast(`Added “${ctx.word}” to your vocabulary`); }
+    if (d.sa === 'ask') { closeSelbar(); recapSheet('Who or what is ' + ctx.word + '?'); }
+    return true;
+  }
+  if (d.recolor || d.hs) {
+    const h = $('.selbar', R.el)._ctx.h;
+    if (d.recolor) { h.color = d.recolor; save('hl'); applyHl(); hlBar(h, $('.selbar', R.el).getBoundingClientRect()); closeSelbar(); toast('Color changed'); }
+    if (d.hs === 'style') { h.style = h.style === 'ul' ? 'hl' : 'ul'; save('hl'); applyHl(); closeSelbar(); }
+    if (d.hs === 'note') { closeSelbar(); noteSheet(h); }
+    if (d.hs === 'copy') { navigator.clipboard && navigator.clipboard.writeText(hlText(h)).catch(() => {}); closeSelbar(); toast('Copied'); }
+    if (d.hs === 'quote') { closeSelbar(); quoteSheet(hlText(h)); }
+    if (d.hs === 'del') { S.hl = S.hl.filter(x => x !== h); save('hl'); applyHl(); closeSelbar(); refreshPanel(); toast('Highlight removed', 'Undo', () => { S.hl.push(h); save('hl'); applyHl(); refreshPanel(); }); }
+    refreshPanel(); return true;
+  }
+  if (d.tts) {
+    if (d.tts === 'toggle') { if (!R.tts || !R.tts.on) startTTS(); else { R.tts.on = false; clearTimeout(R.tts.h); } }
+    if (d.tts === 'back' && R.tts) { R.tts.s = Math.max(0, R.tts.s - 1); R.tts.w = 0; }
+    if (d.tts === 'fwd' && R.tts) { R.tts.s++; R.tts.w = 0; }
+    if (d.tts === 'stop') { stopTTS(); R.tts = null; }
+    updateTTSUI(); return true;
+  }
+  if (d.pc) { penCfg.color = d.pc; $$('.pentools .cdot', R.el).forEach(b => b.classList.toggle('on', b === t)); return true; }
+  if (d.pu !== undefined) { const a = S.ink[inkKey()]; if (a && a.length) { a.pop(); drawInk(); } return true; }
+  if (d.gohl) { const h = S.hl.find(x => x.id === d.gohl); if (phone()) { R.panel = false; buildReader(); setTimeout(() => jumpTo(h.a), 60); } else jumpTo(h.a); return true; }
+  if (d.delhl) { const h = S.hl.find(x => x.id === d.delhl); S.hl = S.hl.filter(x => x !== h); save('hl'); applyHl(); refreshPanel(); toast('Highlight removed', 'Undo', () => { S.hl.push(h); save('hl'); applyHl(); refreshPanel(); }); return true; }
+  if (d.delbm) { S.bms = S.bms.filter(x => x.id !== d.delbm); save('bms'); refreshPanel(); posUI(R.pages > 1 ? R.page / (R.pages - 1) : 0); return true; }
+  if (d.panel !== undefined) { zoomPanel(+d.panel); return true; }
+  return false;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-ch],[data-jump]'); if (!b) return;
+  closeOv(); if (b.dataset.ch) { const i = +b.dataset.ch; if (i === 2) jumpTo(words().indexOf('Morning')); else if (i === 1) jumpTo(0); else toast('This sample only has chapters 2 and 3'); } else jumpTo(+b.dataset.jump);
+});
+function liveR() {
+  if (!R.el) return; const r = S.r;
+  Object.entries({'--fs': r.fs + 'px', '--lh': r.lh, '--mx': r.mx + '%', '--ps': r.ps + 'em', '--ls': r.ls + 'em', '--ti': r.ti + 'em', '--mw': r.mw + 'px'}).forEach(([k, v]) => R.el.style.setProperty(k, v));
+  clearTimeout(R.lt); R.anchor = anchorWord(); R.lt = setTimeout(() => { layoutPages(); applyHl(); }, 60);
+}
+
+/* ---------- actions ---------- */
 function act(a, t) {
-  if (a === 'import') return importSheet();
-  if (a === 'retry') { S.demo = 'normal'; $$('#demo [data-state]').forEach(b => b.classList.toggle('on', b.dataset.state === 'normal')); render(); return toast('Synced. 3 changes uploaded, 1 downloaded.'); }
-  if (a === 'cancelimport') { S.demo = 'normal'; render(); return toast('Import stopped. 4 books were added.'); }
-  if (a === 'clearq') { S.q = ''; return render(); }
-  if (a === 'libby' || a === 'alert') return toast(a === 'libby' ? 'Opens your library app (simulated)' : 'Alert at $9.99 or less');
-  if (a === 'editblurb') { const p = $('#blurb'); p.outerHTML = `<textarea id="blurbtx" rows="5">${esc(stageBook.blurb)}</textarea><button class="btn sm pri" data-act="saveblurb">Save</button>`; $('#blurbtx').focus(); return; }
-  if (a === 'saveblurb') { stageBook.blurb = $('#blurbtx').value; stageBook.userBlurb = true; $('.back', $('#b3d')).outerHTML = backFace(stageBook); return toast('Blurb saved. Shared copies will carry it.'); }
-  if (a === 'isbn') { const bf = $('.back', $('#b3d')); bf.insertAdjacentHTML('beforeend', `<div class="banner" style="margin-top:10px"><div class="grow">Open Library has a different description for ISBN 978-0-00-000000-0. ${stageBook.userBlurb ? '<b>You wrote the current blurb.</b> ' : ''}Replace it?</div><button class="btn sm" data-act="isbnyes">Replace</button><button class="btn sm ghost" data-act="isbnno">Keep mine</button></div>`); return; }
-  if (a === 'isbnyes' || a === 'isbnno') { if (a === 'isbnyes') stageBook.blurb = 'From Open Library: ' + stageBook.blurb; $('.back', $('#b3d')).outerHTML = backFace(stageBook); return toast(a === 'isbnyes' ? 'Blurb replaced' : 'Kept your blurb'); }
-  if (a === 'recap') return recapSheet();
-  if (a === 'comic') { closeSheet(); closeReader(); return openReader(books.find(b => b.fmt === 'CBZ')); }
-  if (a === 'calibre') { closeSheet(); return toast('Found Calibre library: 214 books, 37 series. Importing in the background.'); }
-  if (a === 'link') return sheet('Link a device', `<div style="display:grid;place-items:center;gap:10px">${qrSvg(42)}<p class="muted" style="text-align:center">Scan with FluidLibrary on your other device. Or enter code <b>482 913</b>. Works over your local network, Tailscale or your sync server.</p></div>`, true);
-  if (a === 'update') return toast('You have the latest version (simulated)');
-  if (a === 'resetacc') { S.prefs.accent = null; saveP(); applyPrefs(); return render(); }
-  if (a === 'sharerecap') return toast('Recap image ready to share (simulated)');
-  if (a === 'gotit' || a === 'again') { S.fi = (S.fi || 0) + 1; return render(); }
-  if (a === 'usebm') { store.set('bm', S.bm); return toast('Bookmark applied. Look for it on books you are partway through.'); }
-  if (a === 'savebm') { S.myBms.push(Object.assign({}, S.bm)); store.set('mybms', S.myBms); render(); return toast('Design saved'); }
-  if (a === 'printbm') return printSheet();
-  if (a === 'fromcover') { const b = books[Math.floor(Math.random() * books.length)]; Object.assign(S.bm, {c1: b.c[0], c2: b.c[2], preset: 'cover'}); store.set('bm', S.bm); render(); return toast('Colors from “' + b.t + '”'); }
+  const id = t.dataset.id ? +t.dataset.id : null;
+  const A = {
+    palette, goal: goalSheet, reminders: remSheet, wrapped, howshare: howShare, import: importSheet, filters: filtersSheet, keys: keysSheet,
+    acceptshare: () => toast('“Paper Moths” added with Juno\'s notes', 'Open', () => go('book-12')),
+    retry: () => { S.demo = 'normal'; mk(); render(); toast('Synced. 3 changes sent, 1 received.'); },
+    cancelimport: () => { S.demo = 'normal'; mk(); render(); toast('Import stopped. 4 books were added.'); },
+    sortmenu: () => menu(t, mItems(['Sort by', ...SORTS.map(s => [s[0], s[1]]), '-', 'Order', ['asc', S.lib.sort === 'title' || S.lib.sort === 'author' ? 'A to Z' : 'Low to high'], ['desc', S.lib.sort === 'title' || S.lib.sort === 'author' ? 'Z to A' : 'High to low']], S.lib.sort) + `<style>.menu [data-v="${S.lib.dir > 0 ? 'asc' : 'desc'}"]{color:var(--acc);font-weight:600}</style>`, v => { if (v === 'asc' || v === 'desc') S.lib.dir = v === 'asc' ? 1 : -1; else { S.lib.sort = v; S.lib.dir = ['added','last','prog','rating'].includes(v) ? -1 : 1; } save('lib'); render(); }),
+    groupmenu: () => menu(t, mItems(['Group shelves by', ...GROUPS.map(g => [g[0], g[1]])], S.lib.group), v => { S.lib.group = v; save('lib'); render(); }),
+    clearf: () => { S.lib.f = clone(D.lib.f); S.lib.q = ''; save('lib'); while ($('#layer > .ov')) closeOv(); render(); },
+    newshelf: () => { const ov = sheet('New shelf', `<label class="fld"><span>Name</span><input type="text" autofocus placeholder="Summer reads"></label><h3 style="margin-top:16px">Fill it</h3>${seg('shelfkind', [['hand','I\'ll add books'],['smart','Automatically']], 'smart', true)}<p class="muted sm">Smart shelves use your current filters: ${fCount() ? fCount() + ' active' : 'none yet'}. Change them any time.</p>`, {foot: '<button class="btn pri" data-mkshelf>Create shelf</button>'}); ov.querySelector('[data-mkshelf]').onclick = () => { closeOv(ov); toast('Shelf created'); }; },
+    libby: () => toast('Opens your library app (simulated)'), pricealert: () => toast('Price alert updated'),
+    select: () => toast('Select mode: tick books, then tag, move to a shelf, share or remove them together'),
+    bookmore: () => menu(t, mItems([['fin','Mark as finished','check'],['shelf','Add to a shelf','lib'],['loc','Show file in folder','folder'],['conv','Convert to EPUB','refresh'],'-',['rm','Remove from library','trash']]), v => { const b = byId(id); if (v === 'fin') { b.prog = 1; b.last = new Date(); render(true); toast('Marked as finished'); } if (v === 'rm') { toast('Moved to Recently removed', 'Undo', () => toast('Restored')); go('library'); } if (v === 'loc') toast(b.path); if (v === 'conv') toast('Converting in the background. The original stays.'); if (v === 'shelf') toast('Added to Cozy reads'); }),
+    statusmenu: () => menu(t, mItems([['0','Not started'],['r','Reading'],['1','Finished'],['p','Paused'],['dnf','Did not finish']], ''), v => { const b = byId(id); b.prog = v === '0' ? 0 : v === '1' ? 1 : v === 'r' ? (b.prog > 0 && b.prog < 1 ? b.prog : .01) : b.prog; render(true); toast('Status updated'); }),
+    bookdesign: () => menu(t, mItems(['Bookmark design for this book', ...S.designs.map(x => [x.id, x.name, 'bm'])], S.defDesign), v => toast(`This book now uses “${design(v).name}”`)),
+    isbn: () => fetchMeta(id), fetchmeta: () => fetchMeta(id), applymeta: () => { closeOv(); toast('Details updated from Open Library'); },
+    covers: () => toast('Found 6 covers on Open Library (simulated)'),
+    exportmd: () => { const b = byId(id), hs = S.hl.filter(h => h.book === b.id); sheet('Export notes', `<pre id="mdx"># ${esc(b.t)}\n*${esc(b.a)}*\n\n${hs.map(h => `> ${esc(hlText(h))}\n${h.note ? '\n' + esc(h.note) + '\n' : ''}`).join('\n')}</pre><p class="muted sm">The app saves this as a .md file, or sends it to Obsidian, Logseq or Notion.</p>`, {center: true, foot: '<button class="btn pri" data-copy="mdx">Copy Markdown</button>'}); },
+    copylink: () => toast('Link copied (sample)'),
+    newdesign: () => { S.draft = {id: null, name: 'New design', preset: 'botanic', c1: '#2e4a1e', c2: '#f0f5d8', text: 'Chapter & verse', font: 'Cinzel', hole: true, qr: false, size: '2x6'}; go('bookmarks-designer'); },
+    savedesign: () => { const d = S.draft; if (d.id && S.designs.some(x => x.id === d.id)) S.designs = S.designs.map(x => x.id === d.id ? clone(d) : x); else { d.id = uid(); S.designs.push(clone(d)); } save('designs'); toast('Design saved', 'See all', () => go('bookmarks-designs')); },
+    defdraft: () => { act('savedesign', t); S.defDesign = S.draft.id; save('defDesign'); toast('Saved and set as your default'); },
+    printbm: () => printSheet(), fakeprint: () => toast('In the app this saves a print-ready PDF'),
+    fromcover: () => menu(t, mItems(['Use colors from', ...allBooks().slice(0, 10).map(b => [b.id, b.t])]), v => { const b = byId(v); Object.assign(S.draft, {c1: b.c[0], c2: b.c[2], preset: 'cover'}); render(true); }),
+    again: () => { S.fi = (S.fi || 0) + 1; render(true); }, gotit: () => { S.fi = (S.fi || 0) + 1; render(true); toast('Nice. You\'ll see it again in 4 days.'); },
+    rdefault: () => toast('These settings are now the default for all books'),
+    audiobook: () => toast('Switched to the audiobook at 1:42:10, the same spot. Switch back any time.'),
+    recap: () => recapSheet(), pick2: () => toast('Pick any book or a translation for the second pane'),
+    wshare: () => toast('Share card ready (simulated)'), wsave: () => toast('In the app this saves an image'),
+    resetacc: () => { S.prefs.accent = null; save('prefs'); applyLook(); render(true); },
+    allanimoff: () => { Object.assign(S.prefs.anim, {lift: false, open: false, hover: false, turn: 'none'}); save('prefs'); applyLook(); render(true); toast('All book animations are off'); },
+    dldict: () => toast('Downloading in the background'), addfolder: () => toast('Opens your system folder picker'),
+    calibre: () => toast('Found a Calibre library: 214 books in 37 series. Importing in the background.'), opds: () => toast('Add a catalog address, like Standard Ebooks'),
+    isbnscan: () => toast('Opens the camera to scan a barcode'), addfriend: () => linkSheet('qr'), revoke: () => toast('Access removed right away'),
+    testconn: () => toast(S.demo === 'error' ? 'Sign-in failed: check your app password' : 'Reached the server · signed in · encryption OK'),
+    selfhost: () => sheet('Run your own server', `<p class="sm">One small container serves sync, backups and the web app.</p><pre id="dk">docker run -d --name fluidlibrary \\\n  -p 7800:7800 -v fluidlibrary:/data \\\n  --memory 128m ghcr.io/lin8x/fluidlibrary</pre><p class="muted sm">Also available: compose.yaml, Portainer stack, Unraid, TrueNAS and CasaOS templates, .deb/.rpm with a systemd service, and a Windows service.</p>`, {center: true, foot: '<button class="btn" data-copy="dk">Copy</button>'}),
+    adddest: () => toast('Pick S3, WebDAV, SFTP, SMB, Google Drive, OneDrive, Dropbox or a folder'), backupnow: () => toast('Backing up… 214 MB, encrypted'), restore: () => toast('Choose a backup to check first'),
+    linkqr: () => linkSheet('qr'), linknear: () => linkSheet('near'), linktype: () => linkSheet('type'), nothis: () => { closeOv(); toast('Ignored'); }, linkok: () => { closeOv(); toast('Linked. Your library starts syncing.'); },
+    setpin: pinSheet, diag: () => toast('Diagnostics copied, without any titles or notes'), dysfont: () => { S.r.font = 'Atkinson Hyperlegible'; save('r'); toast('Reader font set to Atkinson Hyperlegible'); },
+    checkupd: () => { toast('Checking…'); setTimeout(() => toast('You have the latest version (simulated)'), 900); }, verify: () => toast('Opens docs/verify.md'), notes: () => toast('Opens the release notes'), licenses: () => toast('Opens the license list'),
+  };
+  (A[a] || (() => {}))();
 }
+
+/* ---------- inputs ---------- */
 document.addEventListener('input', e => {
   const t = e.target, d = t.dataset;
-  if (t.id === 'q') { S.q = t.value; return render(); }
-  if (d.rs) { S.r[d.rs] = t.type === 'checkbox' ? t.checked : t.tagName === 'SELECT' ? t.value : +t.value; saveR(); if (R.el) renderReader(); const sm = t.closest('.row') && t.closest('.row').querySelector('small'); if (sm && t.type === 'range') sm.textContent = t.value + (d.rs === 'fs' ? 'px' : d.rs === 'margin' ? '%' : ''); return; }
-  if (d.pref) { S.prefs[d.pref] = t.type === 'checkbox' ? t.checked : t.value; saveP(); applyPrefs(); if (R.el) renderReader(); if (d.pref === 'eink' || d.pref === 'perf') render(); return; }
-  if (d.bm) { S.bm[d.bm] = t.type === 'checkbox' ? t.checked : t.value; store.set('bm', S.bm); $('#bmprev').innerHTML = bmSvg(S.bm); return; }
-  if (d.vocab !== undefined) { S.vocab[d.vocab].ok = t.checked; store.set('vocab', S.vocab); return; }
-  if (d.r2) { R[d.r2] = t.checked; closeSheet(); renderReader(); if (d.r2 === 'draw' && t.checked) toast('Draw with a stylus, finger or mouse'); return; }
+  if (t.id === 'gq') { S.lib.q = t.value; save('lib'); if (S.view !== 'library') { go('library'); } else render(); const q = $('#gq'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } return; }
+  if (t.id === 'setq') { S.setQ = t.value; render(true); const q = $('#setq'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); return; }
+  if (d.gs !== undefined) { S.lib.gs = +t.value; save('lib'); $$('.grid').forEach(g => g.style.setProperty('--gs', t.value + 'px')); return; }
+  if (d.rs) { const k = d.rs; S.r[k] = k === 'font' ? t.value : +t.value; save('r'); const o = t.parentElement.querySelector('output'); if (o) o.textContent = t.value + ({fs: 'px', mx: '%', ps: 'em', ti: 'em', ls: 'em', mw: 'px'}[k] || ''); if (k === 'font') buildReader(); else liveR(); return; }
+  if (d.bm) { S.draft[d.bm] = t.value; const p = $('#bmprev'); if (p) p.innerHTML = bmSvg(S.draft); return; }
+  if (d.accent !== undefined) { S.prefs.accent = t.value; save('prefs'); applyLook(); return; }
+  if (d.accenthex !== undefined) { if (/^#[0-9a-f]{6}$/i.test(t.value)) { S.prefs.accent = t.value; save('prefs'); applyLook(); } return; }
+  if (d.g) { const ov = t.closest('.ov'); ov._g[d.g] = +t.value; t.parentElement.querySelector('output').textContent = t.value + (d.g === 'amount' ? ' ' + (ov._g.type === 'minutes' ? 'min' : ov._g.type) : ''); return; }
+  if (d.rem && t.type === 'range') { const ov = t.closest('.ov'); ov._r[d.rem] = +t.value; t.parentElement.querySelector('output').textContent = t.value; return; }
+  if (d.psize) { penCfg.size = +t.value; return; }
+  if (t.id === 'rscrub') { if (S.r.layout === 'scroll') { const f = $('#flow', R.el); f.scrollTop = t.value / 100 * (f.scrollHeight - f.clientHeight); } else if (R.b.fmt !== 'CBZ') { setPage(Math.round(t.value / 100 * (R.pages - 1))); drawInk(); } return; }
+  if (d.set && t.type === 'range') { setPath(d.set, +t.value); const o = t.parentElement.querySelector('output'); if (o) o.textContent = t.value + (d.set === 'prefs.textSize' ? '%' : 'px'); applyLook(); return; }
 });
 document.addEventListener('change', e => {
-  const t = e.target;
-  if (t.dataset.act === 'files' && t.files.length) { const names = [...t.files].map(f => f.name); closeSheet(); S.demo = 'loading'; render(); setTimeout(() => { names.forEach((n, i) => S.imported.push(B(900 + S.imported.length, n.replace(/\.[^.]+$/, '').slice(0, 40), 'Unknown author', ['#444a5a','#6b7287','#ffffff'], 300, null, 'Imported', null, 0, 0, (n.split('.').pop() || 'FILE').toUpperCase().slice(0, 4), false, [], 'No description in the file. Look it up by ISBN or write your own.'))); S.demo = 'normal'; S.sort = 'category'; render(); toast(names.length + ' book' + (names.length > 1 ? 's' : '') + ' added to Imported'); }, 1400); }
-  if (t.dataset.act === 'isbnscan' && t.files.length) { closeSheet(); toast('Barcode read: ISBN 978-0-00-000000-0 · logged as a print book'); }
-  if (t.dataset.r === 'ttssleep') { R.tts.sleep = t.selectedOptions[0].textContent; $('#ttsinfo').textContent = t.value === '0' ? '' : 'Sleep timer: ' + R.tts.sleep; }
-  if (t.dataset.r === 'ttsspeed') R.tts.speed = +t.value;
-});
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { const z = $('.zoomed'); if (z) return z.remove(); if ($('#pop')) return closePop(); if (!$('#sheet').hidden) return closeSheet(); if (!$('#stage').hidden) return putBack(); if (R.el) return closeReader(); }
-  if (e.target.matches && e.target.matches('input, textarea, select')) return;
-  if (!$('#sheet').hidden) return;
-  if (!$('#stage').hidden) { if (e.key === 'f' || e.key === 'F') flip(); if (e.key === 'Enter' && e.target.id === 'b3d') { e.preventDefault(); openFromStage(); } return; }
-  if (R.el) {
-    const z = $('.zoomed'); if (z && /Arrow/.test(e.key)) { const i = (+z.dataset.i + (e.key === 'ArrowRight' ? 1 : 4)) % 5; z.remove(); return zoomPanel(i); }
-    if (R.b.fmt === 'CBZ') { if (e.key === 'ArrowRight') readerAct('cnext'); if (e.key === 'ArrowLeft') readerAct('cprev'); return; }
-    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); goPage(R.page + 1, 1); }
-    if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); goPage(R.page - 1, -1); }
-    if (e.key === '+' || e.key === '=') { S.r.fs = Math.min(30, S.r.fs + 1); saveR(); renderReader(); }
-    if (e.key === '-') { S.r.fs = Math.max(14, S.r.fs - 1); saveR(); renderReader(); }
+  const t = e.target, d = t.dataset;
+  if (d.sw) {
+    const p = d.sw, v = t.checked;
+    if (p.startsWith('x.')) return toast(v ? 'On' : 'Off');
+    if (p === 'r2.side') { R.side = v; buildReader(); return; }
+    if (p.startsWith('draft.')) { S.draft[p.slice(6)] = v; const pv = $('#bmprev'); if (pv) pv.innerHTML = bmSvg(S.draft); return; }
+    if (p.startsWith('lib.f.')) { S.lib.f[p.slice(6)] = v; save('lib'); return refreshFilters(); }
+    setPath(p, v); applyLook();
+    if (R.el && (p === 'prefs.eink')) { buildReader(); return; }
+    if (S.view === 'prefs') render(true);
     return;
   }
-  if (e.key === '/') { const q = $('#q'); if (q) { e.preventDefault(); q.focus(); } }
-  if (e.target.classList && e.target.classList.contains('spine') && /Arrow(Left|Right|Up|Down)/.test(e.key)) {
-    e.preventDefault(); const all = $$('.spine[data-id]'); const sh = e.target.parentElement; const row = $$('.spine[data-id]', sh);
-    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const i = row.indexOf(e.target) + (e.key === 'ArrowRight' ? 1 : -1); (row[i] || e.target).focus(); }
-    else { const shelves = $$('.shelf'); const si = shelves.indexOf(sh) + (e.key === 'ArrowDown' ? 1 : -1); const tgt = shelves[si] && $('.spine[data-id]', shelves[si]); (tgt || e.target).focus(); }
+  if (d.set && t.tagName === 'SELECT') { if (d.set.startsWith('x.')) return toast('Saved'); setPath(d.set, t.value); applyLook(); if (R.el) buildReader(); return; }
+  if (d.rem && t.type !== 'range') { const ov = t.closest('.ov'); ov._r[d.rem] = t.type === 'checkbox' ? t.checked : t.value; if (d.rem === 'on') ov._draw(); return; }
+  if (d.rtime) { t.closest('.ov')._r.times[+d.rtime] = t.value; return; }
+  if (d.rb) { S.r[d.rb] = t.checked; save('r'); buildReader(); return; }
+  if (d.pstylus !== undefined) { penCfg.stylusOnly = t.checked; toast(t.checked ? 'Only a stylus draws. Fingers and mouse turn pages and select text.' : 'Mouse and fingers draw too. Use the side arrows or keys to turn pages.'); return; }
+  if (d.voice !== undefined) { S.prefs.voice = t.value; save('prefs'); return; }
+  if (d.vocab) { const v = store.get('vocab', null); if (v) { v[+d.vocab][3] = t.checked; store.set('vocab', v); } return; }
+  if (d.bmfilter !== undefined) { S.bmFilter = t.value; return render(true); }
+  if (d.citebook !== undefined) { $('#cite').textContent = citation(byId(t.value)); return; }
+  if (d.files !== undefined && t.files.length) return importFiles(t.files);
+  if (d.coverpick !== undefined && t.files.length) return toast('Cover updated');
+});
+
+/* ---------- keyboard ---------- */
+document.addEventListener('keydown', e => {
+  const k = e.key, typing = e.target.matches && e.target.matches('input, textarea, select');
+  if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'k') { e.preventDefault(); return palette(); }
+  if (k === 'Escape') {
+    if (menuEl) return closeMenu();
+    if (W) return wClose();
+    if (R.el) { const z = $('.zoomed', R.el); if (z) return z.remove(); if ($('.selbar', R.el)) { getSelection().removeAllRanges(); return closeSelbar(); } }
+    if (closeOv()) return;
+    if (R.el) { const o = $('.rsvp,.tele', R.el); if (o) { o.remove(); clearTimeout(R.rsvpH); R.focus = null; return; } if (R.panel) { R.panel = false; return buildReader(); } if (R.immersive) { R.immersive = false; return R.el.classList.remove('immersive'); } return closeReader(); }
+    return;
+  }
+  if (typing) return;
+  if (W) { if (k === 'ArrowRight') wShow(W.i + 1); if (k === 'ArrowLeft') wShow(W.i - 1); if (k === ' ') { e.preventDefault(); wPause(!W.paused); } return; }
+  if ($('#layer > .ov')) return;
+  if (R.el) {
+    const z = $('.zoomed', R.el); if (z && /Arrow/.test(k)) { const i = (+z.dataset.i + (k === 'ArrowRight' ? 1 : 4)) % 5; z.remove(); return zoomPanel(i); }
+    if (k === 'ArrowRight' || k === 'PageDown' || (k === ' ' && !e.shiftKey)) { e.preventDefault(); return turn(R.b.fmt === 'CBZ' && R.cdir === 'rtl' && k === 'ArrowRight' ? -1 : 1); }
+    if (k === 'ArrowLeft' || k === 'PageUp' || (k === ' ' && e.shiftKey)) { e.preventDefault(); return turn(R.b.fmt === 'CBZ' && R.cdir === 'rtl' && k === 'ArrowLeft' ? 1 : -1); }
+    if (k === '+' || k === '=') { S.r.fs = Math.min(32, S.r.fs + 1); save('r'); return liveR(); }
+    if (k === '-') { S.r.fs = Math.max(13, S.r.fs - 1); save('r'); return liveR(); }
+    const r = selRange();
+    if ((k === 'h' || k === 'n') && r) { const h = addHl(r, 'y'); refreshPanel(); if (k === 'n') noteSheet(h); return; }
+    if (k === 'b') return readerClick($('[data-r="bm"]', R.el), {r: 'bm'});
+    if (k === 'l') return readerClick($('[data-q="listen"]', R.el), {tts: 'toggle'});
+    if (k === 'f') { R.immersive = !R.immersive; return R.el.classList.toggle('immersive', R.immersive); }
+    if (k === 'd') return readerClick($('[data-q="display"]', R.el), {q: 'display'});
+    return;
+  }
+  if (k === '/') { const q = $('#gq'); if (q && q.offsetParent) { e.preventDefault(); q.focus(); } return; }
+  if (e.target.classList && e.target.classList.contains('spine') && /Arrow/.test(k)) {
+    e.preventDefault(); const sh = e.target.parentElement, row = $$('.spine[data-book]', sh);
+    if (k === 'ArrowRight' || k === 'ArrowLeft') { const n = row[row.indexOf(e.target) + (k === 'ArrowRight' ? 1 : -1)]; (n || e.target).focus(); }
+    else { const shs = $$('.shelf'); const n = shs[shs.indexOf(sh) + (k === 'ArrowDown' ? 1 : -1)]; const tg = n && $('.spine[data-book]', n); (tg || e.target).focus(); }
   }
 });
-let sy = null, sx = null;
-document.addEventListener('pointerdown', e => { if (!$('#stage').hidden && !e.target.closest('.stagebar,.back')) { sy = e.clientY; sx = e.clientX; } });
-document.addEventListener('pointerup', e => { if (sy !== null) { const dy = e.clientY - sy, dx = e.clientX - sx; sy = null; if (dy > 70 || Math.abs(dx) > 90) { e.preventDefault(); putBack(); swallow = true; setTimeout(() => swallow = false, 50); } } });
-let swallow = false;
-document.addEventListener('click', e => { if (swallow) { e.stopPropagation(); e.preventDefault(); } }, true);
-document.addEventListener('pointermove', e => { const g = $('#guide'); if (g && R.el) { const r = $('#pa').getBoundingClientRect(); g.style.top = Math.max(0, e.clientY - r.top - 14) + 'px'; } });
-document.addEventListener('visibilitychange', () => { if (document.hidden && R.tts && R.tts.on) { /* audio keeps playing in the real app; the mockup pauses */ } });
-addEventListener('resize', () => { if (R.el && $('#flow')) layoutPages(); });
-document.addEventListener('dragover', e => { if (e.target.closest && e.target.closest('#drop')) e.preventDefault(); });
-document.addEventListener('drop', e => { const d = e.target.closest && e.target.closest('#drop'); if (!d) return; e.preventDefault(); const inp = $('input[type=file]', d); if (inp && e.dataTransfer.files.length) { const dt = new DataTransfer(); [...e.dataTransfer.files].forEach(f => dt.items.add(f)); inp.files = dt.files; inp.dispatchEvent(new Event('change', {bubbles: true})); } });
+document.addEventListener('dragover', e => { const d = e.target.closest && e.target.closest('#drop'); if (d) { e.preventDefault(); d.classList.add('over'); } });
+document.addEventListener('dragleave', e => { const d = e.target.closest && e.target.closest('#drop'); if (d) d.classList.remove('over'); });
+document.addEventListener('drop', e => { const d = e.target.closest && e.target.closest('#drop'); if (!d) return; e.preventDefault(); if (e.dataTransfer.files.length) importFiles(e.dataTransfer.files); });
+let rzT; addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (R.el && $('#flow', R.el)) { R.anchor = anchorWord(); layoutPages(); setupInk(); } }, 120); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && R.autoH) { /* auto-scroll pauses itself while hidden */ } });
 
-applyPrefs(); route();
+/* ---------- mockup strip + start ---------- */
+$('#mkWrap').onclick = () => wrapped();
+$('#mkKeys').onclick = () => keysSheet();
+$('#mkReset').onclick = () => { store.clear(); location.hash = ''; location.reload(); };
+app().innerHTML = shellHTML();
+mk(); applyLook(); route();
+addEventListener('hashchange', route);
 }

@@ -1,0 +1,376 @@
+/* ---------- reader ---------- */
+const R = {el: null};
+const RTHEMES = [['paper','#fbf8f1','#29251f','Paper'],['white','#fff','#111','White'],['sepia','#f3e7cf','#47361f','Sepia'],['gray','#d9d9d6','#222','Gray'],['dark','#1a1a1c','#dcd7cd','Dark'],['black','#000','#c9c4ba','Black'],['eink','#fff','#000','E-ink']];
+const FONTS = [['Literata','Literata'],['Georgia','Georgia'],['Libre Baskerville','Baskerville'],['Atkinson Hyperlegible','Atkinson (dyslexia-friendly)'],['Inter','Inter (sans)'],['Oswald','Condensed']];
+function textHTML() {
+  let si = 0, wi = 0;
+  return CH.map(p => {
+    if (Array.isArray(p)) return `<h2>${esc(p[1])}</h2>`;
+    const sents = p.match(/[^.!?]+[.!?]+["”]?\s*|[^.!?]+$/g) || [p];
+    return '<p>' + sents.map(s => `<span class="s" data-s="${si++}">` + s.trim().split(/\s+/).map(w => {
+      const inner = S.r.bionic ? `<b>${esc(w.slice(0, Math.ceil(w.length / 2)))}</b>${esc(w.slice(Math.ceil(w.length / 2)))}` : esc(w);
+      return `<span class="w" data-i="${wi++}">${inner}</span>`;
+    }).join(' ') + '</span>').join(' ') + '</p>';
+  }).join('');
+}
+function openReader(b, opts = {}) {
+  closeReader(true);
+  Object.assign(R, {b, page: 0, pages: 1, panel: null, ptab: 'display', tts: null, focus: null, side: false, pen: null, auto: 0, cpage: 0, cmode: 'page', cdir: 'rtl', immersive: false, anchor: null});
+  if (b.prog > 0 && b.prog < 1) R.resume = true;
+  const el = document.createElement('div'); el.className = 'reader'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Reading ' + b.t);
+  app().appendChild(el); R.el = el;
+  buildReader();
+  if (R.resume) { R.anchor = 120; setTimeout(() => toast('Picked up where you left off on your phone, 2 min ago'), 300); }
+  if (opts.listen) { R.ptab = 'listen'; R.panel = true; startTTS(); buildReader(); }
+}
+function closeReader(silent) {
+  if (!R.el) return;
+  stopTTS(); clearInterval(R.autoH); clearTimeout(R.rsvpH); R.el.remove(); R.el = null;
+  if (!silent) { render(true); }
+}
+function readerClasses() {
+  const t = S.prefs.eink ? 'eink' : S.r.theme;
+  return `reader t-${t} ${R.immersive ? 'immersive' : ''} ${animOn() ? '' : 'noanim'}`;
+}
+function buildReader() {
+  const b = R.b, el = R.el, r = S.r, comic = b.fmt === 'CBZ';
+  if (R.el.querySelector('#flow')) R.anchor = anchorWord();
+  el.className = readerClasses();
+  Object.entries({'--fs': r.fs + 'px', '--lh': r.lh, '--rf': `'${r.font}'`, '--mx': r.mx + '%', '--ta': r.align, '--ps': r.ps + 'em', '--ls': r.ls + 'em', '--ti': r.ti + 'em', '--mw': r.mw + 'px'}).forEach(([k, v]) => el.style.setProperty(k, v));
+  const marked = S.bms.some(m => m.book === b.id && m.page === R.page);
+  el.innerHTML = `<div class="rtop"><button class="ib" data-r="close" aria-label="Close book">${ico('chevl')}</button><button class="ib" data-r="toc" aria-label="Contents">${ico('toc')}</button>
+      <div class="t"><b>${esc(b.t)}</b><small>${comic ? 'Volume 1 · ' + (R.cdir === 'rtl' ? 'right to left' : R.cdir === 'ltr' ? 'left to right' : 'vertical scroll') : 'Chapter 2 · The Moving Streets'}</small></div>
+      <button class="ib" data-r="search" aria-label="Search in book">${ico('search')}</button><button class="ib" data-r="bm" aria-label="${marked ? 'Remove bookmark' : 'Bookmark this page'}" aria-pressed="${marked}" style="${marked ? 'color:var(--acc)' : ''}">${marked ? `<svg class="i" viewBox="0 0 24 24" style="fill:currentColor">${P.bm}</svg>` : ico('bm')}</button><button class="ib" data-r="more" aria-label="More">${ico('more')}</button></div>
+    <div class="rbody" id="rbody">${bodyHTML()}</div>
+    <div class="rbot">${R.tts ? playerHTML() : ''}<div class="scrub"><span id="rpg">${comic ? 'Page ' + (R.cpage + 1) + ' of 24' : ''}</span><input type="range" id="rscrub" min="0" max="100" value="0" aria-label="Position in book"><span id="rleft"></span></div>
+      <div class="qs">${[['display','Display','aa'],['mode','Read mode','layers'],['listen','Listen','head'],['notes','Notes','notes'],['pen','Pen','pen'],['full','Focus','expand']].map(([k, l, i]) => `<button class="qb ${(k === 'pen' && R.pen) || (R.panel && R.ptab === k) ? 'on' : ''}" data-q="${k}" aria-label="${l}">${ico(i, 20)}${l}</button>`).join('')}</div></div>
+    ${R.panel ? panelHTML() : ''}`;
+  if (!comic && !R.side) requestAnimationFrame(() => { layoutPages(); applyHl(); });
+  if (R.pen) setupInk();
+  bindReader();
+}
+function bodyHTML() {
+  const b = R.b, r = S.r;
+  if (b.fmt === 'CBZ') return comicHTML();
+  if (R.side) return sideHTML();
+  const scroll = r.layout === 'scroll';
+  return `<div class="pagearea" id="pa"><div class="flow ${scroll ? 'scroll' : ''} ${r.bionic ? 'bionic' : ''}" id="flow" style="${r.bold ? 'font-weight:600' : ''}">${textHTML()}</div>${R.focus === 'guide' ? '<div class="guide" id="guide" style="top:35%"></div>' : ''}</div>
+    ${!scroll ? `<button class="tapnav l" data-r="prev" aria-label="Previous page" tabindex="-1"></button><button class="tapnav r" data-r="next" aria-label="Next page" tabindex="-1"></button>` : ''}
+    ${R.pen ? `<button class="edgebtn l" data-r="prev" aria-label="Previous page">${ico('chevl')}</button><button class="edgebtn r" data-r="next" aria-label="Next page">${ico('chevr')}</button><canvas class="ink pass" id="ink"></canvas>${penHTML()}` : '<canvas class="ink pass" id="ink"></canvas>'}`;
+}
+function sideHTML() {
+  const ps = CH.filter(p => !Array.isArray(p));
+  return `<div class="side2"><div><h3>The Lantern Cartographer · English</h3>${ps.slice(0, 9).map(p => `<p>${esc(p)}</p>`).join('')}</div><div><h3>Second pane · pick a book or translation <button class="btn sm ghost" data-act="pick2" style="margin-left:6px">Change</button></h3>${ps.slice(9, 18).map(p => `<p>${esc(p)}</p>`).join('')}<p class="muted" style="font-family:Inter;font-size:13px">Scrolling is linked so both panes stay at the same place. Turn it off in Read mode.</p></div></div>`;
+}
+
+/* layout */
+function step() { return R.W + R.gap; }
+function spread() { const r = S.r; return r.layout === 'spread' || (r.layout === 'auto' && R.W > 860); }
+function layoutPages() {
+  const pa = $('#pa', R.el), fl = $('#flow', R.el); if (!pa || !fl) return;
+  if (S.r.layout === 'scroll') {
+    fl.style.columnWidth = ''; fl.style.width = ''; fl.style.transform = '';
+    if (R.anchor != null) { const w = $(`.w[data-i="${R.anchor}"]`, fl); if (w) fl.scrollTop = w.offsetTop - 20; }
+    const upd = () => { const p = fl.scrollTop / Math.max(1, fl.scrollHeight - fl.clientHeight); posUI(p); };
+    fl.onscroll = upd; upd(); return;
+  }
+  const W = pa.clientWidth, gap = Math.max(32, W * .06); R.W = W; R.gap = gap;
+  fl.style.width = W + 'px'; fl.style.columnGap = gap + 'px'; fl.style.columnWidth = (spread() ? (W - gap) / 2 : W) + 'px';
+  R.pages = Math.max(1, Math.round((fl.scrollWidth + gap) / step()));
+  if (R.anchor != null) { const w = $(`.w[data-i="${R.anchor}"]`, fl); if (w) R.page = Math.floor(w.offsetLeft / step()); R.anchor = null; }
+  setPage(Math.min(R.page, R.pages - 1));
+  drawInk();
+}
+function anchorWord() {
+  const fl = $('#flow', R.el); if (!fl) return null;
+  const ws = $$('.w', fl);
+  if (S.r.layout === 'scroll') { const w = ws.find(w => w.offsetTop >= fl.scrollTop); return w ? +w.dataset.i : null; }
+  if (!R.W) return null; const w = ws.find(w => Math.floor(w.offsetLeft / step()) >= R.page); return w ? +w.dataset.i : null;
+}
+function setPage(p) {
+  const fl = $('#flow', R.el); if (!fl) return;
+  R.page = p; fl.style.transition = 'none'; fl.style.transform = `translateX(${-p * step()}px)`;
+  posUI(R.pages > 1 ? p / (R.pages - 1) : 0);
+}
+function posUI(frac) {
+  const total = 14, cur = R.b.fmt === 'CBZ' ? R.cpage + 1 : S.r.layout === 'scroll' ? Math.max(1, Math.round(frac * total)) : R.page + 1;
+  const n = S.r.layout === 'scroll' ? total : R.pages;
+  const pg = $('#rpg', R.el), lf = $('#rleft', R.el), sc = $('#rscrub', R.el); if (!pg) return;
+  if (R.b.fmt !== 'CBZ') pg.textContent = `Page ${cur} of ${n}${spread() && S.r.layout !== 'scroll' ? ' (spread)' : ''}`;
+  lf.textContent = `${Math.max(1, Math.round(6 * (1 - frac)))} min left in chapter · ${Math.round(30 + frac * 14)}%`;
+  sc.value = Math.round(frac * 100);
+  const bmb = $('[data-r="bm"]', R.el); if (bmb) { const on = S.bms.some(m => m.book === R.b.id && m.page === R.page); bmb.style.color = on ? 'var(--acc)' : ''; bmb.innerHTML = on ? `<svg class="i" viewBox="0 0 24 24" style="fill:currentColor">${P.bm}</svg>` : ico('bm'); bmb.setAttribute('aria-pressed', on); ribbonUI(on); }
+}
+
+/* page turns */
+function turn(dir) {
+  if (R.b.fmt === 'CBZ') return comicTurn(dir);
+  if (S.r.layout === 'scroll') { const fl = $('#flow', R.el); fl.scrollBy({top: dir * fl.clientHeight * .9, behavior: animOn() ? 'smooth' : 'auto'}); return; }
+  const np = R.page + dir;
+  if (np < 0 || np >= R.pages) { toast(dir > 0 ? 'That\'s the end of this sample chapter' : 'This is the start of the chapter'); return; }
+  const style = !animOn() ? 'none' : S.prefs.anim.turn, dur = turnSpeed() * 1000;
+  const pa = $('#pa', R.el), fl = $('#flow', R.el), body = $('#rbody', R.el);
+  if (style === 'curl') curl(dir, np, dur * 1.25, pa, fl, body);
+  else if (style === 'slide') { fl.style.transition = `transform ${dur}ms cubic-bezier(.25,.8,.25,1)`; fl.style.transform = `translateX(${-np * step()}px)`; R.page = np; posUI(R.pages > 1 ? np / (R.pages - 1) : 0); }
+  else if (style === 'vertical') { setPage(np); fl.animate([{transform: `translateX(${-np * step()}px) translateY(${dir * 60}px)`, opacity: .2}, {transform: `translateX(${-np * step()}px) translateY(0)`, opacity: 1}], {duration: dur, easing: 'cubic-bezier(.2,.8,.2,1)'}); }
+  else if (style === 'fade') { setPage(np); fl.animate([{opacity: 0}, {opacity: 1}], {duration: dur * .8, easing: 'ease-out'}); }
+  else setPage(np);
+  drawInk();
+  if (S.prefs.sound && style === 'curl') R.flips = (R.flips || 0) + 1;
+}
+function pageClone(fl, page, offset, w) {
+  const c = fl.cloneNode(true); c.removeAttribute('id'); c.style.transition = 'none'; c.style.position = 'absolute'; c.style.top = '0'; c.style.left = '0';
+  c.style.transform = `translateX(${-page * step() - offset}px)`; c.style.width = R.W + 'px';
+  const box = document.createElement('div'); box.style.cssText = `position:absolute;inset:0;overflow:hidden`; box.appendChild(c); return box;
+}
+function curl(dir, np, dur, pa, fl, body) {
+  const sp = spread(), half = (R.W - R.gap) / 2, pageW = sp ? half : R.W;
+  const L = pa.offsetLeft, T = pa.offsetTop, H = pa.clientHeight;
+  const leaf = document.createElement('div'); leaf.className = 'leaf';
+  const right = sp ? L + half + R.gap : L;
+  const fwd = dir > 0;
+  leaf.style.cssText = `left:${fwd ? right : (sp ? L : L)}px;top:${T}px;width:${pageW}px;height:${H}px;transform-origin:${fwd ? 'left' : (sp ? 'right' : 'left')} center`;
+  const front = document.createElement('div'), back = document.createElement('div');
+  [front, back].forEach(f => { f.style.cssText = 'position:absolute;inset:0;backface-visibility:hidden;background:var(--pg);overflow:hidden'; });
+  back.style.transform = 'rotateY(180deg)';
+  if (fwd) {
+    front.appendChild(pageClone(fl, R.page, sp ? half + R.gap : 0));
+    if (sp) back.appendChild(pageClone(fl, np, 0)); else back.style.background = 'linear-gradient(90deg,color-mix(in srgb,var(--pg) 88%,#000),var(--pg))';
+  } else {
+    if (sp) { front.appendChild(pageClone(fl, R.page, 0)); back.appendChild(pageClone(fl, np, half + R.gap)); }
+    else { front.appendChild(pageClone(fl, np, 0)); }
+  }
+  const sh1 = document.createElement('div'); sh1.className = 'shade'; front.appendChild(sh1);
+  leaf.append(front, back); body.appendChild(leaf);
+  const shadow = document.createElement('div'); shadow.style.cssText = `position:absolute;left:${L}px;top:${T}px;width:${R.W}px;height:${H}px;pointer-events:none;z-index:2;background:linear-gradient(${fwd ? 90 : 270}deg,transparent 40%,rgba(0,0,0,.18))`; body.appendChild(shadow);
+  const ease = 'cubic-bezier(.33,.08,.2,1)';
+  if (fwd || sp) {
+    setPage(np);
+    const from = fwd ? 0 : 0, to = fwd ? -180 : 180;
+    leaf.animate([{transform: `rotateY(${from}deg)`}, {transform: `rotateY(${to / 2}deg) skewY(${fwd ? -2.5 : 2.5}deg) scaleX(.98)`, offset: .5}, {transform: `rotateY(${to}deg)`}], {duration: dur, easing: ease});
+    sh1.animate([{background: 'linear-gradient(90deg,transparent,rgba(0,0,0,0))'}, {background: `linear-gradient(${fwd ? 270 : 90}deg,rgba(0,0,0,.28),rgba(255,255,255,.08))`, offset: .5}, {background: 'linear-gradient(90deg,transparent,rgba(0,0,0,0))'}], {duration: dur, easing: ease});
+  } else {
+    leaf.animate([{transform: 'rotateY(-180deg)'}, {transform: 'rotateY(-90deg) skewY(2.5deg)', offset: .5}, {transform: 'rotateY(0deg)'}], {duration: dur, easing: ease});
+    setTimeout(() => setPage(np), dur - 10);
+  }
+  shadow.animate([{opacity: 0}, {opacity: 1, offset: .45}, {opacity: 0}], {duration: dur, easing: 'ease-in-out'});
+  setTimeout(() => { leaf.remove(); shadow.remove(); }, dur + 20);
+}
+
+/* highlights */
+function applyHl() {
+  const fl = $('#flow', R.el); if (!fl) return;
+  $$('.w.hl', fl).forEach(w => { w.className = 'w'; delete w.dataset.h; });
+  S.hl.filter(h => h.book === R.b.id).forEach(h => {
+    for (let i = h.a; i <= h.b; i++) { const w = $(`.w[data-i="${i}"]`, fl); if (w) { w.classList.add('hl', 'hl-' + h.color); if (h.style === 'ul') w.classList.add('ul'); w.dataset.h = h.id; if (i === h.b) { w.classList.add('hle'); if (h.note) w.classList.add('hasnote'); } } }
+  });
+}
+function selRange() {
+  const sel = getSelection(); if (!sel.rangeCount || sel.isCollapsed) return null;
+  const rg = sel.getRangeAt(0); const fl = $('#flow', R.el); if (!fl || !fl.contains(rg.commonAncestorContainer)) return null;
+  const ws = $$('.w', fl).filter(w => rg.intersectsNode(w)); if (!ws.length) return null;
+  return {a: +ws[0].dataset.i, b: +ws[ws.length - 1].dataset.i, rect: rg.getBoundingClientRect(), text: sel.toString().trim()};
+}
+function closeSelbar() { const s = $('.selbar', R.el); if (s) s.remove(); }
+function selbar(rect, html, ctx) {
+  closeSelbar(); const body = $('#rbody', R.el); const br = body.getBoundingClientRect();
+  const s = document.createElement('div'); s.className = 'selbar'; s.setAttribute('role', 'toolbar'); s.innerHTML = html; body.appendChild(s); s._ctx = ctx;
+  let left = rect.left - br.left + rect.width / 2 - s.offsetWidth / 2; left = Math.max(8, Math.min(br.width - s.offsetWidth - 8, left));
+  let top = rect.top - br.top - s.offsetHeight - 10; if (top < 6) top = rect.bottom - br.top + 10;
+  s.style.left = left + 'px'; s.style.top = top + 'px';
+}
+const HLC = [['y','#ffd400','Yellow'],['g','#50c878','Green'],['b','#5aa0ff','Blue'],['p','#ff6eaa','Pink']];
+function selectionBar(r) {
+  selbar(r.rect, `${HLC.map(([k, c, n]) => `<button class="cdot" style="background:${c}" data-hlc="${k}" aria-label="Highlight ${n}"></button>`).join('')}<button data-hlc="ul" aria-label="Underline">U̲</button><span class="sep"></span>
+    <button data-sa="note">${ico('edit', 16)}Note</button><button data-sa="copy">${ico('copy', 16)}Copy</button>${r.a === r.b ? `<button data-sa="define">${ico('book', 16)}Define</button>` : ''}<button data-sa="translate">${ico('translate', 16)}Translate</button><button data-sa="quote">${ico('quote', 16)}Quote card</button><button data-sa="find">${ico('search', 16)}Search</button>`, {type: 'sel', ...r});
+}
+function hlBar(h, rect) {
+  selbar(rect, `${h.note ? `<div class="def">“${esc(h.note)}”</div>` : ''}${HLC.map(([k, c, n]) => `<button class="cdot ${h.color === k ? 'on' : ''}" style="background:${c}" data-recolor="${k}" aria-label="Change to ${n}"></button>`).join('')}<button data-hs="style">${h.style === 'ul' ? 'Highlight' : 'Underline'}</button><span class="sep"></span>
+    <button data-hs="note">${ico('edit', 16)}${h.note ? 'Edit note' : 'Add note'}</button><button data-hs="copy">${ico('copy', 16)}Copy</button><button data-hs="quote">${ico('quote', 16)}Quote card</button><button data-hs="del" style="color:#ff8f8f">${ico('trash', 16)}Remove</button>`, {type: 'hl', h});
+}
+function wordBar(w) {
+  const raw = w.textContent.replace(/[^A-Za-z'-]/g, ''), d = dict[raw.toLowerCase()];
+  const i = +w.dataset.i;
+  selbar(w.getBoundingClientRect(), `<div class="def"><b style="color:#fff">${esc(raw)}</b> ${d ? `<i>${d[0]}</i> · ${esc(d[1])}<br><span style="opacity:.7">Spanish: ${esc(d[2])} · offline dictionary</span>` : '<span style="opacity:.8">Not in the pocket dictionary. Add the full offline English dictionary (38 MB) in Settings.</span>'}</div>
+    ${HLC.map(([k, c, n]) => `<button class="cdot" style="background:${c}" data-hlc="${k}" aria-label="Highlight ${n}"></button>`).join('')}<span class="sep"></span><button data-sa="sentence">Select sentence</button><button data-sa="vocab">${ico('plus', 16)}Vocabulary</button><button data-sa="ask">${ico('spark', 16)}Ask the book</button>`, {type: 'sel', a: i, b: i, text: raw, word: raw, d});
+}
+function addHl(ctx, color, style = 'hl') {
+  const h = {id: uid(), book: R.b.id, a: ctx.a, b: ctx.b, color, style, note: '', at: 'Today'};
+  S.hl = S.hl.filter(x => !(x.book === h.book && x.a <= h.b && x.b >= h.a)); S.hl.push(h); save('hl');
+  getSelection().removeAllRanges(); closeSelbar(); applyHl(); return h;
+}
+function noteSheet(h) {
+  const ov = sheet(h.note ? 'Edit note' : 'Add a note', `<p class="hlq" style="border-color:${HLC.find(c => c[0] === h.color)[1]}">${esc(hlText(h))}</p><textarea id="ntx" rows="5" autofocus placeholder="What are you thinking?">${esc(h.note)}</textarea>`,
+    {center: true, foot: `<button class="btn ghost" data-ncan>Cancel</button><button class="btn pri" data-nsave>Save note</button>`});
+  ov.querySelector('[data-ncan]').onclick = () => closeOv(ov);
+  ov.querySelector('[data-nsave]').onclick = () => { h.note = $('#ntx').value.trim(); save('hl'); closeOv(ov); applyHl(); if (R.panel && R.ptab === 'notes') refreshPanel(); toast('Note saved'); };
+}
+
+/* pen */
+let penCfg = {tool: 'pen', color: '#c0392b', size: 3, stylusOnly: null};
+function penHTML() {
+  if (penCfg.stylusOnly === null) penCfg.stylusOnly = S.plat !== 'desktop' && S.plat !== 'web';
+  return `<div class="pentools" role="toolbar" aria-label="Pen tools">${seg('pentool', [['pen','Pen','pen'],['marker','Marker','hl'],['eraser','Eraser','eraser']], penCfg.tool)}
+    ${['#c0392b','#1d4ed8','#15803d','#111111','#f59e0b'].map(c => `<button class="cdot ${penCfg.color === c ? 'on' : ''}" style="background:${c}" data-pc="${c}" aria-label="Color ${c}"></button>`).join('')}
+    <input type="range" min="1" max="12" value="${penCfg.size}" data-psize aria-label="Size" style="width:70px">
+    <button class="ib" data-pu aria-label="Undo">${ico('undo', 18)}</button>
+    <label class="btn sm ghost" style="gap:6px"><input type="checkbox" data-pstylus ${penCfg.stylusOnly ? 'checked' : ''}>Stylus only</label>
+    <button class="btn sm pri" data-q="pen">Done</button></div>`;
+}
+function inkKey() { return R.b.id + ':' + (S.r.layout === 'scroll' ? 0 : R.page); }
+function setupInk() {
+  const c = $('#ink', R.el), body = $('#rbody', R.el); if (!c) return;
+  c.width = body.clientWidth * devicePixelRatio; c.height = body.clientHeight * devicePixelRatio; drawInk();
+}
+function drawInk() {
+  const c = $('#ink', R.el); if (!c) return; const x = c.getContext('2d'); x.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); x.clearRect(0, 0, c.width, c.height);
+  (S.ink[inkKey()] || []).forEach(st => { x.globalCompositeOperation = st.tool === 'eraser' ? 'destination-out' : 'source-over'; x.globalAlpha = st.tool === 'marker' ? .35 : 1; x.strokeStyle = st.color; x.lineCap = 'round'; x.lineJoin = 'round';
+    for (let i = 1; i < st.pts.length; i++) { x.lineWidth = st.pts[i][2]; x.beginPath(); x.moveTo(st.pts[i - 1][0], st.pts[i - 1][1]); x.lineTo(st.pts[i][0], st.pts[i][1]); x.stroke(); } });
+  x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+}
+
+/* panel */
+function panelHTML() {
+  const tabs = [['display','Display'],['mode','Read mode'],['listen','Listen'],['notes','Notes']];
+  return `<aside class="rpanel" aria-label="Reading options"><header><h2>${tabs.find(t => t[0] === R.ptab)[1]}</h2><button class="ib" data-q="close" aria-label="Close panel">${ico('x')}</button></header>
+    <div class="ptabs">${tabs.map(([k, l]) => `<button class="chip ${R.ptab === k ? 'on' : ''}" data-ptab="${k}">${l}</button>`).join('')}</div><div class="body" id="pbody">${panelBody()}</div></aside>`;
+}
+function refreshPanel() { const b = $('#pbody', R.el); if (b) { const st = b.scrollTop; b.innerHTML = panelBody(); b.scrollTop = st; } }
+const slider = (k, l, min, max, stp, unit = '') => `<label class="sl"><span>${l}</span><input type="range" min="${min}" max="${max}" step="${stp}" value="${S.r[k]}" data-rs="${k}"><output>${S.r[k]}${unit}</output></label>`;
+const optSvg = {
+  single:'<rect x="9" y="3" width="18" height="22" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 8h12M12 12h12M12 16h9" stroke="currentColor" stroke-width="1.3"/>',
+  spread:'<rect x="2" y="3" width="15" height="22" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="19" y="3" width="15" height="22" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5 8h9M5 12h9M22 8h9M22 12h9" stroke="currentColor" stroke-width="1.3"/>',
+  scroll:'<rect x="9" y="1" width="18" height="26" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 5h12M12 9h12M12 13h12M12 17h12M12 21h9" stroke="currentColor" stroke-width="1.3"/><path d="M31 9v10M29 17l2 2 2-2" stroke="currentColor" stroke-width="1.4" fill="none"/>',
+  auto:'<rect x="4" y="5" width="12" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="20" y="3" width="13" height="22" rx="2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2"/><path d="M16 14h4" stroke="currentColor" stroke-width="1.4"/>',
+  curl:'<path d="M6 4h16v20H6z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M22 4c6 3 8 10 6 20H22" fill="none" stroke="currentColor" stroke-width="1.6"/>',
+  slide:'<rect x="2" y="4" width="14" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".5"/><rect x="18" y="4" width="14" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 14h6M12 12l2 2-2 2" stroke="currentColor" stroke-width="1.4" fill="none"/>',
+  vertical:'<rect x="10" y="1" width="16" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".5"/><rect x="10" y="15" width="16" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/>',
+  fade:'<rect x="9" y="3" width="18" height="22" rx="2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 2"/>',
+  none:'<rect x="9" y="3" width="18" height="22" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 26L28 2" stroke="currentColor" stroke-width="1.4"/>',
+};
+const opt = (name, v, l, cur, icon) => `<button data-opt="${name}" data-v="${v}" class="${String(cur) === String(v) ? 'on' : ''}" aria-pressed="${String(cur) === String(v)}"><svg viewBox="0 0 36 28">${optSvg[icon || v] || ''}</svg>${l}</button>`;
+function panelBody() {
+  const r = S.r, comic = R.b.fmt === 'CBZ';
+  if (R.ptab === 'display') return `<h4>Page color</h4><div class="themesw">${RTHEMES.map(([k, bg, fg, n]) => `<button style="background:${bg};color:${fg}" data-rt="${k}" class="${(S.prefs.eink ? 'eink' : r.theme) === k ? 'on' : ''}" aria-label="${n}" title="${n}">Aa</button>`).join('')}</div>
+    <h4>Font</h4><select data-rs="font" aria-label="Font">${FONTS.map(([v, l]) => `<option value="${v}" ${r.font === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    <div style="display:flex;gap:6px;margin-top:8px"><button class="btn sm" data-fs="-1" aria-label="Smaller text">A−</button><button class="btn sm" data-fs="1" aria-label="Bigger text">A+</button><label class="btn sm ghost"><input type="checkbox" data-rb="bold" ${r.bold ? 'checked' : ''}>Bolder</label></div>
+    <h4>Spacing</h4>${slider('fs', 'Text size', 13, 32, 1, 'px')}${slider('lh', 'Line height', 1.2, 2.2, .1)}${slider('mx', 'Margins', 1, 18, 1, '%')}${slider('ps', 'Paragraphs', 0, 2, .1, 'em')}${slider('ti', 'Indent', 0, 3, .2, 'em')}${slider('ls', 'Letter spacing', 0, .12, .01, 'em')}
+    ${r.layout === 'scroll' ? slider('mw', 'Line length', 480, 1000, 20, 'px') : ''}
+    <h4>Alignment</h4>${seg('ralign', [['justify','Justified'],['left','Left']], r.align, true)}
+    <p class="muted xs" style="margin-top:14px">Changes apply as you go, and stay for this book. <button class="btn sm ghost" data-act="rdefault">Use for all books</button></p>`;
+  if (R.ptab === 'mode') {
+    if (comic) return `<h4>Reading direction</h4><div class="opt">${opt('cdir', 'rtl', 'Right to left (manga)', R.cdir, 'slide')}${opt('cdir', 'ltr', 'Left to right', R.cdir, 'slide')}${opt('cdir', 'webtoon', 'Vertical scroll', R.cdir, 'vertical')}</div>
+      <h4>Fit</h4><div class="opt">${opt('cmode', 'page', 'Whole page', R.cmode, 'single')}${opt('cmode', 'width', 'Fit width', R.cmode, 'scroll')}${opt('cmode', 'panel', 'Panel by panel', R.cmode, 'auto')}</div>
+      <h4>Page turn</h4><div class="opt">${['curl','slide','fade','none'].map(v => opt('turn', v, {curl:'Page curl', slide:'Slide', fade:'Fade', none:'Instant'}[v], S.prefs.anim.turn)).join('')}</div>
+      <p class="muted xs">Tap a panel to zoom in. With Panel by panel, arrows and taps move one panel at a time.</p>`;
+    return `<h4>Layout</h4><div class="opt">${opt('layout', 'auto', 'Auto', r.layout)}${opt('layout', 'single', 'One page', r.layout)}${opt('layout', 'spread', 'Two pages', r.layout)}${opt('layout', 'scroll', 'Scroll', r.layout)}</div>
+      <h4>Page turn</h4><div class="opt">${['curl','slide','vertical','fade','none'].map(v => opt('turn', v, {curl:'Page curl', slide:'Slide', vertical:'Swipe up', fade:'Fade', none:'Instant'}[v], S.prefs.anim.turn)).join('')}</div>
+      <div style="margin-top:8px">${seg('tspeed', [['fast','Fast'],['normal','Normal'],['slow','Slow']], S.prefs.anim.speed, true)}</div>
+      <h4>Tap and swipe</h4>${seg('tap', [['sides','Sides turn'],['next','Tap anywhere = next'],['off','Taps off']], r.tap, true)}
+      <p class="muted xs">Swipe left and right always works. Volume keys turn pages on Android.</p>
+      <h4>Focus</h4><div class="opt">${[['none','Off','fade'],['guide','Line guide','single'],['bionic','Bionic','single'],['rsvp','One word','auto'],['tele','One sentence','vertical']].map(([v, l, i]) => opt('focus', v, l, R.focus || (r.bionic ? 'bionic' : 'none'), i)).join('')}</div>
+      <h4>Hands-free</h4><div class="row" style="padding:6px 0"><span class="grow">Auto-scroll</span>${seg('auto', [[0,'Off'],[1,'Slow'],[2,'Medium'],[4,'Fast']], R.auto)}</div>
+      ${sw('r2.side', R.side, 'Side by side', 'A second book or a translation next to this one')}
+      ${sw('prefs.eink', S.prefs.eink, 'E-ink mode', 'No animations, pure black on white')}`;
+  }
+  if (R.ptab === 'listen') {
+    const t = R.tts;
+    return `<div class="card" style="text-align:center;margin-top:6px"><div class="big" style="font-size:22px">${t && t.on ? 'Reading aloud' : 'Ready to read aloud'}</div><p class="muted sm">Chapter 2 · from the top of this page</p>
+      <div style="display:flex;justify-content:center;gap:8px"><button class="ib" data-tts="back" aria-label="Previous sentence">${ico('undo')}</button><button class="btn pri lg" data-tts="toggle">${ico(t && t.on ? 'pause' : 'play', 18)}${t && t.on ? 'Pause' : 'Play'}</button><button class="ib" data-tts="fwd" aria-label="Next sentence">${ico('redo')}</button></div></div>
+      <h4>Speed</h4>${seg('ttsspeed', [[.75,'0.75×'],[1,'1×'],[1.25,'1.25×'],[1.5,'1.5×'],[2,'2×']], S.prefs.ttsSpeed, true)}
+      <h4>Voice</h4><select data-voice aria-label="Voice">${['Ava (natural, offline)','Theo (natural, offline)','Mira (natural, offline)','System voice'].map(v => `<option ${S.prefs.voice === v ? 'selected' : ''}>${v}</option>`).join('')}</select>
+      <h4>Sleep timer</h4>${seg('sleep', [[0,'Off'],[15,'15 min'],[30,'30 min'],['ch','End of chapter']], t ? t.sleep || 0 : 0, true)}
+      ${sw('x.follow', true, 'Highlight words as they are read', 'Turns pages for you')}
+      <h4>Audiobook</h4>${R.b.audio ? `<div class="row"><span class="grow">The Lantern Cartographer (audiobook)<small>Paired · 11 h 20 min · synced to this page</small></span><button class="btn sm" data-act="audiobook">Switch</button></div>` : `<div class="row"><span class="grow">No audiobook paired<small>Add an M4B or MP3 folder and FluidLibrary lines it up with the text</small></span><button class="btn sm ghost">Pair</button></div>`}`;
+  }
+  const hs = S.hl.filter(h => h.book === R.b.id), bms = S.bms.filter(m => m.book === R.b.id), inks = Object.keys(S.ink).filter(k => k.startsWith(R.b.id + ':') && S.ink[k].length);
+  return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px"><span class="pill">${hs.length} highlights</span><span class="pill">${hs.filter(h => h.note).length} notes</span><span class="pill">${bms.length} bookmarks</span><span class="pill">${inks.length} drawings</span></div>
+    ${hs.length ? hs.map(h => `<div class="row" style="align-items:flex-start"><span class="grow"><span class="hl-${h.color}" style="font-family:Literata,serif;font-size:14.5px;${h.style === 'ul' ? 'background:none;text-decoration:underline 2px' : ''}">${esc(hlText(h))}</span>${h.note ? `<small>✎ ${esc(h.note)}</small>` : ''}<small>${esc(h.at)}</small></span><button class="ib" data-gohl="${h.id}" aria-label="Go to highlight">${ico('chevr', 18)}</button><button class="ib" data-delhl="${h.id}" aria-label="Remove highlight">${ico('trash', 18)}</button></div>`).join('') : '<p class="muted sm">Select text with your mouse or finger, then pick a color.</p>'}
+    ${bms.length ? `<h4>Bookmarks</h4>${bms.map(m => `<div class="row"><span style="width:16px">${bmSvg(design(m.design), 32, 96)}</span><span class="grow">${esc(m.where)}${m.note ? `<small>${esc(m.note)}</small>` : ''}</span><button class="ib" data-delbm="${m.id}" aria-label="Remove bookmark">${ico('trash', 18)}</button></div>`).join('')}` : ''}
+    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn sm" data-act="exportmd" data-id="${R.b.id}">Export Markdown</button><button class="btn sm ghost" data-act="recap">Recap so far</button></div>`;
+}
+
+/* comics */
+const SC = [['#ffd27a','#d63a2f','Orchard at dawn'],['#9fd3ff','#2f6bd6','The robot wakes'],['#f7e3c1','#7a5528','Rust on the gate'],['#c8f2c0','#2e7a2f','First blossom'],['#ffcfd8','#a3324a','Storm coming']];
+const panelSvg = (s, i, p) => `<svg viewBox="0 0 100 70" preserveAspectRatio="xMidYMid slice"><rect width="100" height="70" fill="${s[0]}"/><circle cx="${24 + ((i + p) * 13) % 50}" cy="30" r="15" fill="${s[1]}" opacity=".85"/><rect x="58" y="${18 + i * 3}" width="26" height="32" rx="3" fill="#333" opacity=".65"/><circle cx="66" cy="${28 + i * 3}" r="2.5" fill="#ffd400"/><path d="M0 60 Q50 ${44 - i * 2} 100 60 V70 H0z" fill="${s[1]}" opacity=".45"/>${i === 1 ? '<path d="M8 8h34v14H20l-6 6v-6H8z" fill="#fff" stroke="#111"/><path d="M12 13h24M12 17h16" stroke="#111"/>' : ''}</svg>`;
+function comicHTML() {
+  const p = R.cpage;
+  if (R.cdir === 'webtoon') return `<div class="webtoon">${[0, 1, 2].flatMap(pg => SC.map((s, i) => `<div class="panel" style="--pb:${s[0]}">${panelSvg(s, i, pg)}</div>`)).join('')}</div>`;
+  return `<div class="cbody"><div class="cpage ${R.cdir === 'rtl' ? 'rtl' : ''} ${R.cmode === 'width' ? 'fitw' : ''}">${SC.map((s, i) => `<button class="panel ${i === 2 ? 'wide' : ''}" data-panel="${i}" style="--pb:${s[0]}" aria-label="Panel ${i + 1}: ${s[2]}"><span class="n">${i + 1}</span>${panelSvg(s, i, p)}</button>`).join('')}</div></div>
+    <button class="tapnav l" data-r="cl" aria-label="Page to the left" tabindex="-1"></button><button class="tapnav r" data-r="cr" aria-label="Page to the right" tabindex="-1"></button>`;
+}
+function comicTurn(dir) {
+  if (R.cmode === 'panel') { const z = $('.zoomed', R.el); const i = z ? +z.dataset.i + dir : dir > 0 ? 0 : 4; if (z) z.remove(); if (i >= 0 && i < 5) return zoomPanel(i); R.cpage = Math.max(0, R.cpage + dir); buildReader(); return; }
+  R.cpage = Math.max(0, Math.min(23, R.cpage + dir)); const c = $('.cpage', R.el);
+  buildReader();
+  if (animOn()) { const n = $('.cpage', R.el); n && n.animate([{transform: `translateX(${(R.cdir === 'rtl' ? -1 : 1) * dir * 40}px)`, opacity: .3}, {transform: 'none', opacity: 1}], {duration: turnSpeed() * 1000, easing: 'cubic-bezier(.2,.8,.2,1)'}); }
+}
+function zoomPanel(i) {
+  const s = SC[i]; const z = document.createElement('div'); z.className = 'zoomed'; z.dataset.i = i;
+  z.innerHTML = `<button class="panel" style="--pb:${s[0]}" aria-label="Zoom out">${panelSvg(s, i, R.cpage)}</button><p>Panel ${i + 1} of 5 · arrows or taps move panels · Esc zooms out</p>`;
+  z.onclick = e => { if (R.cmode === 'panel' && e.target.closest('.zoomed') && !e.target.closest('.panel')) return; z.remove(); };
+  $('#rbody', R.el).appendChild(z);
+}
+
+/* listening (simulated) */
+function startTTS() {
+  R.tts = R.tts || {on: false, s: firstSentence(), w: 0, sleep: 0};
+  R.tts.on = true; ttsStep();
+}
+function stopTTS() { if (R.tts) { clearTimeout(R.tts.h); R.tts.on = false; } if (R.el) $$('.speak,.speakw', R.el).forEach(x => x.classList.remove('speak', 'speakw')); }
+function firstSentence() { const ss = $$('.s', R.el); if (!R.W) return 0; const i = ss.findIndex(s => Math.floor(s.offsetLeft / step()) >= R.page); return Math.max(0, i); }
+function ttsStep() {
+  const t = R.tts; if (!t || !t.on || !R.el) return;
+  const ss = $$('.s', R.el), s = ss[t.s]; if (!s) { t.on = false; toast('End of the chapter sample'); refreshPanel(); return; }
+  $$('.speak', R.el).forEach(x => x.classList.remove('speak')); $$('.speakw', R.el).forEach(x => x.classList.remove('speakw'));
+  s.classList.add('speak'); const ws = $$('.w', s), w = ws[t.w];
+  if (S.r.layout !== 'scroll' && R.W) { const pg = Math.floor(s.offsetLeft / step()); if (pg > R.page) turn(1); }
+  else if (S.r.layout === 'scroll' && t.w === 0) s.scrollIntoView({block: 'center', behavior: 'smooth'});
+  if (w) w.classList.add('speakw');
+  t.w++; if (t.w >= ws.length) { t.w = 0; t.s++; }
+  t.h = setTimeout(ttsStep, 60000 / (185 * S.prefs.ttsSpeed));
+}
+function playerHTML() {
+  const t = R.tts;
+  return `<div style="display:flex;align-items:center;gap:6px;padding:4px 0;font-size:13px;flex-wrap:wrap;justify-content:center"><button class="ib" data-tts="back" aria-label="Previous sentence">${ico('undo', 18)}</button><button class="btn sm pri" data-tts="toggle">${ico(t.on ? 'pause' : 'play', 16)}${t.on ? 'Pause' : 'Play'}</button><button class="ib" data-tts="fwd" aria-label="Next sentence">${ico('redo', 18)}</button><span class="pill">${S.prefs.ttsSpeed}×</span><span class="pill">${esc(S.prefs.voice.split(' ')[0])}</span>${t.sleep ? `<span class="pill">${ico('moon', 12)}${t.sleep === 'ch' ? 'End of chapter' : t.sleep + ' min'}</span>` : ''}<button class="btn sm ghost" data-tts="stop">Stop</button></div>`;
+}
+
+/* focus overlays */
+function rsvp() {
+  const ws = words(); let i = R.anchor || 0, wpm = 320, on = true;
+  const ov = document.createElement('div'); ov.className = 'rsvp';
+  ov.innerHTML = `<div><div class="word" id="rw"></div><p style="color:var(--pm);margin:22px 0 8px;font-family:Inter;font-size:13px"><span id="wpm">320</span> words a minute</p><input type="range" min="150" max="900" step="25" value="320" id="wpmr" aria-label="Words per minute" style="max-width:280px"><div style="display:flex;gap:8px;justify-content:center;margin-top:12px"><button class="btn sm" id="rp">Pause</button><button class="btn sm ghost" id="rx">Back to the page</button></div></div>`;
+  $('#rbody', R.el).appendChild(ov);
+  const show = () => { const w = ws[i % ws.length], o = Math.max(0, Math.floor(w.length * .35)); $('#rw', ov).innerHTML = esc(w.slice(0, o)) + '<em>' + esc(w[o] || '') + '</em>' + esc(w.slice(o + 1)); i++; };
+  const tick = () => { if (on) show(); R.rsvpH = setTimeout(tick, 60000 / wpm * (/[.,;!?]$/.test(ws[(i - 1) % ws.length]) ? 1.8 : 1)); }; tick();
+  $('#wpmr', ov).oninput = e => { wpm = +e.target.value; $('#wpm', ov).textContent = wpm; };
+  $('#rp', ov).onclick = e => { on = !on; e.target.textContent = on ? 'Pause' : 'Play'; };
+  $('#rx', ov).onclick = () => { clearTimeout(R.rsvpH); ov.remove(); R.focus = null; refreshPanel(); };
+}
+function tele() {
+  const ss = CH.filter(p => !Array.isArray(p)).join(' ').match(/[^.!?]+[.!?]+["”]?/g); let i = 0;
+  const ov = document.createElement('div'); ov.className = 'tele';
+  const show = () => { ov.innerHTML = `<div class="prev">${esc(ss[i - 1] || '')}</div><div>${esc(ss[i])}</div><div style="display:flex;gap:8px;font-family:Inter"><button class="btn sm" data-tl="-1">Back</button><button class="btn sm pri" data-tl="1">Next sentence</button><button class="btn sm ghost" data-tl="x">Back to the page</button></div>`; };
+  show(); $('#rbody', R.el).appendChild(ov);
+  ov.onclick = e => { const b = e.target.closest('[data-tl]'); if (!b) { i = Math.min(ss.length - 1, i + 1); return show(); } if (b.dataset.tl === 'x') { ov.remove(); R.focus = null; refreshPanel(); return; } i = Math.max(0, Math.min(ss.length - 1, i + +b.dataset.tl)); show(); };
+}
+
+/* toc + search */
+function tocSheet() {
+  const chs = ['Chapter One: The Bell Tower', 'Chapter Two: The Moving Streets', 'Chapter Three: The Ledger of Low Water', 'Chapter Four: Brine and Vellum', 'Chapter Five: The Low Archive', 'Chapter Six: Forty Years', 'Chapter Seven: The Turning Tide'];
+  sheet('Contents', chs.map((c, i) => `<button class="row" style="width:100%;text-align:left" data-ch="${i}"><span class="grow">${c}<small>${i < 1 ? 'Read' : i === 1 ? 'You are here · 6 min left' : (i * 9 + 14) + ' min'}</small></span>${i === 1 ? '<span class="pill acc">Now</span>' : ''}</button>`).join(''));
+}
+function searchSheet() {
+  const ov = sheet('Search in book', `<input type="search" id="bsq" placeholder="Words or a phrase" autofocus aria-label="Search in this book"><div id="bsr" style="margin-top:10px"><p class="muted sm">Try “lantern” or “tide”.</p></div>`);
+  $('#bsq', ov).oninput = e => {
+    const q = e.target.value.trim().toLowerCase(), ws = words(); const res = [];
+    if (q.length > 1) ws.forEach((w, i) => { if (w.toLowerCase().includes(q) && res.length < 30) res.push(i); });
+    $('#bsr', ov).innerHTML = q.length < 2 ? '<p class="muted sm">Type at least 2 letters.</p>' : res.length ? `<p class="muted sm">${res.length} result${res.length > 1 ? 's' : ''} in this chapter</p>` + res.map(i => `<button class="row" style="width:100%;text-align:left" data-jump="${i}"><span class="grow" style="font-family:Literata,serif">…${esc(ws.slice(Math.max(0, i - 6), i).join(' '))} <mark>${esc(ws[i])}</mark> ${esc(ws.slice(i + 1, i + 7).join(' '))}…</span></button>`).join('') : '<p class="muted">No matches.</p>';
+  };
+}
+function jumpTo(i) {
+  if (S.r.layout === 'scroll') { const w = $(`.w[data-i="${i}"]`, R.el); w && w.scrollIntoView({block: 'center'}); }
+  else { const w = $(`.w[data-i="${i}"]`, R.el); if (w) setPage(Math.floor(w.offsetLeft / step())); }
+  const w = $(`.w[data-i="${i}"]`, R.el); if (w) w.animate([{background: 'rgba(255,200,0,.8)'}, {background: 'transparent'}], {duration: 1400});
+  drawInk();
+}

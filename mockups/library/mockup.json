@@ -1,12 +1,39 @@
 {
   "name": "library",
-  "title": "FluidLibrary: shelf, 3D book, reader and tools",
+  "title": "FluidLibrary: whole app (library, book page, reader, bookmarks, goals, settings)",
   "artifact": "https://claude.ai/artifact/2oc9jPU6apHj7d9ggEEP5Z",
   "status": "draft",
   "approved_on": null,
   "approved_version": null,
   "approved_commit": null,
   "stands_for": [],
-  "screens": ["library shelf and grid", "pull-out book and back cover", "reader (paged, scroll, page curl)", "read aloud", "focus modes", "comics and manga", "share", "add books", "bookmark designer and print export", "stats and year in review", "study", "settings"],
-  "notes": []
+  "screens": [
+    "home",
+    "library shelf, grid and list with sort, group, filters and shelves",
+    "series and authors",
+    "book page with all details, series, notes and history",
+    "lift-off-the-shelf and hardcover opening animations",
+    "reader: display, read modes, page turns, focus modes, listen, notes, pen",
+    "highlights: drag to select, recolor, underline, notes, remove, undo",
+    "comics and manga mode",
+    "share sheet and how sharing works",
+    "add books / import",
+    "bookmarks: saved, my designs, designer, print",
+    "goals, reminders, stats, milestones",
+    "2026 Wrapped story",
+    "study: flashcards, citations, vocabulary",
+    "settings in 6 categories with subpages, incl. animations, sync, backups, linked devices, privacy and lock, kids mode, about and updates",
+    "desktop, web, tablet and phone layouts; empty, importing, sync error and offline states"
+  ],
+  "notes": [
+    "Round 1 (2026-12-09): first draft, single-window mockup. Dan's review: spines ugly, opening too small and not fluid, no way to remove highlights or select lots of text, audio controls uncolored, page flips slow, couldn't change modes while reading, pen blocked page turns, needed all book info without flipping, full library sorting, Wrapped-style year in review, saved bookmarks, organized settings, phone view, animation toggles, sharing explained, goals and reminders.",
+    "Round 2 (2026-12-09): rebuilt from scratch in the FluidGallery/FluidMusic style: mockup strip outside the app switches Desktop, Web, Tablet and Phone, theme and states; sidebar + top bar, bottom tabs on phones (container queries).",
+    "Library: Shelf / Grid / List; 9 sorts with direction; 9 groupings; filter sheet (format, status, rating, length, mood, DRM-free, audiobook, language); saved shelves; cloth/leather/flat spines with foil bands, fitted titles, thickness by length, ribbons in the default bookmark design.",
+    "Tapping a book lifts it off the shelf and lands it on a full book page: rating, status, progress, facts grid, blurb (source + edit + ISBN lookup that asks before replacing your text), series in order, your notes, more by author, similar, full details, reading history. No flipping.",
+    "Read grows the cover to full screen and swings it open into the reader. Page curl now turns the real page (front = old page, back = next page), about 0.4 s; slide, swipe up, fade and instant also offered, with speed.",
+    "Reader panels dock beside the page on desktop and rise as a half sheet on phones, so every change applies live: Display, Read mode (auto/one page/two pages/scroll, page turn, tap zones, focus modes: line guide, bionic, one word RSVP, one sentence, auto-scroll, side by side, e-ink), Listen, Notes.",
+    "Highlights: drag with mouse or finger (native selection with handles), 4 colors + underline, note, copy, define, translate, quote card, search; tap a highlight to recolor, edit the note or remove it, with Undo. Long-press a word for the dictionary.",
+    "Pen: draw with a stylus while fingers and mouse still turn pages and select text; or let mouse/finger draw and use the side arrows, swipes or keys to turn pages. Drawings are kept per page.",
+    "Every book animation can be switched off (Settings > Animations, plus performance and e-ink modes, and the system Reduce motion setting)."
+  ]
 }
