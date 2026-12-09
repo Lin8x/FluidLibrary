@@ -38,18 +38,25 @@ function bindReader() {
     clearTimeout(R.lp);
     if (!ptr || ptr.id !== e.pointerId) return; const p = ptr; ptr = null;
     if (p.draw) { if (p.draw.pts.length > 1) { (S.ink[inkKey()] = S.ink[inkKey()] || []).push(p.draw); } drawInk(); return; }
-    if (p.long || e.target.closest('.selbar,.pentools,.edgebtn,.rpanel,.zoomed,.rsvp,.tele,button:not(.tapnav)')) return;
+    if (p.long || e.target.closest('.selbar,.pentools,.edgebtn,.rpanel,.zoomed,.rsvp,.tele,.side2,button:not(.panel)')) return;
     const r = selRange(); if (r) { selectionBar(r); return; }
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
-    if (Math.abs(dx) > 50 && Math.abs(dy) < 70 && S.r.layout !== 'scroll') { closeSelbar(); const rtl = R.b.fmt === 'CBZ' && R.cdir === 'rtl'; turn((dx < 0) !== rtl ? 1 : -1); return; }
+    const noSwipe = R.b.fmt === 'CBZ' ? R.cdir === 'webtoon' : S.r.layout === 'scroll';
+    if (S.r.swipe !== false && !noSwipe && Math.abs(dx) > 50 && Math.abs(dy) < 70) { closeSelbar(); const rtl = R.b.fmt === 'CBZ' && R.cdir === 'rtl'; turn((dx < 0) !== rtl ? 1 : -1); return; }
     if (S.prefs.anim.turn === 'vertical' && Math.abs(dy) > 50 && Math.abs(dx) < 60 && S.r.layout !== 'scroll') { turn(dy < 0 ? 1 : -1); return; }
     if (p.moved) return;
     if ($('.selbar', R.el)) { closeSelbar(); return; }
     const hw = e.target.closest('.w.hl');
     if (hw) { const h = S.hl.find(x => x.id === hw.dataset.h); if (h) { const ws = $$(`.w[data-h="${h.id}"]`, R.el), a = ws[0].getBoundingClientRect(), b2 = ws[ws.length - 1].getBoundingClientRect(); hlBar(h, {left: Math.min(a.left, b2.left), right: Math.max(a.right, b2.right), top: a.top, bottom: b2.bottom, width: Math.abs(b2.right - a.left), height: b2.bottom - a.top}); return; } }
-    if (e.target.closest('.tapnav')) return;
-    if (S.r.tap === 'next' && R.b.fmt !== 'CBZ') { turn(1); return; }
-    if (!e.target.closest('.panel')) { R.immersive = !R.immersive; R.el.classList.toggle('immersive', R.immersive); }
+    // Taps turn pages by where you tap, the same for books, PDFs, comics and manga.
+    const scrollish = (R.b.fmt !== 'CBZ' && S.r.layout === 'scroll') || (R.b.fmt === 'CBZ' && R.cdir === 'webtoon');
+    if (S.r.tap !== 'off' && !scrollish) {
+      const br = body.getBoundingClientRect(), f = (e.clientX - br.left) / br.width, z = TZ[S.r.tz] || .3;
+      const zone = f < z ? 'l' : f > 1 - z ? 'r' : 'm';
+      if (S.r.tap === 'next' && (zone !== 'm' || !e.target.closest('.panel'))) { R.noClick = Date.now(); turn(1); return; }
+      if (zone !== 'm') { R.noClick = Date.now(); const rtl = R.b.fmt === 'CBZ' && R.cdir === 'rtl'; turn((zone === 'r') !== rtl ? 1 : -1); return; }
+    }
+    R.immersive = !R.immersive; R.el.classList.toggle('immersive', R.immersive);
   });
 }
 document.addEventListener('selectionchange', () => {
@@ -173,7 +180,9 @@ function segChange(name, v, btn) {
     case 'channel': S.prefs.channel = v; save('prefs'); toast(v === 'beta' ? 'You\'ll get beta updates (GitHub pre-releases)' : 'Back on the stable channel'); return mark();
     case 'lockkind': S.prefs.lockKind = v; save('prefs'); return render(true);
     case 'ralign': S.r.align = v; save('r'); return rr();
-    case 'tap': S.r.tap = v; save('r'); return mark();
+    case 'tap': S.r.tap = v; save('r'); refreshPanel(); return flashZones();
+    case 'tz': S.r.tz = v; save('r'); mark(); return flashZones();
+    case 'arrows': S.r.arrows = v; save('r'); return buildReader();
     case 'auto': R.auto = +v; clearInterval(R.autoH); if (R.auto) { if (S.r.layout !== 'scroll') { S.r.layout = 'scroll'; save('r'); buildReader(); } let acc = 0; R.autoH = setInterval(() => { const f = $('#flow', R.el); if (!f || document.hidden) return; acc += .45 * R.auto; if (acc >= 1) { f.scrollTop += Math.floor(acc); acc %= 1; } }, 40); toast('Auto-scroll on. Tap the page to show controls, set Off to stop.'); } return refreshPanel();
     case 'sleep': if (!R.tts) R.tts = {on: false, s: firstSentence(), w: 0}; R.tts.sleep = v === '0' ? 0 : v; updateTTSUI(); return toast(v === '0' ? 'Sleep timer off' : 'Sleep timer set');
     case 'gtype': ov._g.type = v; ov._g.amount = v === 'pages' ? 25 : v === 'chapters' ? 1 : 30; return ov._draw();
@@ -302,7 +311,7 @@ function readerClick(t, d, e) {
   if (d.gohl) { const h = S.hl.find(x => x.id === d.gohl); if (phone()) { R.panel = false; buildReader(); setTimeout(() => jumpTo(h.a), 60); } else jumpTo(h.a); return true; }
   if (d.delhl) { const h = S.hl.find(x => x.id === d.delhl); S.hl = S.hl.filter(x => x !== h); save('hl'); applyHl(); refreshPanel(); toast('Highlight removed', 'Undo', () => { S.hl.push(h); save('hl'); applyHl(); refreshPanel(); }); return true; }
   if (d.delbm) { S.bms = S.bms.filter(x => x.id !== d.delbm); save('bms'); refreshPanel(); posUI(R.pages > 1 ? R.page / (R.pages - 1) : 0); return true; }
-  if (d.panel !== undefined) { zoomPanel(+d.panel); return true; }
+  if (d.panel !== undefined) { if (e && e.detail >= 2 && Date.now() - (R.noClick || 0) > 450) { R.immersive = false; R.el.classList.remove('immersive'); zoomPanel(+d.panel); } return true; }
   return false;
 }
 document.addEventListener('click', e => {
@@ -397,6 +406,8 @@ document.addEventListener('change', e => {
   if (d.sw) {
     const p = d.sw, v = t.checked;
     if (p.startsWith('x.')) return toast(v ? 'On' : 'Off');
+    if (p === 'r.swipe' && R.el) { S.r.swipe = v; save('r'); toast(v ? 'Swipe to turn is on' : 'Swipe to turn is off'); return; }
+    if (p === 'rd.swipe') { setPath(p, v); if (R.el) { loadBookR(R.b); buildReader(); } return; }
     if (p === 'r2.side') { if (v) sidePicker(); else { R.side = null; buildReader(); } return; }
     if (p.startsWith('draft.')) { S.draft[p.slice(6)] = v; const pv = $('#bmprev'); if (pv) pv.innerHTML = bmSvg(S.draft); return; }
     if (p.startsWith('lib.f.')) { S.lib.f[p.slice(6)] = v; save('lib'); return refreshFilters(); }

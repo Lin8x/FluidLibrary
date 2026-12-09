@@ -145,7 +145,7 @@ const D = {
     col:{tint:null, acc:null, acc2:null, strength:null, bg:'glow', side:'match', pureBlack:false, wall:null, wood:'theme', foil:'book', hl:{y:'#ffd400', g:'#50c878', b:'#5aa0ff', p:'#ff6eaa'}, page:'#fbf3e4', pageInk:'#2b2420'},
     textSize:100, density:'comfortable', spine:'cloth', start:'home', sync:'webdav', autoCheck:'daily', channel:'stable', autoDl:false, lockOn:false, lockKind:'pin',
     kids:false, voice:'Ava (natural, offline)', ttsSpeed:1, sound:true, metaSrc:'openlibrary', askReplace:true, dupes:true, autoImport:true, notifyShare:true, lang:'English'},
-  r: {layout:'auto', font:'Literata', fs:19, lh:1.6, mx:6, theme:'paper', align:'justify', ps:.9, ls:0, ti:1.4, tap:'sides', vol:true, bionic:false, guide:false, mw:720, bold:false, focus:'none', cdir:'rtl', cmode:'page'},
+  r: {layout:'auto', font:'Literata', fs:19, lh:1.6, mx:6, theme:'paper', align:'justify', ps:.9, ls:0, ti:1.4, tap:'sides', vol:true, bionic:false, guide:false, mw:720, bold:false, focus:'none', cdir:'rtl', cmode:'page', tz:'m', swipe:true, arrows:'pen'},
   goal: {type:'minutes', amount:30, days:[0,1,2,3,4,5,6], yearly:24},
   rem: {on:true, mode:'fixed', times:['21:30'], from:'09:00', to:'21:00', count:2, quietFrom:'23:00', quietTo:'07:00', streak:true, style:'gentle', days:[0,1,2,3,4,5,6]},
 };
@@ -763,8 +763,7 @@ function bodyHTML() {
   if (R.side) return sideHTML();
   const scroll = r.layout === 'scroll';
   return `<div class="pagearea" id="pa"><div class="flow ${scroll ? 'scroll' : ''} ${r.bionic ? 'bionic' : ''}" id="flow" style="${r.bold ? 'font-weight:600' : ''}">${textHTML()}</div>${R.focus === 'guide' ? '<div class="guide" id="guide" style="top:35%"></div>' : ''}</div>
-    ${!scroll ? `<button class="tapnav l" data-r="prev" aria-label="Previous page" tabindex="-1"></button><button class="tapnav r" data-r="next" aria-label="Next page" tabindex="-1"></button>` : ''}
-    ${R.pen ? `<button class="edgebtn l" data-r="prev" aria-label="Previous page">${ico('chevl')}</button><button class="edgebtn r" data-r="next" aria-label="Next page">${ico('chevr')}</button><canvas class="ink pass" id="ink"></canvas>${penHTML()}` : '<canvas class="ink pass" id="ink"></canvas>'}`;
+    ${showArrows() ? `<button class="edgebtn l" data-r="prev" aria-label="Previous page">${ico('chevl')}</button><button class="edgebtn r" data-r="next" aria-label="Next page">${ico('chevr')}</button>` : ''}<canvas class="ink pass" id="ink"></canvas>${R.pen ? penHTML() : ''}`;
 }
 
 /* layout */
@@ -966,12 +965,11 @@ function panelBody() {
     if (comic) return gbar + `<h4>Reading direction</h4><div class="opt">${opt('cdir', 'rtl', 'Right to left (manga)', R.cdir, 'slide')}${opt('cdir', 'ltr', 'Left to right', R.cdir, 'slide')}${opt('cdir', 'webtoon', 'Vertical scroll', R.cdir, 'vertical')}</div>
       <h4>Fit</h4><div class="opt">${opt('cmode', 'page', 'Whole page', R.cmode, 'single')}${opt('cmode', 'width', 'Fit width', R.cmode, 'scroll')}${opt('cmode', 'panel', 'Panel by panel', R.cmode, 'auto')}</div>
       <h4>Page turn</h4><div class="opt">${['curl','slide','fade','none'].map(v => opt('turn', v, {curl:'Page curl', slide:'Slide', fade:'Fade', none:'Instant'}[v], S.prefs.anim.turn)).join('')}</div>
-      <p class="muted xs">Tap a panel to zoom in. With Panel by panel, arrows and taps move one panel at a time.</p><div class="rown">${S.prefs.forceR ? `<b>Every book uses your defaults</b><span>Per-book settings are switched off, so changes here change your defaults.</span>` : S.bookR[R.b.id] ? `<b>This book has its own settings</b><span>${esc(rSummary(S.bookR[R.b.id]))}</span>` : `<b>This book uses your defaults</b><span>Change anything here and it's kept for this book only.</span>`}<div>${!S.prefs.forceR && S.bookR[R.b.id] ? `<button class="btn sm" data-act="rdefault">Make these my defaults</button><button class="btn sm" data-act="rbookreset">Reset this book</button>` : ''}<button class="btn sm" data-act="rglobal">${ico('gear', 16)}Settings for all books</button></div></div>`;
+      ${tapNavHTML()}<p class="muted xs">With Panel by panel, arrows, taps and swipes move one panel at a time.</p><div class="rown">${S.prefs.forceR ? `<b>Every book uses your defaults</b><span>Per-book settings are switched off, so changes here change your defaults.</span>` : S.bookR[R.b.id] ? `<b>This book has its own settings</b><span>${esc(rSummary(S.bookR[R.b.id]))}</span>` : `<b>This book uses your defaults</b><span>Change anything here and it's kept for this book only.</span>`}<div>${!S.prefs.forceR && S.bookR[R.b.id] ? `<button class="btn sm" data-act="rdefault">Make these my defaults</button><button class="btn sm" data-act="rbookreset">Reset this book</button>` : ''}<button class="btn sm" data-act="rglobal">${ico('gear', 16)}Settings for all books</button></div></div>`;
     return gbar + `<h4>Layout</h4><div class="opt">${opt('layout', 'auto', 'Auto', r.layout)}${opt('layout', 'single', 'One page', r.layout)}${opt('layout', 'spread', 'Two pages', r.layout)}${opt('layout', 'scroll', 'Scroll', r.layout)}</div>
       <h4>Page turn</h4><div class="opt">${['curl','slide','vertical','fade','none'].map(v => opt('turn', v, {curl:'Page curl', slide:'Slide', vertical:'Swipe up', fade:'Fade', none:'Instant'}[v], S.prefs.anim.turn)).join('')}</div>
       <div style="margin-top:8px">${seg('tspeed', [['fast','Fast'],['normal','Normal'],['slow','Slow']], S.prefs.anim.speed, true)}</div>
-      <h4>Tap and swipe</h4>${seg('tap', [['sides','Sides turn'],['next','Tap = next'],['off','Off']], r.tap, true)}
-      <p class="muted xs">Swipe left and right always works. Volume keys turn pages on Android.</p>
+      ${tapNavHTML()}
       <h4>Focus</h4><div class="opt">${[['none','Off','fade'],['guide','Line guide','single'],['bionic','Bionic','single'],['rsvp','One word','auto'],['tele','One sentence','vertical']].map(([v, l, i]) => opt('focus', v, l, R.focus || (r.bionic ? 'bionic' : 'none'), i)).join('')}</div>
       <h4>Auto-scroll</h4>${seg('auto', [[0,'Off'],[1,'Slow'],[2,'Medium'],[4,'Fast']], R.auto, true)}
       <h4>Side by side</h4>${R.side ? `<div class="sbcur">${cover(sideInfo(R.side).b, 'xs')}<span class="grow"><b>${esc(sideInfo(R.side).t)}</b><small>${esc(sideInfo(R.side).sub)}</small></span><button class="btn sm" data-act="pick2">Change</button><button class="btn sm ghost" data-act="sideoff">Turn off</button></div>` : `<button class="sbstart" data-act="pick2">${ico('layers', 20)}<span class="grow"><b>Read side by side</b><small>Next to a translation, another book or your notes</small></span>${ico('chevr', 16)}</button>`}
@@ -997,11 +995,29 @@ function panelBody() {
 /* comics */
 const SC = [['#ffd27a','#d63a2f','Orchard at dawn'],['#9fd3ff','#2f6bd6','The robot wakes'],['#f7e3c1','#7a5528','Rust on the gate'],['#c8f2c0','#2e7a2f','First blossom'],['#ffcfd8','#a3324a','Storm coming']];
 const panelSvg = (s, i, p) => `<svg viewBox="0 0 100 70" preserveAspectRatio="xMidYMid slice"><rect width="100" height="70" fill="${s[0]}"/><circle cx="${24 + ((i + p) * 13) % 50}" cy="30" r="15" fill="${s[1]}" opacity=".85"/><rect x="58" y="${18 + i * 3}" width="26" height="32" rx="3" fill="#333" opacity=".65"/><circle cx="66" cy="${28 + i * 3}" r="2.5" fill="#ffd400"/><path d="M0 60 Q50 ${44 - i * 2} 100 60 V70 H0z" fill="${s[1]}" opacity=".45"/>${i === 1 ? '<path d="M8 8h34v14H20l-6 6v-6H8z" fill="#fff" stroke="#111"/><path d="M12 13h24M12 17h16" stroke="#111"/>' : ''}</svg>`;
+const showArrows = () => S.r.arrows === 'always' || (S.r.arrows === 'pen' && R.pen);
+// Shared "turning pages" controls for every format, in the Read mode panel.
+function tapNavHTML() {
+  const r = S.r;
+  return `<h4>Tap to turn</h4>${seg('tap', [['sides','Tap the sides'],['next','Tap = next'],['off','Off']], r.tap, true)}
+    ${r.tap !== 'off' ? `<div class="row" style="padding:8px 0;border:0"><span class="grow sm">Tap area</span>${seg('tz', [['s','Small'],['m','Medium'],['l','Large']], r.tz)}</div>` : ''}
+    ${sw('r.swipe', r.swipe, 'Swipe to turn', R.b.fmt === 'CBZ' && R.cdir === 'rtl' ? 'Swipe right for the next page (manga)' : 'Swipe left for the next page')}
+    <div class="row" style="padding:8px 0;border:0"><span class="grow sm">Arrow buttons</span>${seg('arrows', [['always','Always'],['pen','With pen'],['never','Never']], r.arrows)}</div>
+    <p class="muted xs">${R.b.fmt === 'CBZ' ? 'Double-tap a panel to zoom in. ' : ''}Tap the middle to show or hide the controls. Keyboard arrows always work${S.plat === 'phone' || S.plat === 'tablet' ? ', and volume keys can turn pages too' : ''}.</p>`;
+}
+const TZ = {s: .18, m: .3, l: .42};
+function flashZones() {
+  const body = $('#rbody', R.el); if (!body || S.r.tap === 'off') return;
+  $$('.tzones', body).forEach(x => x.remove());
+  const w = TZ[S.r.tz] * 100, rtl = R.b.fmt === 'CBZ' && R.cdir === 'rtl', next = S.r.tap === 'next';
+  body.insertAdjacentHTML('beforeend', `<div class="tzones" aria-hidden="true">${next ? '<i style="left:0;right:0">Next page</i>' : `<i style="left:0;width:${w}%">${rtl ? 'Next' : 'Back'}</i><i style="right:0;width:${w}%">${rtl ? 'Back' : 'Next'}</i><i class="mid" style="left:${w}%;right:${w}%">Show controls</i>`}</div>`);
+  setTimeout(() => $$('.tzones', body).forEach(x => x.remove()), 1400);
+}
 function comicHTML() {
   const p = R.cpage;
   if (R.cdir === 'webtoon') return `<div class="webtoon">${[0, 1, 2].flatMap(pg => SC.map((s, i) => `<div class="panel" style="--pb:${s[0]}">${panelSvg(s, i, pg)}</div>`)).join('')}</div>`;
   return `<div class="cbody"><div class="cpage ${R.cdir === 'rtl' ? 'rtl' : ''} ${R.cmode === 'width' ? 'fitw' : ''}">${SC.map((s, i) => `<button class="panel ${i === 2 ? 'wide' : ''}" data-panel="${i}" style="--pb:${s[0]}" aria-label="Panel ${i + 1}: ${s[2]}"><span class="n">${i + 1}</span>${panelSvg(s, i, p)}</button>`).join('')}</div></div>
-    <button class="tapnav l" data-r="cl" aria-label="Page to the left" tabindex="-1"></button><button class="tapnav r" data-r="cr" aria-label="Page to the right" tabindex="-1"></button>`;
+    ${showArrows() ? `<button class="edgebtn l" data-r="cl" aria-label="Page to the left">${ico('chevl')}</button><button class="edgebtn r" data-r="cr" aria-label="Page to the right">${ico('chevr')}</button>` : ''}`;
 }
 function comicTurn(dir) {
   if (R.cmode === 'panel') { const z = $('.zoomed', R.el); const i = z ? +z.dataset.i + dir : dir > 0 ? 0 : 4; if (z) z.remove(); if (i >= 0 && i < 5) return zoomPanel(i); R.cpage = Math.max(0, R.cpage + dir); buildReader(); return; }
@@ -1405,7 +1421,7 @@ const SETS = {
     group('Other notifications', sw('x.nstreak', true, 'Streak at risk') + sw('prefs.notifyShare', S.prefs.notifyShare, 'Someone shares a book with me') + sw('x.nsync', true, 'Sync or backup problems') + sw('x.nprice', true, 'Wishlist price drops') + sw('x.nupd', true, 'App updates')),
   reading: () => readDefaults() +
     group('Text and page', selRow('Font', 'r.font', FONTS) + `<label class="sl" style="grid-template-columns:8em 1fr 50px"><span>Text size</span><input type="range" min="13" max="32" value="${S.r.fs}" data-set="r.fs"><output>${S.r.fs}px</output></label>` + selRow('Page color', 'r.theme', RTHEMES.map(t => [t[0], t[3]]))) +
-    group('Turning pages', selRow('Taps', 'r.tap', [['sides','Tap the sides'],['next','Tap anywhere for next'],['off','Taps off (swipe only)']]) + sw('r.vol', S.r.vol, 'Volume keys turn pages', 'Android') + sw('x.keepon', true, 'Keep the screen on while reading') + `<p class="sm muted">Animation settings are in <a href="#prefs-animations">Animations</a>.</p>`) +
+    group('Turning pages', `<p class="sm muted" style="margin:8px 0 2px">Works the same in books, PDFs, comics and manga.</p>` + selRow('Tap to turn', 'rd.tap', [['sides','Tap the sides'],['next','Tap anywhere for next'],['off','Off']]) + selRow('Tap area', 'rd.tz', [['s','Small (edges)'],['m','Medium'],['l','Large']]) + sw('rd.swipe', S.rd.swipe, 'Swipe to turn pages') + selRow('Arrow buttons', 'rd.arrows', [['always','Always show'],['pen','Only while using the pen'],['never','Never']]) + sw('r.vol', S.r.vol, 'Volume keys turn pages', 'Android') + sw('x.keepon', true, 'Keep the screen on while reading') + `<p class="sm muted">Animation settings are in <a href="#prefs-animations">Animations</a>.</p>`) +
     group('While reading', selRow('Show progress as', 'x.progas', ['Pages and time left', 'Percent', 'Time left in chapter']) + sw('x.tapdef', false, 'Tap a word to define it', 'Off: long-press or double-click instead') + sw('x.hyph', true, 'Hyphenate long words')),
   listening: () => group('Read aloud', selRow('Voice', 'prefs.voice', ['Ava (natural, offline)', 'Theo (natural, offline)', 'Mira (natural, offline)', 'System voice']) + `<div class="row"><span class="grow">Speed</span>${seg('ttsspeed', [[.75,'0.75×'],[1,'1×'],[1.25,'1.25×'],[1.5,'1.5×'],[2,'2×']], S.prefs.ttsSpeed)}</div>` + sw('x.follow', true, 'Highlight words as they are read') + sw('x.bg', true, 'Keep playing with the screen off')) +
     group('Audiobooks', `<div class="row"><span class="grow">Audiobook folder<small>~/Audiobooks · 2 paired</small></span><button class="btn sm ghost">Change</button></div>` + sw('x.autopair', true, 'Pair audiobooks with books automatically', 'Matched by title and author, then synced sentence by sentence')),
@@ -1503,18 +1519,25 @@ function bindReader() {
     clearTimeout(R.lp);
     if (!ptr || ptr.id !== e.pointerId) return; const p = ptr; ptr = null;
     if (p.draw) { if (p.draw.pts.length > 1) { (S.ink[inkKey()] = S.ink[inkKey()] || []).push(p.draw); } drawInk(); return; }
-    if (p.long || e.target.closest('.selbar,.pentools,.edgebtn,.rpanel,.zoomed,.rsvp,.tele,button:not(.tapnav)')) return;
+    if (p.long || e.target.closest('.selbar,.pentools,.edgebtn,.rpanel,.zoomed,.rsvp,.tele,.side2,button:not(.panel)')) return;
     const r = selRange(); if (r) { selectionBar(r); return; }
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
-    if (Math.abs(dx) > 50 && Math.abs(dy) < 70 && S.r.layout !== 'scroll') { closeSelbar(); const rtl = R.b.fmt === 'CBZ' && R.cdir === 'rtl'; turn((dx < 0) !== rtl ? 1 : -1); return; }
+    const noSwipe = R.b.fmt === 'CBZ' ? R.cdir === 'webtoon' : S.r.layout === 'scroll';
+    if (S.r.swipe !== false && !noSwipe && Math.abs(dx) > 50 && Math.abs(dy) < 70) { closeSelbar(); const rtl = R.b.fmt === 'CBZ' && R.cdir === 'rtl'; turn((dx < 0) !== rtl ? 1 : -1); return; }
     if (S.prefs.anim.turn === 'vertical' && Math.abs(dy) > 50 && Math.abs(dx) < 60 && S.r.layout !== 'scroll') { turn(dy < 0 ? 1 : -1); return; }
     if (p.moved) return;
     if ($('.selbar', R.el)) { closeSelbar(); return; }
     const hw = e.target.closest('.w.hl');
     if (hw) { const h = S.hl.find(x => x.id === hw.dataset.h); if (h) { const ws = $$(`.w[data-h="${h.id}"]`, R.el), a = ws[0].getBoundingClientRect(), b2 = ws[ws.length - 1].getBoundingClientRect(); hlBar(h, {left: Math.min(a.left, b2.left), right: Math.max(a.right, b2.right), top: a.top, bottom: b2.bottom, width: Math.abs(b2.right - a.left), height: b2.bottom - a.top}); return; } }
-    if (e.target.closest('.tapnav')) return;
-    if (S.r.tap === 'next' && R.b.fmt !== 'CBZ') { turn(1); return; }
-    if (!e.target.closest('.panel')) { R.immersive = !R.immersive; R.el.classList.toggle('immersive', R.immersive); }
+    // Taps turn pages by where you tap, the same for books, PDFs, comics and manga.
+    const scrollish = (R.b.fmt !== 'CBZ' && S.r.layout === 'scroll') || (R.b.fmt === 'CBZ' && R.cdir === 'webtoon');
+    if (S.r.tap !== 'off' && !scrollish) {
+      const br = body.getBoundingClientRect(), f = (e.clientX - br.left) / br.width, z = TZ[S.r.tz] || .3;
+      const zone = f < z ? 'l' : f > 1 - z ? 'r' : 'm';
+      if (S.r.tap === 'next' && (zone !== 'm' || !e.target.closest('.panel'))) { R.noClick = Date.now(); turn(1); return; }
+      if (zone !== 'm') { R.noClick = Date.now(); const rtl = R.b.fmt === 'CBZ' && R.cdir === 'rtl'; turn((zone === 'r') !== rtl ? 1 : -1); return; }
+    }
+    R.immersive = !R.immersive; R.el.classList.toggle('immersive', R.immersive);
   });
 }
 document.addEventListener('selectionchange', () => {
@@ -1638,7 +1661,9 @@ function segChange(name, v, btn) {
     case 'channel': S.prefs.channel = v; save('prefs'); toast(v === 'beta' ? 'You\'ll get beta updates (GitHub pre-releases)' : 'Back on the stable channel'); return mark();
     case 'lockkind': S.prefs.lockKind = v; save('prefs'); return render(true);
     case 'ralign': S.r.align = v; save('r'); return rr();
-    case 'tap': S.r.tap = v; save('r'); return mark();
+    case 'tap': S.r.tap = v; save('r'); refreshPanel(); return flashZones();
+    case 'tz': S.r.tz = v; save('r'); mark(); return flashZones();
+    case 'arrows': S.r.arrows = v; save('r'); return buildReader();
     case 'auto': R.auto = +v; clearInterval(R.autoH); if (R.auto) { if (S.r.layout !== 'scroll') { S.r.layout = 'scroll'; save('r'); buildReader(); } let acc = 0; R.autoH = setInterval(() => { const f = $('#flow', R.el); if (!f || document.hidden) return; acc += .45 * R.auto; if (acc >= 1) { f.scrollTop += Math.floor(acc); acc %= 1; } }, 40); toast('Auto-scroll on. Tap the page to show controls, set Off to stop.'); } return refreshPanel();
     case 'sleep': if (!R.tts) R.tts = {on: false, s: firstSentence(), w: 0}; R.tts.sleep = v === '0' ? 0 : v; updateTTSUI(); return toast(v === '0' ? 'Sleep timer off' : 'Sleep timer set');
     case 'gtype': ov._g.type = v; ov._g.amount = v === 'pages' ? 25 : v === 'chapters' ? 1 : 30; return ov._draw();
@@ -1767,7 +1792,7 @@ function readerClick(t, d, e) {
   if (d.gohl) { const h = S.hl.find(x => x.id === d.gohl); if (phone()) { R.panel = false; buildReader(); setTimeout(() => jumpTo(h.a), 60); } else jumpTo(h.a); return true; }
   if (d.delhl) { const h = S.hl.find(x => x.id === d.delhl); S.hl = S.hl.filter(x => x !== h); save('hl'); applyHl(); refreshPanel(); toast('Highlight removed', 'Undo', () => { S.hl.push(h); save('hl'); applyHl(); refreshPanel(); }); return true; }
   if (d.delbm) { S.bms = S.bms.filter(x => x.id !== d.delbm); save('bms'); refreshPanel(); posUI(R.pages > 1 ? R.page / (R.pages - 1) : 0); return true; }
-  if (d.panel !== undefined) { zoomPanel(+d.panel); return true; }
+  if (d.panel !== undefined) { if (e && e.detail >= 2 && Date.now() - (R.noClick || 0) > 450) { R.immersive = false; R.el.classList.remove('immersive'); zoomPanel(+d.panel); } return true; }
   return false;
 }
 document.addEventListener('click', e => {
@@ -1862,6 +1887,8 @@ document.addEventListener('change', e => {
   if (d.sw) {
     const p = d.sw, v = t.checked;
     if (p.startsWith('x.')) return toast(v ? 'On' : 'Off');
+    if (p === 'r.swipe' && R.el) { S.r.swipe = v; save('r'); toast(v ? 'Swipe to turn is on' : 'Swipe to turn is off'); return; }
+    if (p === 'rd.swipe') { setPath(p, v); if (R.el) { loadBookR(R.b); buildReader(); } return; }
     if (p === 'r2.side') { if (v) sidePicker(); else { R.side = null; buildReader(); } return; }
     if (p.startsWith('draft.')) { S.draft[p.slice(6)] = v; const pv = $('#bmprev'); if (pv) pv.innerHTML = bmSvg(S.draft); return; }
     if (p.startsWith('lib.f.')) { S.lib.f[p.slice(6)] = v; save('lib'); return refreshFilters(); }

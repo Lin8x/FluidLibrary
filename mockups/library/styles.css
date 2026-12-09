@@ -611,3 +611,8 @@ mark{background:rgba(255,200,0,.5);color:inherit;border-radius:3px}
 .noanim .s.speak::before{animation:none}
 .reader.fingerdraw .flow,.reader.fingerdraw .flow *{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .reader.fingerdraw #rbody{touch-action:none}
+
+/* ---------- tap zones ---------- */
+.tzones{position:absolute;inset:0;z-index:20;pointer-events:none;animation:fade .2s}
+.tzones i{position:absolute;top:0;bottom:0;display:grid;place-items:center;font:700 13px Inter;font-style:normal;color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent);border:2px dashed color-mix(in srgb,var(--acc) 55%,transparent);border-radius:12px}
+.tzones i.mid{background:transparent;border-color:color-mix(in srgb,var(--pk) 18%,transparent);color:var(--pm)}
