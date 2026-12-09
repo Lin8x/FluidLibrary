@@ -175,18 +175,23 @@ const S = {
     {id:'d3', name:'Bakery', preset:'waves', c1:'#c98a3a', c2:'#fff3e0', text:'Rise', font:'Bebas Neue', hole:false, qr:false, size:'15x6', tassel:'#3b2410'},
   ]),
   defDesign: store.get('defDesign', 'd1'),
-  draft: null, imported: [], ink: {}, rDef: null,
-  bookR: store.get('bookR', {8: {layout:'scroll', theme:'sepia', fs:21}, 4: {focus:'bionic', layout:'single'}}),
+  draft: null, imported: [], ink: store.get('ink', {}), rDef: null,
+  bookR: store.get('bookR2', {8: {layout:'scroll', theme:'sepia', fs:21}, 4: {focus:'bionic', layout:'single'}, 14: {cdir:'ltr', cmode:'width'}, 1: {theme:'dark', fs:20}, 3: {layout:'spread'}, 6: {focus:'guide', lh:1.8}, 10: {theme:'white', layout:'scroll'}, 12: {focus:'tele'}, 15: {cdir:'webtoon'}, 17: {fs:23, theme:'gray', font:'Atkinson Hyperlegible'}}),
 };
 // While a book is open, reading settings are saved for that book only (only what differs from the defaults).
 const save = (...keys) => keys.forEach(k => {
-  if (k === 'r' && S.rDef && R.el && R.b) { const d = {}; Object.keys(S.r).forEach(x => { if (JSON.stringify(S.r[x]) !== JSON.stringify(S.rDef[x])) d[x] = S.r[x]; }); if (Object.keys(d).length) S.bookR[R.b.id] = d; else delete S.bookR[R.b.id]; store.set('bookR', S.bookR); return; }
+  if (k === 'r' && S.rDef && R.el && R.b) { const d = {}; Object.keys(S.r).forEach(x => { if (JSON.stringify(S.r[x]) !== JSON.stringify(S.rDef[x])) d[x] = S.r[x]; }); if (Object.keys(d).length) S.bookR[R.b.id] = d; else delete S.bookR[R.b.id]; store.set('bookR2', S.bookR); return; }
   if (k === 'rd') { store.set('r', S.rDef || S.r); return; }
   store.set(k, S[k]);
 });
 // S.rd is always the defaults for every book, even while a book with its own settings is open.
 Object.defineProperty(S, 'rd', {get: () => S.rDef || S.r});
 const RLABEL = {layout: {auto: 'Auto', single: 'One page', spread: 'Two pages', scroll: 'Scroll'}, focus: {none: 'Normal', guide: 'Line guide', bionic: 'Bionic', rsvp: 'One word at a time', tele: 'One sentence at a time'}};
+// Every setting a book changes, as short labels (used for the pills on the per-book settings page).
+function rParts(o) {
+  const CM = {page: 'Whole page', width: 'Fit width', panel: 'Panel by panel'}, CD = {rtl: 'Right to left', ltr: 'Left to right', webtoon: 'Vertical scroll'};
+  return Object.entries(o).map(([k, v]) => k === 'layout' ? RLABEL.layout[v] : k === 'focus' ? RLABEL.focus[v] : k === 'theme' ? (RTHEMES.find(t => t[0] === v) || [, , , v])[3] + ' page' : k === 'fs' ? v + 'px text' : k === 'font' ? v : k === 'cdir' ? CD[v] : k === 'cmode' ? CM[v] : k === 'lh' ? 'Line height ' + v : k === 'mx' ? 'Margins ' + v + '%' : k === 'align' ? (v === 'justify' ? 'Justified' : 'Left aligned') : k + ': ' + v).filter(Boolean);
+}
 function rSummary(o) { const parts = []; if (o.layout) parts.push(RLABEL.layout[o.layout]); if (o.focus && o.focus !== 'none') parts.push(RLABEL.focus[o.focus]); if (o.theme) parts.push((RTHEMES.find(t => t[0] === o.theme) || [, , , o.theme])[3] + ' page'); if (o.fs) parts.push(o.fs + 'px text'); if (o.font) parts.push(o.font); if (o.cdir) parts.push(o.cdir === 'rtl' ? 'Right to left' : o.cdir === 'ltr' ? 'Left to right' : 'Vertical scroll'); const n = Object.keys(o).length - parts.length; if (n > 0) parts.push(n + ' more'); return parts.join(' · '); }
 const design = id => S.designs.find(d => d.id === id) || S.designs[0];
 const animOn = k => !S.prefs.perf && !S.prefs.eink && !(S.prefs.followMotion && sysReduced) && (k ? S.prefs.anim[k] : true);
@@ -737,7 +742,7 @@ function closeReader(silent) {
 }
 function readerClasses() {
   const t = S.prefs.eink ? 'eink' : S.r.theme;
-  return `reader t-${t} ${R.immersive ? 'immersive' : ''} ${animOn() ? '' : 'noanim'} ${R.pen && !penCfg.stylusOnly ? 'fingerdraw' : ''}`;
+  return `reader t-${t} ${R.immersive ? 'immersive' : ''} ${animOn() ? '' : 'noanim'} ${R.pen ? 'penon' : ''} ${R.pen && !penCfg.stylusOnly ? 'fingerdraw' : ''}`;
 }
 function buildReader() {
   const b = R.b, el = R.el, r = S.r, comic = b.fmt === 'CBZ';
@@ -754,7 +759,7 @@ function buildReader() {
     ${R.panel ? panelHTML() : ''}`;
   if (!comic && !R.side) requestAnimationFrame(() => { layoutPages(); applyHl(); });
   if (!comic && R.side) setupSide();
-  if (R.pen) setupInk();
+  requestAnimationFrame(() => drawInk());
   bindReader();
 }
 function bodyHTML() {
@@ -763,7 +768,7 @@ function bodyHTML() {
   if (R.side) return sideHTML();
   const scroll = r.layout === 'scroll';
   return `<div class="pagearea" id="pa"><div class="flow ${scroll ? 'scroll' : ''} ${r.bionic ? 'bionic' : ''}" id="flow" style="${r.bold ? 'font-weight:600' : ''}">${textHTML()}</div>${R.focus === 'guide' ? '<div class="guide" id="guide" style="top:35%"></div>' : ''}</div>
-    ${showArrows() ? `<button class="edgebtn l" data-r="prev" aria-label="Previous page">${ico('chevl')}</button><button class="edgebtn r" data-r="next" aria-label="Next page">${ico('chevr')}</button>` : ''}<canvas class="ink pass" id="ink"></canvas>${R.pen ? penHTML() : ''}`;
+    ${showArrows() ? `<button class="edgebtn l" data-r="prev" aria-label="Previous page">${ico('chevl')}</button><button class="edgebtn r" data-r="next" aria-label="Next page">${ico('chevr')}</button>` : ''}${R.pen ? penHTML() : ''}`;
 }
 
 /* layout */
@@ -775,7 +780,7 @@ function layoutPages() {
     fl.style.columnWidth = ''; fl.style.width = ''; fl.style.transform = '';
     if (R.anchor != null) { const w = $(`.w[data-i="${R.anchor}"]`, fl); if (w) fl.scrollTop = w.offsetTop - 20; }
     const upd = () => { const p = fl.scrollTop / Math.max(1, fl.scrollHeight - fl.clientHeight); posUI(p); };
-    fl.onscroll = upd; upd(); return;
+    fl.onscroll = upd; upd(); drawInk(); return;
   }
   const W = pa.clientWidth, gap = Math.max(32, W * .06); R.W = W; R.gap = gap;
   fl.style.width = W + 'px'; fl.style.columnGap = gap + 'px'; fl.style.columnWidth = (spread() ? (W - gap) / 2 : W) + 'px';
@@ -915,20 +920,117 @@ function penHTML() {
   return `<div class="pentools" role="toolbar" aria-label="Pen tools">${seg('pentool', [['pen','Pen','pen'],['marker','Marker','hl'],['eraser','Eraser','eraser']], penCfg.tool)}
     ${['#c0392b','#1d4ed8','#15803d','#111111','#f59e0b'].map(c => `<button class="cdot ${penCfg.color === c ? 'on' : ''}" style="background:${c}" data-pc="${c}" aria-label="Color ${c}"></button>`).join('')}
     <input type="range" min="1" max="12" value="${penCfg.size}" data-psize aria-label="Size" style="width:70px">
-    <button class="ib" data-pu aria-label="Undo">${ico('undo', 18)}</button>
+    <button class="ib" data-pu aria-label="Undo" title="Undo">${ico('undo', 18)}</button><button class="btn sm ghost" data-pclear title="Remove the drawings on this page">Clear page</button>
     ${seg('pdraw', [['any', S.plat === 'phone' || S.plat === 'tablet' ? 'Finger draws' : 'Mouse draws'], ['stylus', 'Stylus only']], penCfg.stylusOnly ? 'stylus' : 'any')}
     <button class="btn sm pri" data-q="pen">Done</button></div>`;
 }
-function inkKey() { return R.b.id + ':' + (S.r.layout === 'scroll' ? 0 : R.page); }
-function setupInk() {
-  const c = $('#ink', R.el), body = $('#rbody', R.el); if (!c) return;
-  c.width = body.clientWidth * devicePixelRatio; c.height = body.clientHeight * devicePixelRatio; drawInk();
+// Drawings are saved with the book. In books each stroke is pinned to the word under it, so it stays on
+// its page through page turns, scrolling, resizing and text size changes. In comics it stays on its page.
+const SVGNS = 'http://www.w3.org/2000/svg', f1 = n => Math.round(n * 10) / 10;
+const inkSave = () => store.set('ink', S.ink);
+function inkKey() { const b = R.b; return b.fmt === 'CBZ' ? (R.cdir === 'webtoon' ? b.id + ':wt' : b.id + ':c' + R.cpage) : b.id + ':t'; }
+function inkHost() { if (!R.el || !R.b || R.side) return null; return R.b.fmt === 'CBZ' ? $(R.cdir === 'webtoon' ? '.webtoon' : '.cpage', R.el) : $('#flow', R.el); }
+const inkNorm = () => R.b.fmt === 'CBZ' && R.cdir !== 'webtoon';
+function inkLayer(h) {
+  let s = h.querySelector(':scope > svg.inkl');
+  if (!s) { s = document.createElementNS(SVGNS, 'svg'); s.setAttribute('class', 'inkl' + (inkNorm() ? ' norm' : '')); s.setAttribute('aria-hidden', 'true'); h.appendChild(s); }
+  if (inkNorm()) s.setAttribute('viewBox', `0 0 1000 ${Math.round(h.offsetHeight / h.offsetWidth * 1000)}`);
+  return s;
 }
+// Where the pointer is, in the page's own coordinates (comic pages use 1000 units across, so drawings scale with the page).
+function inkPt(e, h) { const r = h.getBoundingClientRect(); if (inkNorm()) { const k = 1000 / r.width; return [(e.clientX - r.left) * k, (e.clientY - r.top) * k]; } return [e.clientX - r.left + h.scrollLeft, e.clientY - r.top + h.scrollTop]; }
+function wPos(w, h, hr) { const r = w.getBoundingClientRect(); return [r.left - hr.left + h.scrollLeft, r.top - hr.top + h.scrollTop, r.width, r.height]; }
+function inkOff(st, h, hr) { if (st.a == null) return [0, 0]; const w = h.querySelector(`.w[data-i="${st.a}"]`); return w ? wPos(w, h, hr) : null; }
+function inkD(pts) {
+  const P = p => f1(p[0]) + ' ' + f1(p[1]);
+  if (pts.length === 1) return `M${P(pts[0])}l.01 0`;
+  if (pts.length === 2) return `M${P(pts[0])}L${P(pts[1])}`;
+  let d = 'M' + P(pts[0]);
+  for (let i = 1; i < pts.length - 1; i++) d += `Q${P(pts[i])} ${P([(pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2])}`;
+  return d + 'L' + P(pts[pts.length - 1]);
+}
+const inkA = st => ({stroke: st.color, 'stroke-width': f1(st.w), 'stroke-opacity': st.tool === 'marker' ? .38 : 1, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', fill: 'none'});
+const inkAttrs = st => Object.entries(inkA(st)).map(([k, v]) => `${k}="${v}"`).join(' ');
 function drawInk() {
-  const c = $('#ink', R.el); if (!c) return; const x = c.getContext('2d'); x.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); x.clearRect(0, 0, c.width, c.height);
-  (S.ink[inkKey()] || []).forEach(st => { x.globalCompositeOperation = st.tool === 'eraser' ? 'destination-out' : 'source-over'; x.globalAlpha = st.tool === 'marker' ? .35 : 1; x.strokeStyle = st.color; x.lineCap = 'round'; x.lineJoin = 'round';
-    for (let i = 1; i < st.pts.length; i++) { x.lineWidth = st.pts[i][2]; x.beginPath(); x.moveTo(st.pts[i - 1][0], st.pts[i - 1][1]); x.lineTo(st.pts[i][0], st.pts[i][1]); x.stroke(); } });
-  x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+  const h = inkHost(); if (!h) return; const L = inkLayer(h), hr = h.getBoundingClientRect();
+  L.innerHTML = (S.ink[inkKey()] || []).map(st => { const o = inkOff(st, h, hr); return o ? `<path transform="translate(${f1(o[0])} ${f1(o[1])})" d="${inkD(st.pts)}" ${inkAttrs(st)}/>` : ''; }).join('');
+}
+const inkW = st => st.pen ? st.base * (.4 + 1.6 * st.pr.reduce((a, b) => a + b, 0) / st.pr.length) : st.base;
+function inkLive(st) { Object.entries(inkA(st)).forEach(([k, v]) => st.el.setAttribute(k, v)); st.el.setAttribute('d', inkD(st.pts)); }
+function inkStart(e, h) {
+  const p = inkPt(e, h), L = inkLayer(h);
+  if (penCfg.tool === 'eraser') { const d = {erase: true, h, del: []}; inkErase(d, p); return d; }
+  const k = inkNorm() ? 1000 / h.getBoundingClientRect().width : 1;
+  const st = {tool: penCfg.tool, color: penCfg.color, base: penCfg.size * (penCfg.tool === 'marker' ? 4 : 1) * k, pts: [p], pr: [e.pressure || .5], pen: e.pointerType === 'pen'};
+  st.w = inkW(st); st.el = document.createElementNS(SVGNS, 'path'); L.appendChild(st.el); inkLive(st);
+  return {st, h};
+}
+function inkMove(d, e) {
+  const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+  (evs.length ? evs : [e]).forEach(ev => {
+    const p = inkPt(ev, d.h);
+    if (d.erase) return inkErase(d, p);
+    const l = d.st.pts[d.st.pts.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) < (inkNorm() ? 1.2 : .6)) return;
+    d.st.pts.push(p); if (d.st.pen) d.st.pr.push(ev.pressure || .5);
+  });
+  if (!d.erase) { d.st.w = inkW(d.st); inkLive(d.st); }
+}
+function segDist(p, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l)) : 0; return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); }
+// The eraser removes whole strokes it touches, and shows a ring so you can see what it will hit.
+function inkErase(d, p) {
+  const list = S.ink[inkKey()] || [], hr = d.h.getBoundingClientRect(), r = penCfg.size * 2.5 * (inkNorm() ? 1000 / hr.width : 1);
+  let hit = false;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const st = list[i], o = inkOff(st, d.h, hr); if (!o) continue;
+    const q = [p[0] - o[0], p[1] - o[1]], R2 = r + st.w / 2;
+    if (st.pts.length === 1 ? Math.hypot(q[0] - st.pts[0][0], q[1] - st.pts[0][1]) < R2 : st.pts.some((pt, j) => j && segDist(q, st.pts[j - 1], pt) < R2)) { d.del.push([i, st]); list.splice(i, 1); hit = true; }
+  }
+  if (hit) drawInk();
+  const L = inkLayer(d.h); let ring = L.querySelector('.ering');
+  if (!ring) { ring = document.createElementNS(SVGNS, 'circle'); ring.setAttribute('class', 'ering'); L.appendChild(ring); }
+  ring.setAttribute('cx', f1(p[0])); ring.setAttribute('cy', f1(p[1])); ring.setAttribute('r', f1(r));
+}
+function inkEnd(d) {
+  const key = inkKey(); R.inkUndo = R.inkUndo || [];
+  if (d.erase) { if (d.del.length) { R.inkUndo.push({key, del: d.del}); inkSave(); } drawInk(); return; }
+  const st = d.st, out = {tool: st.tool, color: st.color, w: f1(st.w), pts: st.pts.map(p => [f1(p[0]), f1(p[1])])};
+  if (R.b.fmt !== 'CBZ') {
+    // pin the stroke to the word nearest its middle
+    const h = d.h, hr = h.getBoundingClientRect(), cx = st.pts.reduce((a, p) => a + p[0], 0) / st.pts.length, cy = st.pts.reduce((a, p) => a + p[1], 0) / st.pts.length;
+    let best = null, bd = Infinity;
+    $$('.w', h).forEach(w => { const [x, y, ww, wh] = wPos(w, h, hr), dd = Math.hypot(Math.max(x - cx, 0, cx - x - ww), Math.max(y - cy, 0, cy - y - wh)); if (dd < bd) { bd = dd; best = [w, x, y]; } });
+    if (best) { out.a = +best[0].dataset.i; out.pts = st.pts.map(p => [f1(p[0] - best[1]), f1(p[1] - best[2])]); }
+  }
+  (S.ink[key] = S.ink[key] || []).push(out); R.inkUndo.push({key, add: out}); inkSave(); drawInk();
+}
+function inkUndo() {
+  const u = (R.inkUndo || []).pop(); if (!u) return toast('Nothing to undo');
+  const list = S.ink[u.key] = S.ink[u.key] || [];
+  if (u.add) { const i = list.indexOf(u.add); if (i >= 0) list.splice(i, 1); } else u.del.slice().reverse().forEach(([i, st]) => list.splice(i, 0, st));
+  inkSave(); drawInk(); if (u.key !== inkKey()) toast('Undid a change on another page');
+}
+function inkClearPage() {
+  const key = inkKey(), list = S.ink[key] || [], h = inkHost(); if (!h || !list.length) return toast('Nothing drawn on this page');
+  const hr = h.getBoundingClientRect(), vr = $('#rbody', R.el).getBoundingClientRect(), del = [];
+  for (let i = list.length - 1; i >= 0; i--) {
+    const st = list[i], o = inkOff(st, h, hr); if (!o) continue;
+    const x = hr.left - h.scrollLeft + o[0] + st.pts[0][0], y = hr.top - h.scrollTop + o[1] + st.pts[0][1];
+    if (inkNorm() || (x >= vr.left && x <= vr.right && y >= vr.top && y <= vr.bottom)) { del.push([i, st]); list.splice(i, 1); }
+  }
+  if (!del.length) return toast('Nothing drawn on this page');
+  (R.inkUndo = R.inkUndo || []).push({key, del}); inkSave(); drawInk(); toast('Cleared this page', 'Undo', inkUndo);
+}
+// Pages of this book that have drawings, for the Notes tab.
+function inkPages() {
+  const id = R.b.id + ':', out = [];
+  Object.keys(S.ink).filter(k => k.startsWith(id) && S.ink[k].length).forEach(k => {
+    const list = S.ink[k], t = k.slice(id.length);
+    if (t[0] === 'c') out.push({go: t, n: list.length, l: 'Page ' + (+t.slice(1) + 1)});
+    else if (t === 'wt') out.push({go: '', n: list.length, l: 'Vertical scroll'});
+    else if (S.r.layout === 'scroll' || !R.W) out.push({go: '', n: list.length, l: 'This chapter'});
+    else { const by = {}; list.forEach(st => { const w = $(`#flow .w[data-i="${st.a}"]`, R.el); const pg = w ? Math.floor(w.offsetLeft / step()) : 0; by[pg] = (by[pg] || 0) + 1; }); Object.keys(by).sort((a, b) => a - b).forEach(pg => out.push({go: 't' + pg, n: by[pg], l: 'Page ' + (+pg + 1)})); }
+  });
+  return out;
 }
 
 /* panel */
@@ -985,9 +1087,10 @@ function panelBody() {
       ${sw('x.follow', true, 'Highlight words as they are read', 'Turns pages for you')}
       <h4>Audiobook</h4>${R.b.audio ? `<div class="row"><span class="grow">The Lantern Cartographer (audiobook)<small>Paired · 11 h 20 min · synced to this page</small></span><button class="btn sm" data-act="audiobook">Switch</button></div>` : `<div class="row"><span class="grow">No audiobook paired<small>Add an M4B or MP3 folder and FluidLibrary lines it up with the text</small></span><button class="btn sm ghost">Pair</button></div>`}`;
   }
-  const hs = S.hl.filter(h => h.book === R.b.id), bms = S.bms.filter(m => m.book === R.b.id), inks = Object.keys(S.ink).filter(k => k.startsWith(R.b.id + ':') && S.ink[k].length);
-  return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px"><span class="pill">${hs.length} highlights</span><span class="pill">${hs.filter(h => h.note).length} notes</span><span class="pill">${bms.length} bookmarks</span><span class="pill">${inks.length} drawings</span></div>
+  const hs = S.hl.filter(h => h.book === R.b.id), bms = S.bms.filter(m => m.book === R.b.id), inks = inkPages();
+  return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px"><span class="pill">${hs.length} highlights</span><span class="pill">${hs.filter(h => h.note).length} notes</span><span class="pill">${bms.length} bookmarks</span><span class="pill">${inks.reduce((a, x) => a + x.n, 0)} drawings</span></div>
     ${hs.length ? hs.map(h => `<div class="row" style="align-items:flex-start"><span class="grow"><span class="hl-${h.color}" style="font-family:Literata,serif;font-size:14.5px;${h.style === 'ul' ? 'background:none;text-decoration:underline 2px' : ''}">${esc(hlText(h))}</span>${h.note ? `<small>✎ ${esc(h.note)}</small>` : ''}<small>${esc(h.at)}</small></span><button class="ib" data-gohl="${h.id}" aria-label="Go to highlight">${ico('chevr', 18)}</button><button class="ib" data-delhl="${h.id}" aria-label="Remove highlight">${ico('trash', 18)}</button></div>`).join('') : '<p class="muted sm">Select text with your mouse or finger, then pick a color.</p>'}
+    ${inks.length ? `<h4>Drawings</h4>${inks.map(x => `<div class="row"><span style="width:18px;color:var(--acc)">${ico('pen', 18)}</span><span class="grow">${x.l}<small>${x.n} stroke${x.n > 1 ? 's' : ''}</small></span>${x.go ? `<button class="ib" data-inkgo="${x.go}" aria-label="Go to ${x.l}">${ico('chevr', 18)}</button>` : ''}</div>`).join('')}` : ''}
     ${bms.length ? `<h4>Bookmarks</h4>${bms.map(m => `<div class="row"><span style="width:16px">${bmSvg(design(m.design), 32, 96)}</span><span class="grow">${esc(m.where)}${m.note ? `<small>${esc(m.note)}</small>` : ''}</span><button class="ib" data-delbm="${m.id}" aria-label="Remove bookmark">${ico('trash', 18)}</button></div>`).join('')}` : ''}
     <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn sm" data-act="exportmd" data-id="${R.b.id}">Export Markdown</button><button class="btn sm ghost" data-act="recap">Recap so far</button></div>`;
 }
@@ -1389,9 +1492,33 @@ function themeCard(t) {
   const mine = t.id.startsWith('my');
   return `<div class="tcard ${S.prefs.appTheme === t.id ? 'on' : ''}"><div class="tprev">${half('light')}${half('dark')}</div><span>${esc(t.n)}${mine ? `<button class="tdel" data-delthm="${t.id}" aria-label="Delete ${esc(t.n)}">${ico('x', 14)}</button>` : ''}</span></div>`;
 }
+// Books with their own reading settings: the first five here, the rest on their own page with search.
+function bookRList() {
+  const sort = S.brSort || 'title', L = Object.entries(S.bookR).filter(([id]) => byId(id)).map(([id, o]) => ({id, o, b: byId(id)}));
+  return L.sort((x, y) => sort === 'most' ? Object.keys(y.o).length - Object.keys(x.o).length : sort === 'author' ? x.b.a.localeCompare(y.b.a) || x.b.t.localeCompare(y.b.t) : x.b.t.localeCompare(y.b.t));
+}
+const bookRRow = ({id, o, b}, full) => `<div class="row brow" data-q="${esc((b.t + ' ' + b.a + ' ' + rParts(o).join(' ')).toLowerCase())}" data-fmt="${b.fmt === 'CBZ' ? 'comic' : 'book'}">${cover(b, 'xs')}<span class="grow"><b class="brt">${esc(b.t)}</b><small>${esc(b.a)}${full ? ' · ' + b.fmt : ''}</small>${full ? `<span class="brpills">${rParts(o).map(p => `<span class="pill">${esc(p)}</span>`).join('')}</span>` : `<small>${esc(rSummary(o))}</small>`}</span><span class="bract">${full ? `<button class="btn sm" data-act="bropen" data-id="${id}">Open</button>` : ''}<button class="btn sm ghost" data-bookr="${id}">Use defaults</button></span></div>`;
+function bookRGroup() {
+  const L = bookRList(); if (!L.length) return group('Books with their own settings', `<p class="sm muted">None yet. Every book opens with your defaults.</p>`);
+  return group(`Books with their own settings <span class="pill">${L.length}</span>`, L.slice(0, 5).map(x => bookRRow(x, false)).join('') +
+    `<div class="row" style="border:0">${L.length > 5 ? `<button class="btn sm" data-act="bookrpage">See all ${L.length} books${ico('chevr', 16)}</button>` : `<button class="btn sm ghost" data-act="bookrpage">Search and manage${ico('chevr', 16)}</button>`}<span class="grow"></span><button class="btn sm ghost" data-act="bookrall">Reset all</button></div>`);
+}
+function brFilter() {
+  const q = (S.brQ || '').toLowerCase().trim(), f = S.brF || 'all', rows = $$('#brlist .brow'); let n = 0;
+  rows.forEach(r => { const ok = (!q || q.split(/\s+/).every(w => r.dataset.q.includes(w))) && (f === 'all' || r.dataset.fmt === f); r.hidden = !ok; if (ok) n++; });
+  const c = $('#brcount'); if (c) c.textContent = n === rows.length ? `${n} book${n === 1 ? '' : 's'} with their own settings` : `Showing ${n} of ${rows.length}`;
+  const e = $('#brempty'); if (e) e.hidden = n > 0 || !rows.length;
+}
 const readDefaults = () => group('How every book opens', `<p class="sm muted" style="margin:8px 0 2px">Your defaults. Any book can have its own: change it while reading and it stays with that book.</p>` + selRow('Layout', 'rd.layout', [['auto','Auto (two pages if wide)'],['single','One page'],['spread','Two pages'],['scroll','Scroll']]) + selRow('Read mode', 'rd.focus', [['none','Normal'],['guide','Line guide'],['bionic','Bionic (bold word starts)'],['rsvp','One word at a time'],['tele','One sentence at a time']]) + selRow('Comics and manga', 'rd.cdir', [['rtl','Right to left (manga)'],['ltr','Left to right'],['webtoon','Vertical scroll (webtoon)']]) + selRow('Comic pages', 'rd.cmode', [['page','Whole page'],['width','Fit width'],['panel','Panel by panel']]) + selRow('Page turn', 'prefs.anim.turn', [['curl','Page curl'],['slide','Slide'],['vertical','Swipe up'],['fade','Fade'],['none','Instant']]) + sw('prefs.forceR', S.prefs.forceR, 'Use these for every book', 'Overrides each book\'s own settings. They are kept, so turning this off brings them back.')) +
-    group('Books with their own settings', (Object.keys(S.bookR).length ? Object.entries(S.bookR).filter(([id]) => byId(id)).map(([id, o]) => `<div class="row"><span class="grow">${esc(byId(id).t)}<small>${esc(rSummary(o))}</small></span><button class="btn sm ghost" data-bookr="${id}">Use defaults</button></div>`).join('') + `<div class="row"><button class="btn sm" data-act="bookrall">Reset all to defaults</button></div>` : `<p class="sm muted">None yet. Every book opens with your defaults.</p>`));
+    bookRGroup();
 const SETS = {
+  bookr: () => {
+    const L = bookRList();
+    return `<div class="brtools"><label class="search">${ico('search', 18)}<input id="brq" type="search" placeholder="Search title, author or setting" aria-label="Search books with their own settings" value="${esc(S.brQ || '')}"></label>${seg('brf', [['all','All'],['book','Books'],['comic','Comics']], S.brF || 'all')}<select data-brsort aria-label="Sort">${[['title','Title A–Z'],['author','Author'],['most','Most changes']].map(([v, l]) => `<option value="${v}" ${(S.brSort || 'title') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <p class="sm muted" id="brcount"></p>
+      ${L.length ? `<div class="group" id="brlist">${L.map(x => bookRRow(x, true)).join('')}</div><p class="sm muted" id="brempty" hidden>No books match. Try another word.</p>
+      <div class="row" style="border:0"><span class="grow sm muted">Change a book's settings while reading it and it shows up here.${S.prefs.forceR ? ' Right now “Use these for every book” is on, so these are paused.' : ''}</span><button class="btn sm ghost" data-act="bookrall">Reset all to defaults</button></div>` : `<p class="sm muted">None yet. Every book opens with your defaults.</p>`}`;
+  },
   general: () => group('', selRow('Language', 'prefs.lang', ['English'], 'More languages are on the way') + selRow('Open the app to', 'prefs.start', [['home','Home'],['library','Library'],['bookmarks','Bookmarks']]) + sw('x.resume', true, 'Reopen the book I was reading') + sw('x.confirm', true, 'Ask before removing a book')) +
     group('Keyboard', `<p class="sm muted">Press <span class="kbd">Ctrl</span> <span class="kbd">K</span> anywhere to search books, notes and settings.</p><button class="btn sm" data-act="keys">See all shortcuts</button>`),
   appearance: () => {
@@ -1459,10 +1586,10 @@ views.prefs = sec => {
   const q = (S.setQ || '').toLowerCase();
   const items = SECT.filter(s => s.length === 1 || !q || s[1].toLowerCase().includes(q) || SETS[s[0]]().toLowerCase().replace(/<[^>]+>/g, ' ').includes(q));
   const cur = sec || (phone() ? null : 'general');
-  const nav = `<nav class="setnav" aria-label="Settings sections"><label class="search">${ico('search', 18)}<input id="setq" type="search" placeholder="Search settings" value="${esc(S.setQ || '')}" aria-label="Search settings"></label>${items.map(s => s.length === 1 ? `<h5>${s[0]}</h5>` : `<button data-go="prefs-${s[0]}" class="${cur === s[0] ? 'on' : ''}">${ico(s[2], 19)}${s[1]}</button>`).join('')}</nav>`;
-  const st = SECT.find(s => s[0] === cur);
-  return {title: phone() && st ? st[1] : 'Settings', back: phone() && sec ? 'prefs' : null, search: false,
-    body: `<div class="set ${sec ? 'sub' : ''}">${nav}<div class="setbody">${st ? `<h2 class="hide-sm">${st[1]}</h2>${SETS[cur]()}` : ''}</div></div>`};
+  const nav = `<nav class="setnav" aria-label="Settings sections"><label class="search">${ico('search', 18)}<input id="setq" type="search" placeholder="Search settings" value="${esc(S.setQ || '')}" aria-label="Search settings"></label>${items.map(s => s.length === 1 ? `<h5>${s[0]}</h5>` : `<button data-go="prefs-${s[0]}" class="${cur === s[0] || (cur === 'bookr' && s[0] === 'reading') ? 'on' : ''}">${ico(s[2], 19)}${s[1]}</button>`).join('')}</nav>`;
+  const st = cur === 'bookr' ? ['bookr', 'Books with their own settings', 'book'] : SECT.find(s => s[0] === cur);
+  return {title: phone() && st ? (cur === 'bookr' ? 'Per-book settings' : st[1]) : 'Settings', back: phone() && sec ? (sec === 'bookr' ? 'prefs-reading' : 'prefs') : null, search: false, after: cur === 'bookr' ? brFilter : null,
+    body: `<div class="set ${sec ? 'sub' : ''}">${nav}<div class="setbody">${st ? `${cur === 'bookr' ? `<button class="btn sm ghost hide-sm brback" data-go="prefs-reading">${ico('chevl', 16)}Reading defaults</button>` : ''}<h2 class="hide-sm">${st[1]}</h2>${SETS[cur]()}` : ''}</div></div>`};
 };
 function pinSheet() {
   let v = '';
@@ -1495,10 +1622,9 @@ function bindReader() {
     if (e.target.closest('.selbar,.pentools,.edgebtn,.rsvp,.tele,.zoomed,.webtoon button')) return;
     ptr = {x: e.clientX, y: e.clientY, t: Date.now(), type: e.pointerType, id: e.pointerId, draw: false};
     if (R.pen && e.pointerType === 'pen' && !penCfg.sawStylus) { penCfg.sawStylus = true; penCfg.stylusOnly = true; R.el.classList.remove('fingerdraw'); toast('Stylus found. It draws, and your fingers turn pages and select text. Change this in the pen bar.'); refreshPen(); }
-    if (R.pen && (e.pointerType === 'pen' || !penCfg.stylusOnly)) {
-      e.preventDefault(); body.setPointerCapture(e.pointerId); const br = body.getBoundingClientRect();
-      ptr.draw = {tool: penCfg.tool, color: penCfg.color, pts: [[e.clientX - br.left, e.clientY - br.top, penCfg.size]]}; return;
-    }
+    const host = R.pen && (e.pointerType === 'pen' || !penCfg.stylusOnly) && e.button === 0 ? inkHost() : null;
+    if (host) { e.preventDefault(); try { body.setPointerCapture(e.pointerId); } catch (_) {} getSelection().removeAllRanges(); ptr.draw = inkStart(e, host); return; }
+    if (R.pen && R.side && e.pointerType !== 'touch') toast('Drawing works when side by side is off');
     clearTimeout(R.lp);
     const w = e.target.closest('.w');
     if (w && !e.target.closest('.hl')) R.lp = setTimeout(() => { if (ptr && !ptr.moved) { ptr.long = true; getSelection().removeAllRanges(); wordBar(w); } }, 520);
@@ -1507,18 +1633,13 @@ function bindReader() {
     if (R.focus === 'guide') { const g = $('#guide', R.el), pa = $('#pa', R.el); if (g && pa) g.style.top = Math.max(0, e.clientY - pa.getBoundingClientRect().top - 14) + 'px'; }
     if (!ptr || ptr.id !== e.pointerId) return;
     if (Math.abs(e.clientX - ptr.x) + Math.abs(e.clientY - ptr.y) > 8) { ptr.moved = true; clearTimeout(R.lp); }
-    if (ptr.draw) {
-      const br = body.getBoundingClientRect(), st = ptr.draw, p = [e.clientX - br.left, e.clientY - br.top, (e.pointerType === 'pen' ? .4 + e.pressure * 1.6 : 1) * penCfg.size * (st.tool === 'marker' ? 4 : st.tool === 'eraser' ? 5 : 1)];
-      const prev = st.pts[st.pts.length - 1]; st.pts.push(p);
-      const c = $('#ink', R.el), x = c.getContext('2d'); x.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
-      x.globalCompositeOperation = st.tool === 'eraser' ? 'destination-out' : 'source-over'; x.globalAlpha = st.tool === 'marker' ? .35 : 1; x.strokeStyle = st.color; x.lineWidth = p[2]; x.lineCap = 'round';
-      x.beginPath(); x.moveTo(prev[0], prev[1]); x.lineTo(p[0], p[1]); x.stroke(); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
-    }
+    if (ptr.draw) inkMove(ptr.draw, e);
   });
+  body.addEventListener('pointercancel', e => { if (ptr && ptr.id === e.pointerId && ptr.draw) { inkEnd(ptr.draw); ptr = null; } });
   body.addEventListener('pointerup', e => {
     clearTimeout(R.lp);
     if (!ptr || ptr.id !== e.pointerId) return; const p = ptr; ptr = null;
-    if (p.draw) { if (p.draw.pts.length > 1) { (S.ink[inkKey()] = S.ink[inkKey()] || []).push(p.draw); } drawInk(); return; }
+    if (p.draw) { inkEnd(p.draw); return; }
     if (p.long || e.target.closest('.selbar,.pentools,.edgebtn,.rpanel,.zoomed,.rsvp,.tele,.side2,button:not(.panel)')) return;
     const r = selRange(); if (r) { selectionBar(r); return; }
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
@@ -1661,6 +1782,7 @@ function segChange(name, v, btn) {
     case 'channel': S.prefs.channel = v; save('prefs'); toast(v === 'beta' ? 'You\'ll get beta updates (GitHub pre-releases)' : 'Back on the stable channel'); return mark();
     case 'lockkind': S.prefs.lockKind = v; save('prefs'); return render(true);
     case 'ralign': S.r.align = v; save('r'); return rr();
+    case 'brf': S.brF = v; mark(); return brFilter();
     case 'tap': S.r.tap = v; save('r'); refreshPanel(); return flashZones();
     case 'tz': S.r.tz = v; save('r'); mark(); return flashZones();
     case 'arrows': S.r.arrows = v; save('r'); return buildReader();
@@ -1701,7 +1823,7 @@ document.addEventListener('click', e => {
   if (d.thm) { S.prefs.appTheme = d.thm; Object.assign(S.prefs.col, {tint: null, acc: null, acc2: null, strength: null}); if (d.tm) { S.theme = d.tm; store.set('theme', d.tm); } mk(); save('prefs'); applyLook(); return render(true); }
   if (d.delthm) { S.prefs.myThemes = S.prefs.myThemes.filter(t => t.id !== d.delthm); if (S.prefs.appTheme === d.delthm) S.prefs.appTheme = 'library'; save('prefs'); applyLook(); toast('Theme deleted'); return render(true); }
   if (d.jump !== undefined && R.el && R.side) { let n = 0, k = 0; const ps = CH.map(p => Array.isArray(p) ? 0 : p.split(/\s+/).length); while (k < ps.length && n + ps[k] <= +d.jump) { n += ps[k]; k++; } const el = $(`.sbpane.l [data-p="${k}"]`, R.el) || $(`.sbbody[data-sb=l] [data-p="${k}"]`, R.el); if (el) { el.scrollIntoView({block: 'center', behavior: animOn() ? 'smooth' : 'auto'}); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1400); } return; }
-  if (d.bookr) { delete S.bookR[d.bookr]; store.set('bookR', S.bookR); toast('Back on your defaults'); if (R.el) { if (R.b.id == d.bookr) { loadBookR(R.b); buildReader(); } return refreshGlobal(); } return render(true); }
+  if (d.bookr) { delete S.bookR[d.bookr]; store.set('bookR2', S.bookR); toast('Back on your defaults'); if (R.el) { if (R.b.id == d.bookr) { loadBookR(R.b); buildReader(); } return refreshGlobal(); } return render(true); }
   if (d.colreset) { S.prefs.col[d.colreset] = null; save('prefs'); applyLook(); return render(true); }
   if (d.sync) { S.prefs.sync = d.sync; save('prefs'); render(true); return toast(d.sync === 'off' ? 'Sync off. Everything stays on this device.' : 'Sync target changed'); }
   if (d.preset) { S.draft.preset = d.preset; return render(true); }
@@ -1788,7 +1910,9 @@ function readerClick(t, d, e) {
     updateTTSUI(); return true;
   }
   if (d.pc) { penCfg.color = d.pc; $$('.pentools .cdot', R.el).forEach(b => b.classList.toggle('on', b === t)); return true; }
-  if (d.pu !== undefined) { const a = S.ink[inkKey()]; if (a && a.length) { a.pop(); drawInk(); } return true; }
+  if (d.pu !== undefined) { inkUndo(); return true; }
+  if (d.pclear !== undefined) { inkClearPage(); return true; }
+  if (d.inkgo) { if (d.inkgo[0] === 'c') { R.cpage = +d.inkgo.slice(1); R.panel = false; buildReader(); } else { setPage(+d.inkgo.slice(1)); drawInk(); R.panel = false; buildReader(); } return true; }
   if (d.gohl) { const h = S.hl.find(x => x.id === d.gohl); if (phone()) { R.panel = false; buildReader(); setTimeout(() => jumpTo(h.a), 60); } else jumpTo(h.a); return true; }
   if (d.delhl) { const h = S.hl.find(x => x.id === d.delhl); S.hl = S.hl.filter(x => x !== h); save('hl'); applyHl(); refreshPanel(); toast('Highlight removed', 'Undo', () => { S.hl.push(h); save('hl'); applyHl(); refreshPanel(); }); return true; }
   if (d.delbm) { S.bms = S.bms.filter(x => x.id !== d.delbm); save('bms'); refreshPanel(); posUI(R.pages > 1 ? R.page / (R.pages - 1) : 0); return true; }
@@ -1832,12 +1956,14 @@ function act(a, t) {
     printbm: () => printSheet(), fakeprint: () => toast('In the app this saves a print-ready PDF'),
     fromcover: () => menu(t, mItems(['Use colors from', ...allBooks().slice(0, 10).map(b => [b.id, b.t])]), v => { const b = byId(v); Object.assign(S.draft, {c1: b.c[0], c2: b.c[2], preset: 'cover'}); render(true); }),
     again: () => { S.fi = (S.fi || 0) + 1; render(true); }, gotit: () => { S.fi = (S.fi || 0) + 1; render(true); toast('Nice. You\'ll see it again in 4 days.'); },
-    rdefault: () => { Object.assign(S.rDef, clone(S.r)); store.set('r', S.rDef); delete S.bookR[R.b.id]; store.set('bookR', S.bookR); refreshPanel(); toast('These are now your defaults for every book'); },
-    rbookreset: () => { delete S.bookR[R.b.id]; store.set('bookR', S.bookR); S.r = clone(S.rDef); R.cdir = S.r.cdir; R.cmode = S.r.cmode; R.focus = S.r.focus === 'guide' ? 'guide' : null; buildReader(); toast('This book is back on your defaults'); },
+    rdefault: () => { Object.assign(S.rDef, clone(S.r)); store.set('r', S.rDef); delete S.bookR[R.b.id]; store.set('bookR2', S.bookR); refreshPanel(); toast('These are now your defaults for every book'); },
+    rbookreset: () => { delete S.bookR[R.b.id]; store.set('bookR2', S.bookR); S.r = clone(S.rDef); R.cdir = S.r.cdir; R.cmode = S.r.cmode; R.focus = S.r.focus === 'guide' ? 'guide' : null; buildReader(); toast('This book is back on your defaults'); },
     rsetdef: () => rGlobalSheet(),
     rglobal: () => rGlobalSheet(),
     rgoset: () => { while ($('#layer > .ov')) closeOv(); if (R.el) closeReader(); go('prefs-reading'); },
-    bookrall: () => { S.bookR = {}; store.set('bookR', S.bookR); toast('Every book now uses your defaults'); if (R.el) { loadBookR(R.b); buildReader(); return refreshGlobal(); } render(true); },
+    bookrpage: () => { while ($('#layer > .ov')) closeOv(); if (R.el) closeReader(true); go('prefs-bookr'); },
+    bropen: () => openReader(byId(id)),
+    bookrall: () => { S.bookR = {}; store.set('bookR2', S.bookR); toast('Every book now uses your defaults'); if (R.el) { loadBookR(R.b); buildReader(); return refreshGlobal(); } render(true); },
     audiobook: () => toast('Switched to the audiobook at 1:42:10, the same spot. Switch back any time.'),
     recap: () => recapSheet(), pick2: () => sidePicker(),
     sideoff: () => { R.side = null; buildReader(); toast('Side by side is off'); },
@@ -1868,6 +1994,7 @@ function act(a, t) {
 document.addEventListener('input', e => {
   const t = e.target, d = t.dataset;
   if (t.id === 'gq') { S.lib.q = t.value; save('lib'); if (S.view !== 'library') { go('library'); } else render(); const q = $('#gq'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } return; }
+  if (t.id === 'brq') { S.brQ = t.value; brFilter(); return; }
   if (t.id === 'setq') { S.setQ = t.value; render(true); const q = $('#setq'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); return; }
   if (d.gs !== undefined) { S.lib.gs = +t.value; save('lib'); $$('.grid').forEach(g => g.style.setProperty('--gs', t.value + 'px')); return; }
   if (d.rs) { const k = d.rs; S.r[k] = k === 'font' ? t.value : +t.value; save('r'); const o = t.parentElement.querySelector('output'); if (o) o.textContent = t.value + ({fs: 'px', mx: '%', ps: 'em', ti: 'em', ls: 'em', mw: 'px'}[k] || ''); if (k === 'font') buildReader(); else liveR(); return; }
@@ -1898,6 +2025,7 @@ document.addEventListener('change', e => {
     if (S.view === 'prefs') render(true);
     return;
   }
+  if (d.brsort !== undefined) { S.brSort = t.value; render(true); return; }
   if (t.id === 'mkThm') { S.prefs.appTheme = t.value; Object.assign(S.prefs.col, {tint: null, acc: null, acc2: null, strength: null}); save('prefs'); applyLook(); if (S.view === 'prefs') render(true); return; }
   if (d.colsel) { S.prefs.col[d.colsel] = t.value; save('prefs'); applyLook(); return; }
   if ((d.col || d.colr || d.colhex) && S.view === 'prefs' && !R.el) { render(true); return; }
@@ -1954,7 +2082,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('dragover', e => { const d = e.target.closest && e.target.closest('#drop'); if (d) { e.preventDefault(); d.classList.add('over'); } });
 document.addEventListener('dragleave', e => { const d = e.target.closest && e.target.closest('#drop'); if (d) d.classList.remove('over'); });
 document.addEventListener('drop', e => { const d = e.target.closest && e.target.closest('#drop'); if (!d) return; e.preventDefault(); if (e.dataTransfer.files.length) importFiles(e.dataTransfer.files); });
-let rzT; addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (R.el && $('#flow', R.el)) { R.anchor = anchorWord(); layoutPages(); setupInk(); } }, 120); });
+let rzT; addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (R.el && $('#flow', R.el)) { R.anchor = anchorWord(); layoutPages(); } else if (R.el) drawInk(); }, 120); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && R.autoH) { /* auto-scroll pauses itself while hidden */ } });
 
 /* ---------- mockup strip + start ---------- */

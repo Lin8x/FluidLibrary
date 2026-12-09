@@ -40,7 +40,7 @@ function closeReader(silent) {
 }
 function readerClasses() {
   const t = S.prefs.eink ? 'eink' : S.r.theme;
-  return `reader t-${t} ${R.immersive ? 'immersive' : ''} ${animOn() ? '' : 'noanim'} ${R.pen && !penCfg.stylusOnly ? 'fingerdraw' : ''}`;
+  return `reader t-${t} ${R.immersive ? 'immersive' : ''} ${animOn() ? '' : 'noanim'} ${R.pen ? 'penon' : ''} ${R.pen && !penCfg.stylusOnly ? 'fingerdraw' : ''}`;
 }
 function buildReader() {
   const b = R.b, el = R.el, r = S.r, comic = b.fmt === 'CBZ';
@@ -57,7 +57,7 @@ function buildReader() {
     ${R.panel ? panelHTML() : ''}`;
   if (!comic && !R.side) requestAnimationFrame(() => { layoutPages(); applyHl(); });
   if (!comic && R.side) setupSide();
-  if (R.pen) setupInk();
+  requestAnimationFrame(() => drawInk());
   bindReader();
 }
 function bodyHTML() {
@@ -66,7 +66,7 @@ function bodyHTML() {
   if (R.side) return sideHTML();
   const scroll = r.layout === 'scroll';
   return `<div class="pagearea" id="pa"><div class="flow ${scroll ? 'scroll' : ''} ${r.bionic ? 'bionic' : ''}" id="flow" style="${r.bold ? 'font-weight:600' : ''}">${textHTML()}</div>${R.focus === 'guide' ? '<div class="guide" id="guide" style="top:35%"></div>' : ''}</div>
-    ${showArrows() ? `<button class="edgebtn l" data-r="prev" aria-label="Previous page">${ico('chevl')}</button><button class="edgebtn r" data-r="next" aria-label="Next page">${ico('chevr')}</button>` : ''}<canvas class="ink pass" id="ink"></canvas>${R.pen ? penHTML() : ''}`;
+    ${showArrows() ? `<button class="edgebtn l" data-r="prev" aria-label="Previous page">${ico('chevl')}</button><button class="edgebtn r" data-r="next" aria-label="Next page">${ico('chevr')}</button>` : ''}${R.pen ? penHTML() : ''}`;
 }
 
 /* layout */
@@ -78,7 +78,7 @@ function layoutPages() {
     fl.style.columnWidth = ''; fl.style.width = ''; fl.style.transform = '';
     if (R.anchor != null) { const w = $(`.w[data-i="${R.anchor}"]`, fl); if (w) fl.scrollTop = w.offsetTop - 20; }
     const upd = () => { const p = fl.scrollTop / Math.max(1, fl.scrollHeight - fl.clientHeight); posUI(p); };
-    fl.onscroll = upd; upd(); return;
+    fl.onscroll = upd; upd(); drawInk(); return;
   }
   const W = pa.clientWidth, gap = Math.max(32, W * .06); R.W = W; R.gap = gap;
   fl.style.width = W + 'px'; fl.style.columnGap = gap + 'px'; fl.style.columnWidth = (spread() ? (W - gap) / 2 : W) + 'px';
@@ -218,20 +218,117 @@ function penHTML() {
   return `<div class="pentools" role="toolbar" aria-label="Pen tools">${seg('pentool', [['pen','Pen','pen'],['marker','Marker','hl'],['eraser','Eraser','eraser']], penCfg.tool)}
     ${['#c0392b','#1d4ed8','#15803d','#111111','#f59e0b'].map(c => `<button class="cdot ${penCfg.color === c ? 'on' : ''}" style="background:${c}" data-pc="${c}" aria-label="Color ${c}"></button>`).join('')}
     <input type="range" min="1" max="12" value="${penCfg.size}" data-psize aria-label="Size" style="width:70px">
-    <button class="ib" data-pu aria-label="Undo">${ico('undo', 18)}</button>
+    <button class="ib" data-pu aria-label="Undo" title="Undo">${ico('undo', 18)}</button><button class="btn sm ghost" data-pclear title="Remove the drawings on this page">Clear page</button>
     ${seg('pdraw', [['any', S.plat === 'phone' || S.plat === 'tablet' ? 'Finger draws' : 'Mouse draws'], ['stylus', 'Stylus only']], penCfg.stylusOnly ? 'stylus' : 'any')}
     <button class="btn sm pri" data-q="pen">Done</button></div>`;
 }
-function inkKey() { return R.b.id + ':' + (S.r.layout === 'scroll' ? 0 : R.page); }
-function setupInk() {
-  const c = $('#ink', R.el), body = $('#rbody', R.el); if (!c) return;
-  c.width = body.clientWidth * devicePixelRatio; c.height = body.clientHeight * devicePixelRatio; drawInk();
+// Drawings are saved with the book. In books each stroke is pinned to the word under it, so it stays on
+// its page through page turns, scrolling, resizing and text size changes. In comics it stays on its page.
+const SVGNS = 'http://www.w3.org/2000/svg', f1 = n => Math.round(n * 10) / 10;
+const inkSave = () => store.set('ink', S.ink);
+function inkKey() { const b = R.b; return b.fmt === 'CBZ' ? (R.cdir === 'webtoon' ? b.id + ':wt' : b.id + ':c' + R.cpage) : b.id + ':t'; }
+function inkHost() { if (!R.el || !R.b || R.side) return null; return R.b.fmt === 'CBZ' ? $(R.cdir === 'webtoon' ? '.webtoon' : '.cpage', R.el) : $('#flow', R.el); }
+const inkNorm = () => R.b.fmt === 'CBZ' && R.cdir !== 'webtoon';
+function inkLayer(h) {
+  let s = h.querySelector(':scope > svg.inkl');
+  if (!s) { s = document.createElementNS(SVGNS, 'svg'); s.setAttribute('class', 'inkl' + (inkNorm() ? ' norm' : '')); s.setAttribute('aria-hidden', 'true'); h.appendChild(s); }
+  if (inkNorm()) s.setAttribute('viewBox', `0 0 1000 ${Math.round(h.offsetHeight / h.offsetWidth * 1000)}`);
+  return s;
 }
+// Where the pointer is, in the page's own coordinates (comic pages use 1000 units across, so drawings scale with the page).
+function inkPt(e, h) { const r = h.getBoundingClientRect(); if (inkNorm()) { const k = 1000 / r.width; return [(e.clientX - r.left) * k, (e.clientY - r.top) * k]; } return [e.clientX - r.left + h.scrollLeft, e.clientY - r.top + h.scrollTop]; }
+function wPos(w, h, hr) { const r = w.getBoundingClientRect(); return [r.left - hr.left + h.scrollLeft, r.top - hr.top + h.scrollTop, r.width, r.height]; }
+function inkOff(st, h, hr) { if (st.a == null) return [0, 0]; const w = h.querySelector(`.w[data-i="${st.a}"]`); return w ? wPos(w, h, hr) : null; }
+function inkD(pts) {
+  const P = p => f1(p[0]) + ' ' + f1(p[1]);
+  if (pts.length === 1) return `M${P(pts[0])}l.01 0`;
+  if (pts.length === 2) return `M${P(pts[0])}L${P(pts[1])}`;
+  let d = 'M' + P(pts[0]);
+  for (let i = 1; i < pts.length - 1; i++) d += `Q${P(pts[i])} ${P([(pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2])}`;
+  return d + 'L' + P(pts[pts.length - 1]);
+}
+const inkA = st => ({stroke: st.color, 'stroke-width': f1(st.w), 'stroke-opacity': st.tool === 'marker' ? .38 : 1, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', fill: 'none'});
+const inkAttrs = st => Object.entries(inkA(st)).map(([k, v]) => `${k}="${v}"`).join(' ');
 function drawInk() {
-  const c = $('#ink', R.el); if (!c) return; const x = c.getContext('2d'); x.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); x.clearRect(0, 0, c.width, c.height);
-  (S.ink[inkKey()] || []).forEach(st => { x.globalCompositeOperation = st.tool === 'eraser' ? 'destination-out' : 'source-over'; x.globalAlpha = st.tool === 'marker' ? .35 : 1; x.strokeStyle = st.color; x.lineCap = 'round'; x.lineJoin = 'round';
-    for (let i = 1; i < st.pts.length; i++) { x.lineWidth = st.pts[i][2]; x.beginPath(); x.moveTo(st.pts[i - 1][0], st.pts[i - 1][1]); x.lineTo(st.pts[i][0], st.pts[i][1]); x.stroke(); } });
-  x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+  const h = inkHost(); if (!h) return; const L = inkLayer(h), hr = h.getBoundingClientRect();
+  L.innerHTML = (S.ink[inkKey()] || []).map(st => { const o = inkOff(st, h, hr); return o ? `<path transform="translate(${f1(o[0])} ${f1(o[1])})" d="${inkD(st.pts)}" ${inkAttrs(st)}/>` : ''; }).join('');
+}
+const inkW = st => st.pen ? st.base * (.4 + 1.6 * st.pr.reduce((a, b) => a + b, 0) / st.pr.length) : st.base;
+function inkLive(st) { Object.entries(inkA(st)).forEach(([k, v]) => st.el.setAttribute(k, v)); st.el.setAttribute('d', inkD(st.pts)); }
+function inkStart(e, h) {
+  const p = inkPt(e, h), L = inkLayer(h);
+  if (penCfg.tool === 'eraser') { const d = {erase: true, h, del: []}; inkErase(d, p); return d; }
+  const k = inkNorm() ? 1000 / h.getBoundingClientRect().width : 1;
+  const st = {tool: penCfg.tool, color: penCfg.color, base: penCfg.size * (penCfg.tool === 'marker' ? 4 : 1) * k, pts: [p], pr: [e.pressure || .5], pen: e.pointerType === 'pen'};
+  st.w = inkW(st); st.el = document.createElementNS(SVGNS, 'path'); L.appendChild(st.el); inkLive(st);
+  return {st, h};
+}
+function inkMove(d, e) {
+  const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+  (evs.length ? evs : [e]).forEach(ev => {
+    const p = inkPt(ev, d.h);
+    if (d.erase) return inkErase(d, p);
+    const l = d.st.pts[d.st.pts.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) < (inkNorm() ? 1.2 : .6)) return;
+    d.st.pts.push(p); if (d.st.pen) d.st.pr.push(ev.pressure || .5);
+  });
+  if (!d.erase) { d.st.w = inkW(d.st); inkLive(d.st); }
+}
+function segDist(p, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l)) : 0; return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); }
+// The eraser removes whole strokes it touches, and shows a ring so you can see what it will hit.
+function inkErase(d, p) {
+  const list = S.ink[inkKey()] || [], hr = d.h.getBoundingClientRect(), r = penCfg.size * 2.5 * (inkNorm() ? 1000 / hr.width : 1);
+  let hit = false;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const st = list[i], o = inkOff(st, d.h, hr); if (!o) continue;
+    const q = [p[0] - o[0], p[1] - o[1]], R2 = r + st.w / 2;
+    if (st.pts.length === 1 ? Math.hypot(q[0] - st.pts[0][0], q[1] - st.pts[0][1]) < R2 : st.pts.some((pt, j) => j && segDist(q, st.pts[j - 1], pt) < R2)) { d.del.push([i, st]); list.splice(i, 1); hit = true; }
+  }
+  if (hit) drawInk();
+  const L = inkLayer(d.h); let ring = L.querySelector('.ering');
+  if (!ring) { ring = document.createElementNS(SVGNS, 'circle'); ring.setAttribute('class', 'ering'); L.appendChild(ring); }
+  ring.setAttribute('cx', f1(p[0])); ring.setAttribute('cy', f1(p[1])); ring.setAttribute('r', f1(r));
+}
+function inkEnd(d) {
+  const key = inkKey(); R.inkUndo = R.inkUndo || [];
+  if (d.erase) { if (d.del.length) { R.inkUndo.push({key, del: d.del}); inkSave(); } drawInk(); return; }
+  const st = d.st, out = {tool: st.tool, color: st.color, w: f1(st.w), pts: st.pts.map(p => [f1(p[0]), f1(p[1])])};
+  if (R.b.fmt !== 'CBZ') {
+    // pin the stroke to the word nearest its middle
+    const h = d.h, hr = h.getBoundingClientRect(), cx = st.pts.reduce((a, p) => a + p[0], 0) / st.pts.length, cy = st.pts.reduce((a, p) => a + p[1], 0) / st.pts.length;
+    let best = null, bd = Infinity;
+    $$('.w', h).forEach(w => { const [x, y, ww, wh] = wPos(w, h, hr), dd = Math.hypot(Math.max(x - cx, 0, cx - x - ww), Math.max(y - cy, 0, cy - y - wh)); if (dd < bd) { bd = dd; best = [w, x, y]; } });
+    if (best) { out.a = +best[0].dataset.i; out.pts = st.pts.map(p => [f1(p[0] - best[1]), f1(p[1] - best[2])]); }
+  }
+  (S.ink[key] = S.ink[key] || []).push(out); R.inkUndo.push({key, add: out}); inkSave(); drawInk();
+}
+function inkUndo() {
+  const u = (R.inkUndo || []).pop(); if (!u) return toast('Nothing to undo');
+  const list = S.ink[u.key] = S.ink[u.key] || [];
+  if (u.add) { const i = list.indexOf(u.add); if (i >= 0) list.splice(i, 1); } else u.del.slice().reverse().forEach(([i, st]) => list.splice(i, 0, st));
+  inkSave(); drawInk(); if (u.key !== inkKey()) toast('Undid a change on another page');
+}
+function inkClearPage() {
+  const key = inkKey(), list = S.ink[key] || [], h = inkHost(); if (!h || !list.length) return toast('Nothing drawn on this page');
+  const hr = h.getBoundingClientRect(), vr = $('#rbody', R.el).getBoundingClientRect(), del = [];
+  for (let i = list.length - 1; i >= 0; i--) {
+    const st = list[i], o = inkOff(st, h, hr); if (!o) continue;
+    const x = hr.left - h.scrollLeft + o[0] + st.pts[0][0], y = hr.top - h.scrollTop + o[1] + st.pts[0][1];
+    if (inkNorm() || (x >= vr.left && x <= vr.right && y >= vr.top && y <= vr.bottom)) { del.push([i, st]); list.splice(i, 1); }
+  }
+  if (!del.length) return toast('Nothing drawn on this page');
+  (R.inkUndo = R.inkUndo || []).push({key, del}); inkSave(); drawInk(); toast('Cleared this page', 'Undo', inkUndo);
+}
+// Pages of this book that have drawings, for the Notes tab.
+function inkPages() {
+  const id = R.b.id + ':', out = [];
+  Object.keys(S.ink).filter(k => k.startsWith(id) && S.ink[k].length).forEach(k => {
+    const list = S.ink[k], t = k.slice(id.length);
+    if (t[0] === 'c') out.push({go: t, n: list.length, l: 'Page ' + (+t.slice(1) + 1)});
+    else if (t === 'wt') out.push({go: '', n: list.length, l: 'Vertical scroll'});
+    else if (S.r.layout === 'scroll' || !R.W) out.push({go: '', n: list.length, l: 'This chapter'});
+    else { const by = {}; list.forEach(st => { const w = $(`#flow .w[data-i="${st.a}"]`, R.el); const pg = w ? Math.floor(w.offsetLeft / step()) : 0; by[pg] = (by[pg] || 0) + 1; }); Object.keys(by).sort((a, b) => a - b).forEach(pg => out.push({go: 't' + pg, n: by[pg], l: 'Page ' + (+pg + 1)})); }
+  });
+  return out;
 }
 
 /* panel */
@@ -288,9 +385,10 @@ function panelBody() {
       ${sw('x.follow', true, 'Highlight words as they are read', 'Turns pages for you')}
       <h4>Audiobook</h4>${R.b.audio ? `<div class="row"><span class="grow">The Lantern Cartographer (audiobook)<small>Paired · 11 h 20 min · synced to this page</small></span><button class="btn sm" data-act="audiobook">Switch</button></div>` : `<div class="row"><span class="grow">No audiobook paired<small>Add an M4B or MP3 folder and FluidLibrary lines it up with the text</small></span><button class="btn sm ghost">Pair</button></div>`}`;
   }
-  const hs = S.hl.filter(h => h.book === R.b.id), bms = S.bms.filter(m => m.book === R.b.id), inks = Object.keys(S.ink).filter(k => k.startsWith(R.b.id + ':') && S.ink[k].length);
-  return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px"><span class="pill">${hs.length} highlights</span><span class="pill">${hs.filter(h => h.note).length} notes</span><span class="pill">${bms.length} bookmarks</span><span class="pill">${inks.length} drawings</span></div>
+  const hs = S.hl.filter(h => h.book === R.b.id), bms = S.bms.filter(m => m.book === R.b.id), inks = inkPages();
+  return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px"><span class="pill">${hs.length} highlights</span><span class="pill">${hs.filter(h => h.note).length} notes</span><span class="pill">${bms.length} bookmarks</span><span class="pill">${inks.reduce((a, x) => a + x.n, 0)} drawings</span></div>
     ${hs.length ? hs.map(h => `<div class="row" style="align-items:flex-start"><span class="grow"><span class="hl-${h.color}" style="font-family:Literata,serif;font-size:14.5px;${h.style === 'ul' ? 'background:none;text-decoration:underline 2px' : ''}">${esc(hlText(h))}</span>${h.note ? `<small>✎ ${esc(h.note)}</small>` : ''}<small>${esc(h.at)}</small></span><button class="ib" data-gohl="${h.id}" aria-label="Go to highlight">${ico('chevr', 18)}</button><button class="ib" data-delhl="${h.id}" aria-label="Remove highlight">${ico('trash', 18)}</button></div>`).join('') : '<p class="muted sm">Select text with your mouse or finger, then pick a color.</p>'}
+    ${inks.length ? `<h4>Drawings</h4>${inks.map(x => `<div class="row"><span style="width:18px;color:var(--acc)">${ico('pen', 18)}</span><span class="grow">${x.l}<small>${x.n} stroke${x.n > 1 ? 's' : ''}</small></span>${x.go ? `<button class="ib" data-inkgo="${x.go}" aria-label="Go to ${x.l}">${ico('chevr', 18)}</button>` : ''}</div>`).join('')}` : ''}
     ${bms.length ? `<h4>Bookmarks</h4>${bms.map(m => `<div class="row"><span style="width:16px">${bmSvg(design(m.design), 32, 96)}</span><span class="grow">${esc(m.where)}${m.note ? `<small>${esc(m.note)}</small>` : ''}</span><button class="ib" data-delbm="${m.id}" aria-label="Remove bookmark">${ico('trash', 18)}</button></div>`).join('')}` : ''}
     <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn sm" data-act="exportmd" data-id="${R.b.id}">Export Markdown</button><button class="btn sm ghost" data-act="recap">Recap so far</button></div>`;
 }

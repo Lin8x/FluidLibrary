@@ -14,10 +14,9 @@ function bindReader() {
     if (e.target.closest('.selbar,.pentools,.edgebtn,.rsvp,.tele,.zoomed,.webtoon button')) return;
     ptr = {x: e.clientX, y: e.clientY, t: Date.now(), type: e.pointerType, id: e.pointerId, draw: false};
     if (R.pen && e.pointerType === 'pen' && !penCfg.sawStylus) { penCfg.sawStylus = true; penCfg.stylusOnly = true; R.el.classList.remove('fingerdraw'); toast('Stylus found. It draws, and your fingers turn pages and select text. Change this in the pen bar.'); refreshPen(); }
-    if (R.pen && (e.pointerType === 'pen' || !penCfg.stylusOnly)) {
-      e.preventDefault(); body.setPointerCapture(e.pointerId); const br = body.getBoundingClientRect();
-      ptr.draw = {tool: penCfg.tool, color: penCfg.color, pts: [[e.clientX - br.left, e.clientY - br.top, penCfg.size]]}; return;
-    }
+    const host = R.pen && (e.pointerType === 'pen' || !penCfg.stylusOnly) && e.button === 0 ? inkHost() : null;
+    if (host) { e.preventDefault(); try { body.setPointerCapture(e.pointerId); } catch (_) {} getSelection().removeAllRanges(); ptr.draw = inkStart(e, host); return; }
+    if (R.pen && R.side && e.pointerType !== 'touch') toast('Drawing works when side by side is off');
     clearTimeout(R.lp);
     const w = e.target.closest('.w');
     if (w && !e.target.closest('.hl')) R.lp = setTimeout(() => { if (ptr && !ptr.moved) { ptr.long = true; getSelection().removeAllRanges(); wordBar(w); } }, 520);
@@ -26,18 +25,13 @@ function bindReader() {
     if (R.focus === 'guide') { const g = $('#guide', R.el), pa = $('#pa', R.el); if (g && pa) g.style.top = Math.max(0, e.clientY - pa.getBoundingClientRect().top - 14) + 'px'; }
     if (!ptr || ptr.id !== e.pointerId) return;
     if (Math.abs(e.clientX - ptr.x) + Math.abs(e.clientY - ptr.y) > 8) { ptr.moved = true; clearTimeout(R.lp); }
-    if (ptr.draw) {
-      const br = body.getBoundingClientRect(), st = ptr.draw, p = [e.clientX - br.left, e.clientY - br.top, (e.pointerType === 'pen' ? .4 + e.pressure * 1.6 : 1) * penCfg.size * (st.tool === 'marker' ? 4 : st.tool === 'eraser' ? 5 : 1)];
-      const prev = st.pts[st.pts.length - 1]; st.pts.push(p);
-      const c = $('#ink', R.el), x = c.getContext('2d'); x.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
-      x.globalCompositeOperation = st.tool === 'eraser' ? 'destination-out' : 'source-over'; x.globalAlpha = st.tool === 'marker' ? .35 : 1; x.strokeStyle = st.color; x.lineWidth = p[2]; x.lineCap = 'round';
-      x.beginPath(); x.moveTo(prev[0], prev[1]); x.lineTo(p[0], p[1]); x.stroke(); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
-    }
+    if (ptr.draw) inkMove(ptr.draw, e);
   });
+  body.addEventListener('pointercancel', e => { if (ptr && ptr.id === e.pointerId && ptr.draw) { inkEnd(ptr.draw); ptr = null; } });
   body.addEventListener('pointerup', e => {
     clearTimeout(R.lp);
     if (!ptr || ptr.id !== e.pointerId) return; const p = ptr; ptr = null;
-    if (p.draw) { if (p.draw.pts.length > 1) { (S.ink[inkKey()] = S.ink[inkKey()] || []).push(p.draw); } drawInk(); return; }
+    if (p.draw) { inkEnd(p.draw); return; }
     if (p.long || e.target.closest('.selbar,.pentools,.edgebtn,.rpanel,.zoomed,.rsvp,.tele,.side2,button:not(.panel)')) return;
     const r = selRange(); if (r) { selectionBar(r); return; }
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
@@ -180,6 +174,7 @@ function segChange(name, v, btn) {
     case 'channel': S.prefs.channel = v; save('prefs'); toast(v === 'beta' ? 'You\'ll get beta updates (GitHub pre-releases)' : 'Back on the stable channel'); return mark();
     case 'lockkind': S.prefs.lockKind = v; save('prefs'); return render(true);
     case 'ralign': S.r.align = v; save('r'); return rr();
+    case 'brf': S.brF = v; mark(); return brFilter();
     case 'tap': S.r.tap = v; save('r'); refreshPanel(); return flashZones();
     case 'tz': S.r.tz = v; save('r'); mark(); return flashZones();
     case 'arrows': S.r.arrows = v; save('r'); return buildReader();
@@ -220,7 +215,7 @@ document.addEventListener('click', e => {
   if (d.thm) { S.prefs.appTheme = d.thm; Object.assign(S.prefs.col, {tint: null, acc: null, acc2: null, strength: null}); if (d.tm) { S.theme = d.tm; store.set('theme', d.tm); } mk(); save('prefs'); applyLook(); return render(true); }
   if (d.delthm) { S.prefs.myThemes = S.prefs.myThemes.filter(t => t.id !== d.delthm); if (S.prefs.appTheme === d.delthm) S.prefs.appTheme = 'library'; save('prefs'); applyLook(); toast('Theme deleted'); return render(true); }
   if (d.jump !== undefined && R.el && R.side) { let n = 0, k = 0; const ps = CH.map(p => Array.isArray(p) ? 0 : p.split(/\s+/).length); while (k < ps.length && n + ps[k] <= +d.jump) { n += ps[k]; k++; } const el = $(`.sbpane.l [data-p="${k}"]`, R.el) || $(`.sbbody[data-sb=l] [data-p="${k}"]`, R.el); if (el) { el.scrollIntoView({block: 'center', behavior: animOn() ? 'smooth' : 'auto'}); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1400); } return; }
-  if (d.bookr) { delete S.bookR[d.bookr]; store.set('bookR', S.bookR); toast('Back on your defaults'); if (R.el) { if (R.b.id == d.bookr) { loadBookR(R.b); buildReader(); } return refreshGlobal(); } return render(true); }
+  if (d.bookr) { delete S.bookR[d.bookr]; store.set('bookR2', S.bookR); toast('Back on your defaults'); if (R.el) { if (R.b.id == d.bookr) { loadBookR(R.b); buildReader(); } return refreshGlobal(); } return render(true); }
   if (d.colreset) { S.prefs.col[d.colreset] = null; save('prefs'); applyLook(); return render(true); }
   if (d.sync) { S.prefs.sync = d.sync; save('prefs'); render(true); return toast(d.sync === 'off' ? 'Sync off. Everything stays on this device.' : 'Sync target changed'); }
   if (d.preset) { S.draft.preset = d.preset; return render(true); }
@@ -307,7 +302,9 @@ function readerClick(t, d, e) {
     updateTTSUI(); return true;
   }
   if (d.pc) { penCfg.color = d.pc; $$('.pentools .cdot', R.el).forEach(b => b.classList.toggle('on', b === t)); return true; }
-  if (d.pu !== undefined) { const a = S.ink[inkKey()]; if (a && a.length) { a.pop(); drawInk(); } return true; }
+  if (d.pu !== undefined) { inkUndo(); return true; }
+  if (d.pclear !== undefined) { inkClearPage(); return true; }
+  if (d.inkgo) { if (d.inkgo[0] === 'c') { R.cpage = +d.inkgo.slice(1); R.panel = false; buildReader(); } else { setPage(+d.inkgo.slice(1)); drawInk(); R.panel = false; buildReader(); } return true; }
   if (d.gohl) { const h = S.hl.find(x => x.id === d.gohl); if (phone()) { R.panel = false; buildReader(); setTimeout(() => jumpTo(h.a), 60); } else jumpTo(h.a); return true; }
   if (d.delhl) { const h = S.hl.find(x => x.id === d.delhl); S.hl = S.hl.filter(x => x !== h); save('hl'); applyHl(); refreshPanel(); toast('Highlight removed', 'Undo', () => { S.hl.push(h); save('hl'); applyHl(); refreshPanel(); }); return true; }
   if (d.delbm) { S.bms = S.bms.filter(x => x.id !== d.delbm); save('bms'); refreshPanel(); posUI(R.pages > 1 ? R.page / (R.pages - 1) : 0); return true; }
@@ -351,12 +348,14 @@ function act(a, t) {
     printbm: () => printSheet(), fakeprint: () => toast('In the app this saves a print-ready PDF'),
     fromcover: () => menu(t, mItems(['Use colors from', ...allBooks().slice(0, 10).map(b => [b.id, b.t])]), v => { const b = byId(v); Object.assign(S.draft, {c1: b.c[0], c2: b.c[2], preset: 'cover'}); render(true); }),
     again: () => { S.fi = (S.fi || 0) + 1; render(true); }, gotit: () => { S.fi = (S.fi || 0) + 1; render(true); toast('Nice. You\'ll see it again in 4 days.'); },
-    rdefault: () => { Object.assign(S.rDef, clone(S.r)); store.set('r', S.rDef); delete S.bookR[R.b.id]; store.set('bookR', S.bookR); refreshPanel(); toast('These are now your defaults for every book'); },
-    rbookreset: () => { delete S.bookR[R.b.id]; store.set('bookR', S.bookR); S.r = clone(S.rDef); R.cdir = S.r.cdir; R.cmode = S.r.cmode; R.focus = S.r.focus === 'guide' ? 'guide' : null; buildReader(); toast('This book is back on your defaults'); },
+    rdefault: () => { Object.assign(S.rDef, clone(S.r)); store.set('r', S.rDef); delete S.bookR[R.b.id]; store.set('bookR2', S.bookR); refreshPanel(); toast('These are now your defaults for every book'); },
+    rbookreset: () => { delete S.bookR[R.b.id]; store.set('bookR2', S.bookR); S.r = clone(S.rDef); R.cdir = S.r.cdir; R.cmode = S.r.cmode; R.focus = S.r.focus === 'guide' ? 'guide' : null; buildReader(); toast('This book is back on your defaults'); },
     rsetdef: () => rGlobalSheet(),
     rglobal: () => rGlobalSheet(),
     rgoset: () => { while ($('#layer > .ov')) closeOv(); if (R.el) closeReader(); go('prefs-reading'); },
-    bookrall: () => { S.bookR = {}; store.set('bookR', S.bookR); toast('Every book now uses your defaults'); if (R.el) { loadBookR(R.b); buildReader(); return refreshGlobal(); } render(true); },
+    bookrpage: () => { while ($('#layer > .ov')) closeOv(); if (R.el) closeReader(true); go('prefs-bookr'); },
+    bropen: () => openReader(byId(id)),
+    bookrall: () => { S.bookR = {}; store.set('bookR2', S.bookR); toast('Every book now uses your defaults'); if (R.el) { loadBookR(R.b); buildReader(); return refreshGlobal(); } render(true); },
     audiobook: () => toast('Switched to the audiobook at 1:42:10, the same spot. Switch back any time.'),
     recap: () => recapSheet(), pick2: () => sidePicker(),
     sideoff: () => { R.side = null; buildReader(); toast('Side by side is off'); },
@@ -387,6 +386,7 @@ function act(a, t) {
 document.addEventListener('input', e => {
   const t = e.target, d = t.dataset;
   if (t.id === 'gq') { S.lib.q = t.value; save('lib'); if (S.view !== 'library') { go('library'); } else render(); const q = $('#gq'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } return; }
+  if (t.id === 'brq') { S.brQ = t.value; brFilter(); return; }
   if (t.id === 'setq') { S.setQ = t.value; render(true); const q = $('#setq'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); return; }
   if (d.gs !== undefined) { S.lib.gs = +t.value; save('lib'); $$('.grid').forEach(g => g.style.setProperty('--gs', t.value + 'px')); return; }
   if (d.rs) { const k = d.rs; S.r[k] = k === 'font' ? t.value : +t.value; save('r'); const o = t.parentElement.querySelector('output'); if (o) o.textContent = t.value + ({fs: 'px', mx: '%', ps: 'em', ti: 'em', ls: 'em', mw: 'px'}[k] || ''); if (k === 'font') buildReader(); else liveR(); return; }
@@ -417,6 +417,7 @@ document.addEventListener('change', e => {
     if (S.view === 'prefs') render(true);
     return;
   }
+  if (d.brsort !== undefined) { S.brSort = t.value; render(true); return; }
   if (t.id === 'mkThm') { S.prefs.appTheme = t.value; Object.assign(S.prefs.col, {tint: null, acc: null, acc2: null, strength: null}); save('prefs'); applyLook(); if (S.view === 'prefs') render(true); return; }
   if (d.colsel) { S.prefs.col[d.colsel] = t.value; save('prefs'); applyLook(); return; }
   if ((d.col || d.colr || d.colhex) && S.view === 'prefs' && !R.el) { render(true); return; }
@@ -473,7 +474,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('dragover', e => { const d = e.target.closest && e.target.closest('#drop'); if (d) { e.preventDefault(); d.classList.add('over'); } });
 document.addEventListener('dragleave', e => { const d = e.target.closest && e.target.closest('#drop'); if (d) d.classList.remove('over'); });
 document.addEventListener('drop', e => { const d = e.target.closest && e.target.closest('#drop'); if (!d) return; e.preventDefault(); if (e.dataTransfer.files.length) importFiles(e.dataTransfer.files); });
-let rzT; addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (R.el && $('#flow', R.el)) { R.anchor = anchorWord(); layoutPages(); setupInk(); } }, 120); });
+let rzT; addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (R.el && $('#flow', R.el)) { R.anchor = anchorWord(); layoutPages(); } else if (R.el) drawInk(); }, 120); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && R.autoH) { /* auto-scroll pauses itself while hidden */ } });
 
 /* ---------- mockup strip + start ---------- */

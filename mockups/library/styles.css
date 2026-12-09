@@ -616,3 +616,22 @@ mark{background:rgba(255,200,0,.5);color:inherit;border-radius:3px}
 .tzones{position:absolute;inset:0;z-index:20;pointer-events:none;animation:fade .2s}
 .tzones i{position:absolute;top:0;bottom:0;display:grid;place-items:center;font:700 13px Inter;font-style:normal;color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent);border:2px dashed color-mix(in srgb,var(--acc) 55%,transparent);border-radius:12px}
 .tzones i.mid{background:transparent;border-color:color-mix(in srgb,var(--pk) 18%,transparent);color:var(--pm)}
+
+/* ---------- drawings ---------- */
+.flow{position:relative}.cpage{position:relative}
+.inkl{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none;z-index:4}
+.inkl.norm{width:100%;height:100%;overflow:hidden}
+.inkl .ering{fill:color-mix(in srgb,var(--pk,#888) 6%,transparent);stroke:var(--pk,#888);stroke-width:1;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
+.reader.penon #rbody{cursor:crosshair}
+/* ---------- books with their own settings ---------- */
+.brow{flex-wrap:nowrap}.brow .cv.xs{width:30px;height:44px;min-height:0;aspect-ratio:auto;flex:none;border-radius:3px;font-size:0;padding:0;box-shadow:0 1px 3px rgba(0,0,0,.25)}.brow .cv.xs *{display:none}
+.brow .grow{min-width:0}
+.bract{display:flex;gap:6px;flex:none}
+@container app (max-width:560px){.bract{flex-direction:column;align-items:stretch}}
+.brow .brt{display:block;font-weight:600}
+.brow[hidden]{display:none}
+.brpills{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.brpills .pill{font-size:11.5px}
+.brtools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 4px}
+.brtools .search{flex:1 1 220px;width:auto}.brtools .search input{border:0;background:none;padding:0}.brtools select{width:auto;flex:none}
+.brback{margin-bottom:4px}
+.group h3 .pill{font-size:11px;vertical-align:middle;margin-left:4px}

@@ -27,9 +27,33 @@ function themeCard(t) {
   const mine = t.id.startsWith('my');
   return `<div class="tcard ${S.prefs.appTheme === t.id ? 'on' : ''}"><div class="tprev">${half('light')}${half('dark')}</div><span>${esc(t.n)}${mine ? `<button class="tdel" data-delthm="${t.id}" aria-label="Delete ${esc(t.n)}">${ico('x', 14)}</button>` : ''}</span></div>`;
 }
+// Books with their own reading settings: the first five here, the rest on their own page with search.
+function bookRList() {
+  const sort = S.brSort || 'title', L = Object.entries(S.bookR).filter(([id]) => byId(id)).map(([id, o]) => ({id, o, b: byId(id)}));
+  return L.sort((x, y) => sort === 'most' ? Object.keys(y.o).length - Object.keys(x.o).length : sort === 'author' ? x.b.a.localeCompare(y.b.a) || x.b.t.localeCompare(y.b.t) : x.b.t.localeCompare(y.b.t));
+}
+const bookRRow = ({id, o, b}, full) => `<div class="row brow" data-q="${esc((b.t + ' ' + b.a + ' ' + rParts(o).join(' ')).toLowerCase())}" data-fmt="${b.fmt === 'CBZ' ? 'comic' : 'book'}">${cover(b, 'xs')}<span class="grow"><b class="brt">${esc(b.t)}</b><small>${esc(b.a)}${full ? ' · ' + b.fmt : ''}</small>${full ? `<span class="brpills">${rParts(o).map(p => `<span class="pill">${esc(p)}</span>`).join('')}</span>` : `<small>${esc(rSummary(o))}</small>`}</span><span class="bract">${full ? `<button class="btn sm" data-act="bropen" data-id="${id}">Open</button>` : ''}<button class="btn sm ghost" data-bookr="${id}">Use defaults</button></span></div>`;
+function bookRGroup() {
+  const L = bookRList(); if (!L.length) return group('Books with their own settings', `<p class="sm muted">None yet. Every book opens with your defaults.</p>`);
+  return group(`Books with their own settings <span class="pill">${L.length}</span>`, L.slice(0, 5).map(x => bookRRow(x, false)).join('') +
+    `<div class="row" style="border:0">${L.length > 5 ? `<button class="btn sm" data-act="bookrpage">See all ${L.length} books${ico('chevr', 16)}</button>` : `<button class="btn sm ghost" data-act="bookrpage">Search and manage${ico('chevr', 16)}</button>`}<span class="grow"></span><button class="btn sm ghost" data-act="bookrall">Reset all</button></div>`);
+}
+function brFilter() {
+  const q = (S.brQ || '').toLowerCase().trim(), f = S.brF || 'all', rows = $$('#brlist .brow'); let n = 0;
+  rows.forEach(r => { const ok = (!q || q.split(/\s+/).every(w => r.dataset.q.includes(w))) && (f === 'all' || r.dataset.fmt === f); r.hidden = !ok; if (ok) n++; });
+  const c = $('#brcount'); if (c) c.textContent = n === rows.length ? `${n} book${n === 1 ? '' : 's'} with their own settings` : `Showing ${n} of ${rows.length}`;
+  const e = $('#brempty'); if (e) e.hidden = n > 0 || !rows.length;
+}
 const readDefaults = () => group('How every book opens', `<p class="sm muted" style="margin:8px 0 2px">Your defaults. Any book can have its own: change it while reading and it stays with that book.</p>` + selRow('Layout', 'rd.layout', [['auto','Auto (two pages if wide)'],['single','One page'],['spread','Two pages'],['scroll','Scroll']]) + selRow('Read mode', 'rd.focus', [['none','Normal'],['guide','Line guide'],['bionic','Bionic (bold word starts)'],['rsvp','One word at a time'],['tele','One sentence at a time']]) + selRow('Comics and manga', 'rd.cdir', [['rtl','Right to left (manga)'],['ltr','Left to right'],['webtoon','Vertical scroll (webtoon)']]) + selRow('Comic pages', 'rd.cmode', [['page','Whole page'],['width','Fit width'],['panel','Panel by panel']]) + selRow('Page turn', 'prefs.anim.turn', [['curl','Page curl'],['slide','Slide'],['vertical','Swipe up'],['fade','Fade'],['none','Instant']]) + sw('prefs.forceR', S.prefs.forceR, 'Use these for every book', 'Overrides each book\'s own settings. They are kept, so turning this off brings them back.')) +
-    group('Books with their own settings', (Object.keys(S.bookR).length ? Object.entries(S.bookR).filter(([id]) => byId(id)).map(([id, o]) => `<div class="row"><span class="grow">${esc(byId(id).t)}<small>${esc(rSummary(o))}</small></span><button class="btn sm ghost" data-bookr="${id}">Use defaults</button></div>`).join('') + `<div class="row"><button class="btn sm" data-act="bookrall">Reset all to defaults</button></div>` : `<p class="sm muted">None yet. Every book opens with your defaults.</p>`));
+    bookRGroup();
 const SETS = {
+  bookr: () => {
+    const L = bookRList();
+    return `<div class="brtools"><label class="search">${ico('search', 18)}<input id="brq" type="search" placeholder="Search title, author or setting" aria-label="Search books with their own settings" value="${esc(S.brQ || '')}"></label>${seg('brf', [['all','All'],['book','Books'],['comic','Comics']], S.brF || 'all')}<select data-brsort aria-label="Sort">${[['title','Title A–Z'],['author','Author'],['most','Most changes']].map(([v, l]) => `<option value="${v}" ${(S.brSort || 'title') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <p class="sm muted" id="brcount"></p>
+      ${L.length ? `<div class="group" id="brlist">${L.map(x => bookRRow(x, true)).join('')}</div><p class="sm muted" id="brempty" hidden>No books match. Try another word.</p>
+      <div class="row" style="border:0"><span class="grow sm muted">Change a book's settings while reading it and it shows up here.${S.prefs.forceR ? ' Right now “Use these for every book” is on, so these are paused.' : ''}</span><button class="btn sm ghost" data-act="bookrall">Reset all to defaults</button></div>` : `<p class="sm muted">None yet. Every book opens with your defaults.</p>`}`;
+  },
   general: () => group('', selRow('Language', 'prefs.lang', ['English'], 'More languages are on the way') + selRow('Open the app to', 'prefs.start', [['home','Home'],['library','Library'],['bookmarks','Bookmarks']]) + sw('x.resume', true, 'Reopen the book I was reading') + sw('x.confirm', true, 'Ask before removing a book')) +
     group('Keyboard', `<p class="sm muted">Press <span class="kbd">Ctrl</span> <span class="kbd">K</span> anywhere to search books, notes and settings.</p><button class="btn sm" data-act="keys">See all shortcuts</button>`),
   appearance: () => {
@@ -97,10 +121,10 @@ views.prefs = sec => {
   const q = (S.setQ || '').toLowerCase();
   const items = SECT.filter(s => s.length === 1 || !q || s[1].toLowerCase().includes(q) || SETS[s[0]]().toLowerCase().replace(/<[^>]+>/g, ' ').includes(q));
   const cur = sec || (phone() ? null : 'general');
-  const nav = `<nav class="setnav" aria-label="Settings sections"><label class="search">${ico('search', 18)}<input id="setq" type="search" placeholder="Search settings" value="${esc(S.setQ || '')}" aria-label="Search settings"></label>${items.map(s => s.length === 1 ? `<h5>${s[0]}</h5>` : `<button data-go="prefs-${s[0]}" class="${cur === s[0] ? 'on' : ''}">${ico(s[2], 19)}${s[1]}</button>`).join('')}</nav>`;
-  const st = SECT.find(s => s[0] === cur);
-  return {title: phone() && st ? st[1] : 'Settings', back: phone() && sec ? 'prefs' : null, search: false,
-    body: `<div class="set ${sec ? 'sub' : ''}">${nav}<div class="setbody">${st ? `<h2 class="hide-sm">${st[1]}</h2>${SETS[cur]()}` : ''}</div></div>`};
+  const nav = `<nav class="setnav" aria-label="Settings sections"><label class="search">${ico('search', 18)}<input id="setq" type="search" placeholder="Search settings" value="${esc(S.setQ || '')}" aria-label="Search settings"></label>${items.map(s => s.length === 1 ? `<h5>${s[0]}</h5>` : `<button data-go="prefs-${s[0]}" class="${cur === s[0] || (cur === 'bookr' && s[0] === 'reading') ? 'on' : ''}">${ico(s[2], 19)}${s[1]}</button>`).join('')}</nav>`;
+  const st = cur === 'bookr' ? ['bookr', 'Books with their own settings', 'book'] : SECT.find(s => s[0] === cur);
+  return {title: phone() && st ? (cur === 'bookr' ? 'Per-book settings' : st[1]) : 'Settings', back: phone() && sec ? (sec === 'bookr' ? 'prefs-reading' : 'prefs') : null, search: false, after: cur === 'bookr' ? brFilter : null,
+    body: `<div class="set ${sec ? 'sub' : ''}">${nav}<div class="setbody">${st ? `${cur === 'bookr' ? `<button class="btn sm ghost hide-sm brback" data-go="prefs-reading">${ico('chevl', 16)}Reading defaults</button>` : ''}<h2 class="hide-sm">${st[1]}</h2>${SETS[cur]()}` : ''}</div></div>`};
 };
 function pinSheet() {
   let v = '';
