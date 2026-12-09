@@ -10,6 +10,6 @@ Run `./scripts/mockup-status.sh` before using a mockup as a reference. A mockup 
 
 | Mockup | Covers | Status |
 | --- | --- | --- |
-| [library](library/) | The whole app: library, book page, reader, bookmarks, goals and stats, Reading Rewind, study, settings | draft (round 2) |
+| [library](library/) | The whole app: library, book page, reader, bookmarks, goals and stats, Reading Rewind, study, settings | approved 2026-12-09 |
 
 The library mockup is built from `library/source/*.js` with `library/source/build.sh`, which writes the single `app.js`.

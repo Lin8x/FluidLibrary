@@ -2,10 +2,10 @@
   "name": "library",
   "title": "FluidLibrary: whole app (library, book page, reader, bookmarks, goals, settings)",
   "artifact": "https://claude.ai/artifact/2oc9jPU6apHj7d9ggEEP5Z",
-  "status": "draft",
-  "approved_on": null,
-  "approved_version": null,
-  "approved_commit": null,
+  "status": "approved",
+  "approved_on": "2026-12-09",
+  "approved_version": "mockup 1796854084-4444 (before app 0.1.0)",
+  "approved_commit": "0bdf54f",
   "stands_for": [],
   "screens": [
     "home",
@@ -45,6 +45,7 @@
     "Round 3h (draft, artifact version 1796853651-469e): pen, marker and eraser rebuilt as vector strokes that land exactly under the pointer (live stroke matches the saved one, coalesced pointer events, pressure on a stylus). Drawings are saved with the book: in books each stroke is pinned to the nearest word so it stays on its page through page turns, scrolling, resizing and text size changes; in comics it stays on its page. The eraser removes whole strokes and shows a ring; undo covers erasing; Clear page added; the Notes tab lists drawings by page. 'Books with their own settings' shows the first five in Reading defaults, with a full page (search, Books/Comics filter, sort, Open, Use defaults).",
     "Round 3i (draft, artifact version 1796853810-9af8): adding a book now lets you check details online. The review screen shows where each detail came from (the file, an online source, or you), has a 'Check online' card, and a 'More details' section (series and number, publisher, year, pages, ISBN, language, tags). The online search covers Open Library, Google Books or an ISBN lookup and lists ranked matches, including other editions. After you pick a match, a compare view shows now vs new for each field with checkboxes, and anything you typed starts unticked. The sample files store the author as 'Last, First', which the online match fixes.",
     "Round 3j fix (artifact version 1796853884-e45f): 'Add and start reading' opened the reader before the route change, and the route change then closed it. The reader now opens only after the book page has rendered, so the full reader and its dock appear.",
-    "Round 3k (draft): books without readable text. 'Grammar of Rivers' (PDF) is a sample scanned book. It opens as its original pages, with a banner explaining what needs text and a 'Recognize text' button (on-device OCR, nothing uploaded, with simulated progress). Listening, search, highlights, focus modes, side by side and font/size settings show a short reason and the same button instead of disappearing. Page turns, taps, swipes, zoom, fit, night pages, the pen (drawings saved per original page) and bookmarks all work. Any PDF can switch between Reflowed text and Original pages in Display or Read mode, and the choice is remembered per book. The book page shows a 'Text' fact for scanned books."
+    "Round 3k (draft): books without readable text. 'Grammar of Rivers' (PDF) is a sample scanned book. It opens as its original pages, with a banner explaining what needs text and a 'Recognize text' button (on-device OCR, nothing uploaded, with simulated progress). Listening, search, highlights, focus modes, side by side and font/size settings show a short reason and the same button instead of disappearing. Page turns, taps, swipes, zoom, fit, night pages, the pen (drawings saved per original page) and bookmarks all work. Any PDF can switch between Reflowed text and Original pages in Display or Read mode, and the choice is remembered per book. The book page shows a 'Text' fact for scanned books.",
+    "Approved by Dan on 2026-12-09 (\"i liikeee this ... just compile and release\"). Real screens get built from this mockup next."
   ]
 }
