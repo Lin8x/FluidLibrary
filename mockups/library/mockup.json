@@ -34,6 +34,7 @@
     "Reader panels dock beside the page on desktop and rise as a half sheet on phones, so every change applies live: Display, Read mode (auto/one page/two pages/scroll, page turn, tap zones, focus modes: line guide, bionic, one word RSVP, one sentence, auto-scroll, side by side, e-ink), Listen, Notes.",
     "Highlights: drag with mouse or finger (native selection with handles), 4 colors + underline, note, copy, define, translate, quote card, search; tap a highlight to recolor, edit the note or remove it, with Undo. Long-press a word for the dictionary.",
     "Pen: draw with a stylus while fingers and mouse still turn pages and select text; or let mouse/finger draw and use the side arrows, swipes or keys to turn pages. Drawings are kept per page.",
-    "Every book animation can be switched off (Settings > Animations, plus performance and e-ink modes, and the system Reduce motion setting)."
+    "Every book animation can be switched off (Settings > Animations, plus performance and e-ink modes, and the system Reduce motion setting).",
+    "Round 3 (2026-12-09): themes now color every surface (17 themes, each in a white and a black version, true black option), Make it yours (background color, accent, second accent, color strength 0-200%, solid/gradient/glow background, sidebar style, shuffle, saved own themes, theme code), shelf wall, wood and spine foil colors, custom highlighter colors, custom reader page colors and a match-app page option."
   ]
 }

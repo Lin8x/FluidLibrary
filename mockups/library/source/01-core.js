@@ -10,6 +10,7 @@ const store = {
 };
 const sysReduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const hash = n => { const x = Math.sin(n * 99.13 + 7.7) * 10000; return x - Math.floor(x); };
+function hsl2hex(h, s, l) { h = ((h % 360) + 360) % 360; s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = n => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)))).toString(16).padStart(2, '0'); return '#' + f(0) + f(8) + f(4); }
 const uid = () => Math.random().toString(36).slice(2, 9);
 const fmtMin = m => m >= 60 ? `${Math.floor(m / 60)} h ${Math.round(m % 60)} min` : `${Math.round(m)} min`;
 const app = () => $('#app');

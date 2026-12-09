@@ -1,6 +1,6 @@
 /* ---------- reader ---------- */
 const R = {el: null};
-const RTHEMES = [['paper','#fbf8f1','#29251f','Paper'],['white','#fff','#111','White'],['sepia','#f3e7cf','#47361f','Sepia'],['gray','#d9d9d6','#222','Gray'],['dark','#1a1a1c','#dcd7cd','Dark'],['black','#000','#c9c4ba','Black'],['eink','#fff','#000','E-ink']];
+const RTHEMES = [['paper','#fbf8f1','#29251f','Paper'],['white','#fff','#111','White'],['sepia','#f3e7cf','#47361f','Sepia'],['gray','#d9d9d6','#222','Gray'],['dark','#1a1a1c','#dcd7cd','Dark'],['black','#000','#c9c4ba','Black'],['eink','#fff','#000','E-ink'],['app','var(--bg)','var(--ink)','Match app theme'],['custom','var(--cpg)','var(--cpk)','Custom colors']];
 const FONTS = [['Literata','Literata'],['Georgia','Georgia'],['Libre Baskerville','Baskerville'],['Atkinson Hyperlegible','Atkinson (dyslexia-friendly)'],['Inter','Inter (sans)'],['Oswald','Condensed']];
 function textHTML() {
   let si = 0, wi = 0;
@@ -251,7 +251,7 @@ const optSvg = {
 const opt = (name, v, l, cur, icon) => `<button data-opt="${name}" data-v="${v}" class="${String(cur) === String(v) ? 'on' : ''}" aria-pressed="${String(cur) === String(v)}"><svg viewBox="0 0 36 28">${optSvg[icon || v] || ''}</svg>${l}</button>`;
 function panelBody() {
   const r = S.r, comic = R.b.fmt === 'CBZ';
-  if (R.ptab === 'display') return `<h4>Page color</h4><div class="themesw">${RTHEMES.map(([k, bg, fg, n]) => `<button style="background:${bg};color:${fg}" data-rt="${k}" class="${(S.prefs.eink ? 'eink' : r.theme) === k ? 'on' : ''}" aria-label="${n}" title="${n}">Aa</button>`).join('')}</div>
+  if (R.ptab === 'display') return `<h4>Page color</h4><div class="themesw">${RTHEMES.map(([k, bg, fg, n]) => `<button style="background:${bg};color:${fg}" data-rt="${k}" class="${(S.prefs.eink ? 'eink' : r.theme) === k ? 'on' : ''}" aria-label="${n}" title="${n}">Aa</button>`).join('')}</div>${r.theme === 'custom' && !S.prefs.eink ? `<div class="row" style="border:0;padding:8px 0 0"><span class="grow sm">Page and text</span><div class="colors"><input type="color" value="${S.prefs.col.page}" data-col="page" aria-label="Page color"><input type="color" value="${S.prefs.col.pageInk}" data-col="pageInk" aria-label="Text color"></div></div>` : ''}
     <h4>Font</h4><select data-rs="font" aria-label="Font">${FONTS.map(([v, l]) => `<option value="${v}" ${r.font === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
     <div style="display:flex;gap:6px;margin-top:8px"><button class="btn sm" data-fs="-1" aria-label="Smaller text">A−</button><button class="btn sm" data-fs="1" aria-label="Bigger text">A+</button><label class="btn sm ghost"><input type="checkbox" data-rb="bold" ${r.bold ? 'checked' : ''}>Bolder</label></div>
     <h4>Spacing</h4>${slider('fs', 'Text size', 13, 32, 1, 'px')}${slider('lh', 'Line height', 1.2, 2.2, .1)}${slider('mx', 'Margins', 1, 18, 1, '%')}${slider('ps', 'Paragraphs', 0, 2, .1, 'em')}${slider('ti', 'Indent', 0, 3, .2, 'em')}${slider('ls', 'Letter spacing', 0, .12, .01, 'em')}

@@ -117,6 +117,8 @@ function segChange(name, v, btn) {
     case 'bmsize': S.draft.size = v; return render(true);
     case 'mode': S.theme = v; store.set('theme', v); applyLook(); mk(); return render(true);
     case 'spine': S.prefs.spine = v; save('prefs'); return render(true);
+    case 'bgs': S.prefs.col.bg = v; save('prefs'); applyLook(); return mark();
+    case 'sidest': S.prefs.col.side = v; save('prefs'); applyLook(); return mark();
     case 'turn': S.prefs.anim.turn = v; save('prefs'); mark(); return;
     case 'tspeed': S.prefs.anim.speed = v; save('prefs'); mark(); return;
     case 'ttsspeed': S.prefs.ttsSpeed = +v; save('prefs'); mark(); if (R.el) updateTTSUI(); return;
@@ -158,7 +160,9 @@ document.addEventListener('click', e => {
   if (d.edit) return editSheet(+d.edit);
   if (d.savemeta) { const b = byId(d.savemeta); b.t = $('#e-t').value || b.t; b.a = $('#e-a').value || b.a; b.genre = $('#e-g').value || b.genre; b.blurb = $('#e-bl').value; b.src = 'Written by you'; b.tags = $('#e-tags').value.split(',').map(x => x.trim()).filter(Boolean); const s = $('#e-s').value.trim(); b.series = s ? [s, +$('#e-n').value || 1] : null; closeOv(); render(true); return toast('Details saved. Shared copies carry your edits.'); }
   if (d.sendto) { closeOv(); return toast(`Sent to ${d.sendto}. They'll see it next time they open FluidLibrary.`); }
-  if (d.thm) { S.prefs.appTheme = d.thm; S.prefs.accent = null; S.prefs.hc = d.thm === 'hcblue'; save('prefs'); applyLook(); return render(true); }
+  if (d.thm) { S.prefs.appTheme = d.thm; Object.assign(S.prefs.col, {tint: null, acc: null, acc2: null, strength: null}); if (d.tm) { S.theme = d.tm; store.set('theme', d.tm); } mk(); save('prefs'); applyLook(); return render(true); }
+  if (d.delthm) { S.prefs.myThemes = S.prefs.myThemes.filter(t => t.id !== d.delthm); if (S.prefs.appTheme === d.delthm) S.prefs.appTheme = 'library'; save('prefs'); applyLook(); toast('Theme deleted'); return render(true); }
+  if (d.colreset) { S.prefs.col[d.colreset] = null; save('prefs'); applyLook(); return render(true); }
   if (d.sync) { S.prefs.sync = d.sync; save('prefs'); render(true); return toast(d.sync === 'off' ? 'Sync off. Everything stays on this device.' : 'Sync target changed'); }
   if (d.preset) { S.draft.preset = d.preset; return render(true); }
   if (d.editdesign) { S.draft = clone(design(d.editdesign)); return go('bookmarks-designer'); }
@@ -291,7 +295,11 @@ function act(a, t) {
     audiobook: () => toast('Switched to the audiobook at 1:42:10, the same spot. Switch back any time.'),
     recap: () => recapSheet(), pick2: () => toast('Pick any book or a translation for the second pane'),
     wshare: () => toast('Share card ready (simulated)'), wsave: () => toast('In the app this saves an image'),
-    resetacc: () => { S.prefs.accent = null; save('prefs'); applyLook(); render(true); },
+    shufflecol: () => { const h = Math.random() * 360, sp = [150, 40, 200, -50][Math.floor(Math.random() * 4)]; Object.assign(S.prefs.col, {tint: hsl2hex(h, 70, 52), acc: hsl2hex(h + 8, 78, 44), acc2: hsl2hex(h + sp, 80, 56), strength: 100 + Math.round(Math.random() * 6) * 10}); save('prefs'); applyLook(); render(true); toast('New colors. Save them as your own theme if you like them.'); },
+    savetheme: () => { const {t, tint, acc, acc2, k} = colors(); const n = 'My theme ' + ((S.prefs.myThemes || []).length + 1); const id = 'my' + uid(); S.prefs.myThemes = (S.prefs.myThemes || []).concat([{id, n, tint, acc: acc[0], accD: acc[1], acc2, k: Math.round(k * 100), wood: S.prefs.col.wood === 'theme' ? t.wood : S.prefs.col.wood}]); S.prefs.appTheme = id; Object.assign(S.prefs.col, {tint: null, acc: null, acc2: null, strength: null}); save('prefs'); applyLook(); render(true); toast(`Saved as “${n}”. It syncs to your other devices.`); },
+    copytheme: () => { const {tint, acc, acc2, k} = colors(); const code = 'FLT1:' + btoa(JSON.stringify({tint, acc: acc[0], acc2, k: Math.round(k * 100), bg: S.prefs.col.bg, side: S.prefs.col.side})); if (navigator.clipboard) navigator.clipboard.writeText(code).catch(() => {}); toast('Theme code copied. Paste it in Settings › Appearance on any device, or send it to a friend.'); },
+    resetcol: () => { const keep = {hl: S.prefs.col.hl, page: S.prefs.col.page, pageInk: S.prefs.col.pageInk}; S.prefs.col = Object.assign(clone(D.prefs.col), keep); save('prefs'); applyLook(); render(true); toast('Back to the theme\'s own colors'); },
+    resethl: () => { S.prefs.col.hl = clone(D.prefs.col.hl); save('prefs'); applyLook(); render(true); },
     allanimoff: () => { Object.assign(S.prefs.anim, {lift: false, open: false, hover: false, turn: 'none'}); save('prefs'); applyLook(); render(true); toast('All book animations are off'); },
     dldict: () => toast('Downloading in the background'), addfolder: () => toast('Opens your system folder picker'),
     calibre: () => toast('Found a Calibre library: 214 books in 37 series. Importing in the background.'), opds: () => toast('Add a catalog address, like Standard Ebooks'),
@@ -314,8 +322,10 @@ document.addEventListener('input', e => {
   if (d.gs !== undefined) { S.lib.gs = +t.value; save('lib'); $$('.grid').forEach(g => g.style.setProperty('--gs', t.value + 'px')); return; }
   if (d.rs) { const k = d.rs; S.r[k] = k === 'font' ? t.value : +t.value; save('r'); const o = t.parentElement.querySelector('output'); if (o) o.textContent = t.value + ({fs: 'px', mx: '%', ps: 'em', ti: 'em', ls: 'em', mw: 'px'}[k] || ''); if (k === 'font') buildReader(); else liveR(); return; }
   if (d.bm) { S.draft[d.bm] = t.value; const p = $('#bmprev'); if (p) p.innerHTML = bmSvg(S.draft); return; }
-  if (d.accent !== undefined) { S.prefs.accent = t.value; save('prefs'); applyLook(); return; }
-  if (d.accenthex !== undefined) { if (/^#[0-9a-f]{6}$/i.test(t.value)) { S.prefs.accent = t.value; save('prefs'); applyLook(); } return; }
+  if (d.col) { S.prefs.col[d.col] = t.value; const hx = t.parentElement.querySelector('[data-colhex]'); if (hx) hx.value = t.value; save('prefs'); applyLook(); return; }
+  if (d.colhex) { if (/^#[0-9a-f]{6}$/i.test(t.value)) { S.prefs.col[d.colhex] = t.value; const ci = t.parentElement.querySelector('[data-col]'); if (ci) ci.value = t.value; save('prefs'); applyLook(); } return; }
+  if (d.colr) { S.prefs.col[d.colr] = +t.value; t.parentElement.querySelector('output').textContent = t.value + '%'; save('prefs'); applyLook(); return; }
+  if (d.colhl) { S.prefs.col.hl[d.colhl] = t.value; save('prefs'); applyLook(); return; }
   if (d.g) { const ov = t.closest('.ov'); ov._g[d.g] = +t.value; t.parentElement.querySelector('output').textContent = t.value + (d.g === 'amount' ? ' ' + (ov._g.type === 'minutes' ? 'min' : ov._g.type) : ''); return; }
   if (d.rem && t.type === 'range') { const ov = t.closest('.ov'); ov._r[d.rem] = +t.value; t.parentElement.querySelector('output').textContent = t.value; return; }
   if (d.psize) { penCfg.size = +t.value; return; }
@@ -335,6 +345,9 @@ document.addEventListener('change', e => {
     if (S.view === 'prefs') render(true);
     return;
   }
+  if (t.id === 'mkThm') { S.prefs.appTheme = t.value; Object.assign(S.prefs.col, {tint: null, acc: null, acc2: null, strength: null}); save('prefs'); applyLook(); if (S.view === 'prefs') render(true); return; }
+  if (d.colsel) { S.prefs.col[d.colsel] = t.value; save('prefs'); applyLook(); return; }
+  if ((d.col || d.colr || d.colhex) && S.view === 'prefs' && !R.el) { render(true); return; }
   if (d.set && t.tagName === 'SELECT') { if (d.set.startsWith('x.')) return toast('Saved'); setPath(d.set, t.value); applyLook(); if (R.el) buildReader(); return; }
   if (d.rem && t.type !== 'range') { const ov = t.closest('.ov'); ov._r[d.rem] = t.type === 'checkbox' ? t.checked : t.value; if (d.rem === 'on') ov._draw(); return; }
   if (d.rtime) { t.closest('.ov')._r.times[+d.rtime] = t.value; return; }

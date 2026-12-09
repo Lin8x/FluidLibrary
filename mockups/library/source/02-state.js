@@ -1,7 +1,8 @@
 /* ---------- state ---------- */
 const D = {
   lib: {layout:'shelf', sort:'title', dir:1, group:'category', f:{fmt:[], status:[], rating:0, len:[], moods:[], drm:false, audio:false}, sv:'all', q:'', gs:138},
-  prefs: {anim:{lift:true, open:true, turn:'curl', speed:'normal', hover:true}, followMotion:true, perf:false, eink:false, appTheme:'library', accent:null, hc:false,
+  prefs: {anim:{lift:true, open:true, turn:'curl', speed:'normal', hover:true}, followMotion:true, perf:false, eink:false, appTheme:'library', hc:false, myThemes:[],
+    col:{tint:null, acc:null, acc2:null, strength:null, bg:'glow', side:'match', pureBlack:false, wall:null, wood:'theme', foil:'book', hl:{y:'#ffd400', g:'#50c878', b:'#5aa0ff', p:'#ff6eaa'}, page:'#fbf3e4', pageInk:'#2b2420'},
     textSize:100, density:'comfortable', spine:'cloth', start:'home', sync:'webdav', autoCheck:'daily', channel:'stable', autoDl:false, lockOn:false, lockKind:'pin',
     kids:false, voice:'Ava (natural, offline)', ttsSpeed:1, sound:true, metaSrc:'openlibrary', askReplace:true, dupes:true, autoImport:true, notifyShare:true, lang:'English'},
   r: {layout:'auto', font:'Literata', fs:19, lh:1.6, mx:6, theme:'paper', align:'justify', ps:.9, ls:0, ti:1.4, tap:'sides', vol:true, bionic:false, guide:false, mw:720, bold:false},
@@ -161,28 +162,65 @@ function go(h) { if (location.hash === '#' + h) route(); else location.hash = h;
 function mk() {
   const b = (g, v, l, cur) => `<button data-mk="${g}" data-v="${v}" class="${cur === v ? 'on' : ''}">${l}</button>`;
   $('#mkPlat').innerHTML = [['desktop','Desktop (Linux, Windows)'],['web','Web app'],['tablet','Tablet'],['phone','Phone (Android)']].map(([v, l]) => b('plat', v, l, S.plat)).join('');
-  $('#mkTheme').innerHTML = [['system','System'],['light','Light'],['dark','Dark']].map(([v, l]) => b('theme', v, l, S.theme)).join('');
+  $('#mkTheme').innerHTML = [['system','System'],['light','White'],['dark','Black']].map(([v, l]) => b('theme', v, l, S.theme)).join('') + `<select id="mkThm" aria-label="Color theme">${allThemes().map(t => `<option value="${t.id}" ${S.prefs.appTheme === t.id ? 'selected' : ''}>${esc(t.n)}</option>`).join('')}</select>`;
   $('#mkState').innerHTML = [['normal','Normal'],['empty','Empty library'],['loading','Importing'],['error','Sync error'],['offline','Offline']].map(([v, l]) => b('demo', v, l, S.demo)).join('');
+}
+const WOODS = {oak:['#a87a50','#7d5533'], walnut:['#5b3a24','#3a2416'], maple:['#d9b07a','#b88a52'], cherry:['#9b4a2c','#6e2f1a'], white:['#e9e6e1','#c9c4bc'], black:['#2a2a2c','#141416']};
+const FOILS = {book:null, gold:'#e2c071', silver:'#d9dde3', copper:'#d58a5a', black:'#151515'};
+function lum(hex) { const n = parseInt(hex.slice(1), 16), f = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; return .2126 * f(n >> 16) + .7152 * f(n >> 8 & 255) + .0722 * f(n & 255); }
+const inkOn = hex => lum(hex) > .42 ? '#111' : '#fff';
+const mix = (c, p, base) => `color-mix(in oklab,${c} ${Math.max(0, Math.min(70, p)).toFixed(1)}%,${base})`;
+function allThemes() { return THEMES.concat(S.prefs.myThemes || []); }
+function curTheme() { return allThemes().find(x => x.id === S.prefs.appTheme) || THEMES[0]; }
+function colors() {
+  const t = curTheme(), c = S.prefs.col;
+  const acc = c.acc ? [c.acc, c.acc] : [t.acc, t.accD || t.acc];
+  return {t, tint: c.tint || t.tint, acc, acc2: c.acc2 || t.acc2, k: (c.strength ?? t.k ?? 100) / 100};
+}
+// Builds the full palette for one mode, so previews and the live app share the same maths.
+function themePal(tint, k, mode, acc2, pure) {
+  if (mode === 'light') return {bg: mix(tint, 9 * k, '#fff'), bg2: mix(tint, 17 * k, '#f4f4f6'), bg3: mix(tint, 26 * k, '#e8e9ed'), line: mix(tint, 30 * k, '#e3e4e8'), ink: mix(tint, 20 * Math.min(k, 1), '#111216'), ink2: mix(tint, 32 * Math.min(k, 1), '#5d616b'), g2: mix(acc2, 22 * k, '#fff'), wall: mix(tint, 20 * k, '#f3ede4')};
+  const base = pure ? '#000' : '#0b0c0f';
+  return {bg: mix(tint, 13 * k, base), bg2: mix(tint, 19 * k, pure ? '#0d0d0f' : '#16171b'), bg3: mix(tint, 27 * k, '#202227'), line: mix(tint, 32 * k, '#2a2c32'), ink: mix(tint, 8 * Math.min(k, 1), '#f3f3f5'), ink2: mix(tint, 26 * Math.min(k, 1), '#a2a7b1'), g2: mix(acc2, 24 * k, base), wall: mix(tint, 18 * k, '#14110e')};
 }
 function applyLook() {
   const root = document.documentElement;
+  S.prefs.col = Object.assign(clone(D.prefs.col), S.prefs.col || {}); S.prefs.col.hl = Object.assign(clone(D.prefs.col.hl), S.prefs.col.hl || {});
   if (S.theme === 'system') root.removeAttribute('data-theme'); else root.dataset.theme = S.theme;
   document.body.className = (S.plat === 'phone' ? 'phone' : S.plat === 'tablet' ? 'tablet' : '') + (animOn() ? '' : ' noanim') + (S.prefs.anim.hover ? '' : ' nohover');
-  root.classList.toggle('hc', S.prefs.hc);
-  const t = THEMES.find(x => x.id === S.prefs.appTheme) || THEMES[0];
-  root.style.setProperty('--acc', S.prefs.accent || t.acc);
-  root.style.setProperty('--wall', t.wall ? `light-dark(${t.wall[0]},${t.wall[1]})` : '');
-  if (!t.wall) root.style.removeProperty('--wall');
+  const c = S.prefs.col, {t, tint, acc, acc2, k} = colors();
+  root.classList.toggle('hc', S.prefs.hc || !!t.hc);
+  const L = themePal(tint, t.hc ? 0 : k, 'light', acc2), Dk = themePal(tint, t.hc ? 0 : k, 'dark', acc2, c.pureBlack || t.hc);
+  const set = (n, v) => root.style.setProperty(n, v);
+  ['bg', 'bg2', 'bg3', 'line', 'ink', 'ink2', 'g2'].forEach(n => set('--' + n, `light-dark(${L[n]},${Dk[n]})`));
+  set('--acc', `light-dark(${acc[0]},${acc[1]})`); set('--acc-ink', `light-dark(${inkOn(acc[0])},${inkOn(acc[1])})`);
+  set('--acc2', acc2); set('--tint', tint);
+  set('--wall', c.wall ? c.wall : `light-dark(${L.wall},${Dk.wall})`);
+  const w = WOODS[c.wood === 'theme' ? (t.wood || 'oak') : c.wood] || WOODS.oak; set('--wood', w[0]); set('--wood2', w[1]);
+  if (FOILS[c.foil] || c.foil.startsWith('#')) set('--foil', FOILS[c.foil] || c.foil); else root.style.removeProperty('--foil');
+  root.classList.toggle('foiled', c.foil !== 'book');
+  Object.entries(c.hl).forEach(([kk, v]) => { set('--h' + kk, v); const h = typeof HLC !== 'undefined' && HLC.find(x => x[0] === kk); if (h) h[1] = v; });
+  set('--cpg', c.page); set('--cpk', c.pageInk);
+  root.dataset.bgs = c.bg; root.dataset.side = c.side;
   root.style.fontSize = ''; app().style.zoom = S.prefs.textSize === 100 ? '' : S.prefs.textSize / 100;
 }
+// tint = background color, acc/accD = accent in white and black mode, acc2 = second accent for gradients
 const THEMES = [
-  {id:'library', n:'Library', acc:'#2f5bea', wall:null, sw:['#2f5bea','#efe9e1','#a87a50']},
-  {id:'ink', n:'Ink', acc:'#111827', wall:['#ececec','#121212'], sw:['#111827','#ececec','#555']},
-  {id:'forest', n:'Reading room', acc:'#1f7a55', wall:['#e7eee6','#101612'], sw:['#1f7a55','#e7eee6','#6d4d2f']},
-  {id:'rose', n:'Rose', acc:'#d6336c', wall:['#f6e9ec','#170f12'], sw:['#d6336c','#f6e9ec','#8a5a63']},
-  {id:'sunset', n:'Sunset', acc:'#e8590c', wall:['#f7ebe1','#17110d'], sw:['#e8590c','#f7ebe1','#9a5b32']},
-  {id:'ocean', n:'Harbor', acc:'#0c7bb3', wall:['#e4eef3','#0d1418'], sw:['#0c7bb3','#e4eef3','#4f6b7a']},
-  {id:'violet', n:'Twilight', acc:'#6741d9', wall:['#ece8f6','#110f18'], sw:['#6741d9','#ece8f6','#5e4e86']},
-  {id:'mono', n:'Paper', acc:'#5c5346', wall:['#f3efe6','#14120f'], sw:['#5c5346','#f3efe6','#b8a98f']},
-  {id:'hcblue', n:'High contrast', acc:'#0039d6', wall:['#ffffff','#000000'], sw:['#0039d6','#ffffff','#000']},
+  {id:'library', n:'Library', tint:'#c08a4a', acc:'#2f5bea', accD:'#7096ff', acc2:'#d8a64a', wood:'oak'},
+  {id:'ocean', n:'Harbor', tint:'#1689c9', acc:'#0b6fa8', accD:'#4cbcf2', acc2:'#16c2a3', wood:'white'},
+  {id:'forest', n:'Reading room', tint:'#2e8b5c', acc:'#1b6e4b', accD:'#4fd194', acc2:'#c9a227', wood:'walnut'},
+  {id:'rose', n:'Rose', tint:'#e64d84', acc:'#c9245f', accD:'#ff70a0', acc2:'#ff9a62', wood:'cherry'},
+  {id:'sunset', n:'Sunset', tint:'#f2762b', acc:'#d24e06', accD:'#ff8f45', acc2:'#e64980', wood:'cherry'},
+  {id:'violet', n:'Twilight', tint:'#7b5cf2', acc:'#5d37d6', accD:'#a08bff', acc2:'#e64995', wood:'black'},
+  {id:'lagoon', n:'Lagoon', tint:'#0fb8a6', acc:'#08857a', accD:'#33e0cb', acc2:'#4c6ef5', wood:'maple'},
+  {id:'candy', n:'Candy', tint:'#de58d6', acc:'#b322ad', accD:'#f585ee', acc2:'#4dabf7', wood:'white'},
+  {id:'citrus', n:'Citrus', tint:'#a6c41a', acc:'#4f7d00', accD:'#bce642', acc2:'#f5a300', wood:'maple'},
+  {id:'ember', n:'Ember', tint:'#e23a3a', acc:'#c01f1f', accD:'#ff7070', acc2:'#f59f00', wood:'walnut'},
+  {id:'aurora', n:'Aurora', tint:'#19c493', acc:'#0b9469', accD:'#3ee0b0', acc2:'#8a5cf6', wood:'black'},
+  {id:'sakura', n:'Sakura', tint:'#f08fb2', acc:'#cf3c74', accD:'#ff96bd', acc2:'#9775fa', wood:'maple'},
+  {id:'coffee', n:'Coffee', tint:'#94704f', acc:'#784b27', accD:'#d9a877', acc2:'#e0ad55', wood:'walnut'},
+  {id:'midnight', n:'Midnight', tint:'#3655d9', acc:'#2c45c2', accD:'#7c96ff', acc2:'#1fb6cf', wood:'black'},
+  {id:'mono', n:'Paper', tint:'#8a8070', acc:'#5c5346', accD:'#d3c6ad', acc2:'#a08a6a', wood:'oak', k:70},
+  {id:'ink', n:'Ink', tint:'#64666e', acc:'#14161c', accD:'#eceef2', acc2:'#8a8f99', wood:'black', k:40},
+  {id:'hcblue', n:'High contrast', tint:'#888', acc:'#0039d6', accD:'#86a8ff', acc2:'#0039d6', wood:'black', hc:true},
 ];

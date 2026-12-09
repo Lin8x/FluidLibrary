@@ -12,6 +12,7 @@ const store = {
 };
 const sysReduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const hash = n => { const x = Math.sin(n * 99.13 + 7.7) * 10000; return x - Math.floor(x); };
+function hsl2hex(h, s, l) { h = ((h % 360) + 360) % 360; s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = n => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)))).toString(16).padStart(2, '0'); return '#' + f(0) + f(8) + f(4); }
 const uid = () => Math.random().toString(36).slice(2, 9);
 const fmtMin = m => m >= 60 ? `${Math.floor(m / 60)} h ${Math.round(m % 60)} min` : `${Math.round(m)} min`;
 const app = () => $('#app');
@@ -139,7 +140,8 @@ const CH = [
 /* ---------- state ---------- */
 const D = {
   lib: {layout:'shelf', sort:'title', dir:1, group:'category', f:{fmt:[], status:[], rating:0, len:[], moods:[], drm:false, audio:false}, sv:'all', q:'', gs:138},
-  prefs: {anim:{lift:true, open:true, turn:'curl', speed:'normal', hover:true}, followMotion:true, perf:false, eink:false, appTheme:'library', accent:null, hc:false,
+  prefs: {anim:{lift:true, open:true, turn:'curl', speed:'normal', hover:true}, followMotion:true, perf:false, eink:false, appTheme:'library', hc:false, myThemes:[],
+    col:{tint:null, acc:null, acc2:null, strength:null, bg:'glow', side:'match', pureBlack:false, wall:null, wood:'theme', foil:'book', hl:{y:'#ffd400', g:'#50c878', b:'#5aa0ff', p:'#ff6eaa'}, page:'#fbf3e4', pageInk:'#2b2420'},
     textSize:100, density:'comfortable', spine:'cloth', start:'home', sync:'webdav', autoCheck:'daily', channel:'stable', autoDl:false, lockOn:false, lockKind:'pin',
     kids:false, voice:'Ava (natural, offline)', ttsSpeed:1, sound:true, metaSrc:'openlibrary', askReplace:true, dupes:true, autoImport:true, notifyShare:true, lang:'English'},
   r: {layout:'auto', font:'Literata', fs:19, lh:1.6, mx:6, theme:'paper', align:'justify', ps:.9, ls:0, ti:1.4, tap:'sides', vol:true, bionic:false, guide:false, mw:720, bold:false},
@@ -299,30 +301,67 @@ function go(h) { if (location.hash === '#' + h) route(); else location.hash = h;
 function mk() {
   const b = (g, v, l, cur) => `<button data-mk="${g}" data-v="${v}" class="${cur === v ? 'on' : ''}">${l}</button>`;
   $('#mkPlat').innerHTML = [['desktop','Desktop (Linux, Windows)'],['web','Web app'],['tablet','Tablet'],['phone','Phone (Android)']].map(([v, l]) => b('plat', v, l, S.plat)).join('');
-  $('#mkTheme').innerHTML = [['system','System'],['light','Light'],['dark','Dark']].map(([v, l]) => b('theme', v, l, S.theme)).join('');
+  $('#mkTheme').innerHTML = [['system','System'],['light','White'],['dark','Black']].map(([v, l]) => b('theme', v, l, S.theme)).join('') + `<select id="mkThm" aria-label="Color theme">${allThemes().map(t => `<option value="${t.id}" ${S.prefs.appTheme === t.id ? 'selected' : ''}>${esc(t.n)}</option>`).join('')}</select>`;
   $('#mkState').innerHTML = [['normal','Normal'],['empty','Empty library'],['loading','Importing'],['error','Sync error'],['offline','Offline']].map(([v, l]) => b('demo', v, l, S.demo)).join('');
+}
+const WOODS = {oak:['#a87a50','#7d5533'], walnut:['#5b3a24','#3a2416'], maple:['#d9b07a','#b88a52'], cherry:['#9b4a2c','#6e2f1a'], white:['#e9e6e1','#c9c4bc'], black:['#2a2a2c','#141416']};
+const FOILS = {book:null, gold:'#e2c071', silver:'#d9dde3', copper:'#d58a5a', black:'#151515'};
+function lum(hex) { const n = parseInt(hex.slice(1), 16), f = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; return .2126 * f(n >> 16) + .7152 * f(n >> 8 & 255) + .0722 * f(n & 255); }
+const inkOn = hex => lum(hex) > .42 ? '#111' : '#fff';
+const mix = (c, p, base) => `color-mix(in oklab,${c} ${Math.max(0, Math.min(70, p)).toFixed(1)}%,${base})`;
+function allThemes() { return THEMES.concat(S.prefs.myThemes || []); }
+function curTheme() { return allThemes().find(x => x.id === S.prefs.appTheme) || THEMES[0]; }
+function colors() {
+  const t = curTheme(), c = S.prefs.col;
+  const acc = c.acc ? [c.acc, c.acc] : [t.acc, t.accD || t.acc];
+  return {t, tint: c.tint || t.tint, acc, acc2: c.acc2 || t.acc2, k: (c.strength ?? t.k ?? 100) / 100};
+}
+// Builds the full palette for one mode, so previews and the live app share the same maths.
+function themePal(tint, k, mode, acc2, pure) {
+  if (mode === 'light') return {bg: mix(tint, 9 * k, '#fff'), bg2: mix(tint, 17 * k, '#f4f4f6'), bg3: mix(tint, 26 * k, '#e8e9ed'), line: mix(tint, 30 * k, '#e3e4e8'), ink: mix(tint, 20 * Math.min(k, 1), '#111216'), ink2: mix(tint, 32 * Math.min(k, 1), '#5d616b'), g2: mix(acc2, 22 * k, '#fff'), wall: mix(tint, 20 * k, '#f3ede4')};
+  const base = pure ? '#000' : '#0b0c0f';
+  return {bg: mix(tint, 13 * k, base), bg2: mix(tint, 19 * k, pure ? '#0d0d0f' : '#16171b'), bg3: mix(tint, 27 * k, '#202227'), line: mix(tint, 32 * k, '#2a2c32'), ink: mix(tint, 8 * Math.min(k, 1), '#f3f3f5'), ink2: mix(tint, 26 * Math.min(k, 1), '#a2a7b1'), g2: mix(acc2, 24 * k, base), wall: mix(tint, 18 * k, '#14110e')};
 }
 function applyLook() {
   const root = document.documentElement;
+  S.prefs.col = Object.assign(clone(D.prefs.col), S.prefs.col || {}); S.prefs.col.hl = Object.assign(clone(D.prefs.col.hl), S.prefs.col.hl || {});
   if (S.theme === 'system') root.removeAttribute('data-theme'); else root.dataset.theme = S.theme;
   document.body.className = (S.plat === 'phone' ? 'phone' : S.plat === 'tablet' ? 'tablet' : '') + (animOn() ? '' : ' noanim') + (S.prefs.anim.hover ? '' : ' nohover');
-  root.classList.toggle('hc', S.prefs.hc);
-  const t = THEMES.find(x => x.id === S.prefs.appTheme) || THEMES[0];
-  root.style.setProperty('--acc', S.prefs.accent || t.acc);
-  root.style.setProperty('--wall', t.wall ? `light-dark(${t.wall[0]},${t.wall[1]})` : '');
-  if (!t.wall) root.style.removeProperty('--wall');
+  const c = S.prefs.col, {t, tint, acc, acc2, k} = colors();
+  root.classList.toggle('hc', S.prefs.hc || !!t.hc);
+  const L = themePal(tint, t.hc ? 0 : k, 'light', acc2), Dk = themePal(tint, t.hc ? 0 : k, 'dark', acc2, c.pureBlack || t.hc);
+  const set = (n, v) => root.style.setProperty(n, v);
+  ['bg', 'bg2', 'bg3', 'line', 'ink', 'ink2', 'g2'].forEach(n => set('--' + n, `light-dark(${L[n]},${Dk[n]})`));
+  set('--acc', `light-dark(${acc[0]},${acc[1]})`); set('--acc-ink', `light-dark(${inkOn(acc[0])},${inkOn(acc[1])})`);
+  set('--acc2', acc2); set('--tint', tint);
+  set('--wall', c.wall ? c.wall : `light-dark(${L.wall},${Dk.wall})`);
+  const w = WOODS[c.wood === 'theme' ? (t.wood || 'oak') : c.wood] || WOODS.oak; set('--wood', w[0]); set('--wood2', w[1]);
+  if (FOILS[c.foil] || c.foil.startsWith('#')) set('--foil', FOILS[c.foil] || c.foil); else root.style.removeProperty('--foil');
+  root.classList.toggle('foiled', c.foil !== 'book');
+  Object.entries(c.hl).forEach(([kk, v]) => { set('--h' + kk, v); const h = typeof HLC !== 'undefined' && HLC.find(x => x[0] === kk); if (h) h[1] = v; });
+  set('--cpg', c.page); set('--cpk', c.pageInk);
+  root.dataset.bgs = c.bg; root.dataset.side = c.side;
   root.style.fontSize = ''; app().style.zoom = S.prefs.textSize === 100 ? '' : S.prefs.textSize / 100;
 }
+// tint = background color, acc/accD = accent in white and black mode, acc2 = second accent for gradients
 const THEMES = [
-  {id:'library', n:'Library', acc:'#2f5bea', wall:null, sw:['#2f5bea','#efe9e1','#a87a50']},
-  {id:'ink', n:'Ink', acc:'#111827', wall:['#ececec','#121212'], sw:['#111827','#ececec','#555']},
-  {id:'forest', n:'Reading room', acc:'#1f7a55', wall:['#e7eee6','#101612'], sw:['#1f7a55','#e7eee6','#6d4d2f']},
-  {id:'rose', n:'Rose', acc:'#d6336c', wall:['#f6e9ec','#170f12'], sw:['#d6336c','#f6e9ec','#8a5a63']},
-  {id:'sunset', n:'Sunset', acc:'#e8590c', wall:['#f7ebe1','#17110d'], sw:['#e8590c','#f7ebe1','#9a5b32']},
-  {id:'ocean', n:'Harbor', acc:'#0c7bb3', wall:['#e4eef3','#0d1418'], sw:['#0c7bb3','#e4eef3','#4f6b7a']},
-  {id:'violet', n:'Twilight', acc:'#6741d9', wall:['#ece8f6','#110f18'], sw:['#6741d9','#ece8f6','#5e4e86']},
-  {id:'mono', n:'Paper', acc:'#5c5346', wall:['#f3efe6','#14120f'], sw:['#5c5346','#f3efe6','#b8a98f']},
-  {id:'hcblue', n:'High contrast', acc:'#0039d6', wall:['#ffffff','#000000'], sw:['#0039d6','#ffffff','#000']},
+  {id:'library', n:'Library', tint:'#c08a4a', acc:'#2f5bea', accD:'#7096ff', acc2:'#d8a64a', wood:'oak'},
+  {id:'ocean', n:'Harbor', tint:'#1689c9', acc:'#0b6fa8', accD:'#4cbcf2', acc2:'#16c2a3', wood:'white'},
+  {id:'forest', n:'Reading room', tint:'#2e8b5c', acc:'#1b6e4b', accD:'#4fd194', acc2:'#c9a227', wood:'walnut'},
+  {id:'rose', n:'Rose', tint:'#e64d84', acc:'#c9245f', accD:'#ff70a0', acc2:'#ff9a62', wood:'cherry'},
+  {id:'sunset', n:'Sunset', tint:'#f2762b', acc:'#d24e06', accD:'#ff8f45', acc2:'#e64980', wood:'cherry'},
+  {id:'violet', n:'Twilight', tint:'#7b5cf2', acc:'#5d37d6', accD:'#a08bff', acc2:'#e64995', wood:'black'},
+  {id:'lagoon', n:'Lagoon', tint:'#0fb8a6', acc:'#08857a', accD:'#33e0cb', acc2:'#4c6ef5', wood:'maple'},
+  {id:'candy', n:'Candy', tint:'#de58d6', acc:'#b322ad', accD:'#f585ee', acc2:'#4dabf7', wood:'white'},
+  {id:'citrus', n:'Citrus', tint:'#a6c41a', acc:'#4f7d00', accD:'#bce642', acc2:'#f5a300', wood:'maple'},
+  {id:'ember', n:'Ember', tint:'#e23a3a', acc:'#c01f1f', accD:'#ff7070', acc2:'#f59f00', wood:'walnut'},
+  {id:'aurora', n:'Aurora', tint:'#19c493', acc:'#0b9469', accD:'#3ee0b0', acc2:'#8a5cf6', wood:'black'},
+  {id:'sakura', n:'Sakura', tint:'#f08fb2', acc:'#cf3c74', accD:'#ff96bd', acc2:'#9775fa', wood:'maple'},
+  {id:'coffee', n:'Coffee', tint:'#94704f', acc:'#784b27', accD:'#d9a877', acc2:'#e0ad55', wood:'walnut'},
+  {id:'midnight', n:'Midnight', tint:'#3655d9', acc:'#2c45c2', accD:'#7c96ff', acc2:'#1fb6cf', wood:'black'},
+  {id:'mono', n:'Paper', tint:'#8a8070', acc:'#5c5346', accD:'#d3c6ad', acc2:'#a08a6a', wood:'oak', k:70},
+  {id:'ink', n:'Ink', tint:'#64666e', acc:'#14161c', accD:'#eceef2', acc2:'#8a8f99', wood:'black', k:40},
+  {id:'hcblue', n:'High contrast', tint:'#888', acc:'#0039d6', accD:'#86a8ff', acc2:'#0039d6', wood:'black', hc:true},
 ];
 /* ---------- home ---------- */
 const reading = () => allBooks().filter(b => b.prog > 0 && b.prog < 1).sort((x, y) => (y.last || 0) - (x.last || 0));
@@ -646,7 +685,7 @@ function howShare() {
 }
 /* ---------- reader ---------- */
 const R = {el: null};
-const RTHEMES = [['paper','#fbf8f1','#29251f','Paper'],['white','#fff','#111','White'],['sepia','#f3e7cf','#47361f','Sepia'],['gray','#d9d9d6','#222','Gray'],['dark','#1a1a1c','#dcd7cd','Dark'],['black','#000','#c9c4ba','Black'],['eink','#fff','#000','E-ink']];
+const RTHEMES = [['paper','#fbf8f1','#29251f','Paper'],['white','#fff','#111','White'],['sepia','#f3e7cf','#47361f','Sepia'],['gray','#d9d9d6','#222','Gray'],['dark','#1a1a1c','#dcd7cd','Dark'],['black','#000','#c9c4ba','Black'],['eink','#fff','#000','E-ink'],['app','var(--bg)','var(--ink)','Match app theme'],['custom','var(--cpg)','var(--cpk)','Custom colors']];
 const FONTS = [['Literata','Literata'],['Georgia','Georgia'],['Libre Baskerville','Baskerville'],['Atkinson Hyperlegible','Atkinson (dyslexia-friendly)'],['Inter','Inter (sans)'],['Oswald','Condensed']];
 function textHTML() {
   let si = 0, wi = 0;
@@ -897,7 +936,7 @@ const optSvg = {
 const opt = (name, v, l, cur, icon) => `<button data-opt="${name}" data-v="${v}" class="${String(cur) === String(v) ? 'on' : ''}" aria-pressed="${String(cur) === String(v)}"><svg viewBox="0 0 36 28">${optSvg[icon || v] || ''}</svg>${l}</button>`;
 function panelBody() {
   const r = S.r, comic = R.b.fmt === 'CBZ';
-  if (R.ptab === 'display') return `<h4>Page color</h4><div class="themesw">${RTHEMES.map(([k, bg, fg, n]) => `<button style="background:${bg};color:${fg}" data-rt="${k}" class="${(S.prefs.eink ? 'eink' : r.theme) === k ? 'on' : ''}" aria-label="${n}" title="${n}">Aa</button>`).join('')}</div>
+  if (R.ptab === 'display') return `<h4>Page color</h4><div class="themesw">${RTHEMES.map(([k, bg, fg, n]) => `<button style="background:${bg};color:${fg}" data-rt="${k}" class="${(S.prefs.eink ? 'eink' : r.theme) === k ? 'on' : ''}" aria-label="${n}" title="${n}">Aa</button>`).join('')}</div>${r.theme === 'custom' && !S.prefs.eink ? `<div class="row" style="border:0;padding:8px 0 0"><span class="grow sm">Page and text</span><div class="colors"><input type="color" value="${S.prefs.col.page}" data-col="page" aria-label="Page color"><input type="color" value="${S.prefs.col.pageInk}" data-col="pageInk" aria-label="Text color"></div></div>` : ''}
     <h4>Font</h4><select data-rs="font" aria-label="Font">${FONTS.map(([v, l]) => `<option value="${v}" ${r.font === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
     <div style="display:flex;gap:6px;margin-top:8px"><button class="btn sm" data-fs="-1" aria-label="Smaller text">A−</button><button class="btn sm" data-fs="1" aria-label="Bigger text">A+</button><label class="btn sm ghost"><input type="checkbox" data-rb="bold" ${r.bold ? 'checked' : ''}>Bolder</label></div>
     <h4>Spacing</h4>${slider('fs', 'Text size', 13, 32, 1, 'px')}${slider('lh', 'Line height', 1.2, 2.2, .1)}${slider('mx', 'Margins', 1, 18, 1, '%')}${slider('ps', 'Paragraphs', 0, 2, .1, 'em')}${slider('ti', 'Indent', 0, 3, .2, 'em')}${slider('ls', 'Letter spacing', 0, .12, .01, 'em')}
@@ -1196,14 +1235,37 @@ const group = (title, inner) => `<div class="group">${title ? `<h3>${title}</h3>
 const selRow = (label, path, opts, sub = '') => `<div class="row"><span class="grow">${label}${sub ? `<small>${sub}</small>` : ''}</span><select data-set="${path}">${opts.map(o => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}" ${String(getPath(path)) === String(v) ? 'selected' : ''}>${esc(l)}</option>`; }).join('')}</select></div>`;
 const btnRow = (label, sub, btn, act, cls = '') => `<div class="row"><span class="grow">${label}${sub ? `<small>${sub}</small>` : ''}</span><button class="btn sm ${cls}" data-act="${act}">${btn}</button></div>`;
 const installType = () => ({desktop:'AppImage on Linux (updates itself)', web:'Installed web app (updates in the background)', tablet:'APK from GitHub (updates in the app)', phone:'APK from GitHub (updates in the app)'}[S.plat]);
+const effMode = () => S.theme === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : S.theme;
+function themeCard(t) {
+  const half = mode => {
+    const P = themePal(t.tint, t.hc ? 0 : (t.k ?? 100) / 100, mode, t.acc2, mode === 'dark' && (t.hc || S.prefs.col.pureBlack)), a = mode === 'dark' ? (t.accD || t.acc) : t.acc;
+    const on = S.prefs.appTheme === t.id && effMode() === mode;
+    return `<button data-thm="${t.id}" data-tm="${mode}" class="${on ? 'on' : ''}" style="--pb:${P.bg};--p2:${P.bg2};--pi:${P.ink};--pa:${a};--pg2:${P.g2}" aria-label="${esc(t.n)}, ${mode === 'dark' ? 'black' : 'white'}" aria-pressed="${on}"><i class="ps"></i><i class="pl"></i><i class="pl s"></i><i class="pa"></i></button>`;
+  };
+  const mine = t.id.startsWith('my');
+  return `<div class="tcard ${S.prefs.appTheme === t.id ? 'on' : ''}"><div class="tprev">${half('light')}${half('dark')}</div><span>${esc(t.n)}${mine ? `<button class="tdel" data-delthm="${t.id}" aria-label="Delete ${esc(t.n)}">${ico('x', 14)}</button>` : ''}</span></div>`;
+}
 const SETS = {
   general: () => group('', selRow('Language', 'prefs.lang', ['English'], 'More languages are on the way') + selRow('Open the app to', 'prefs.start', [['home','Home'],['library','Library'],['bookmarks','Bookmarks']]) + sw('x.resume', true, 'Reopen the book I was reading') + sw('x.confirm', true, 'Ask before removing a book')) +
     group('Keyboard', `<p class="sm muted">Press <span class="kbd">Ctrl</span> <span class="kbd">K</span> anywhere to search books, notes and settings.</p><button class="btn sm" data-act="keys">See all shortcuts</button>`),
-  appearance: () => group('Mode', `<div class="row"><span class="grow">Light or dark</span>${seg('mode', [['system','System'],['light','Light'],['dark','Dark']], S.theme)}</div>`) +
-    group('Color theme', `<div class="thm">${THEMES.map(t => `<button data-thm="${t.id}" class="${S.prefs.appTheme === t.id && !S.prefs.accent ? 'on' : ''}"><div class="sw3">${t.sw.map(c => `<i style="background:${c}"></i>`).join('')}</div><span>${t.n}</span></button>`).join('')}</div>
-      <div class="row"><span class="grow">Custom accent<small>Pick any color, or paste a hex code</small></span><div class="colors"><input type="color" value="${S.prefs.accent || THEMES.find(t => t.id === S.prefs.appTheme).acc}" data-accent aria-label="Accent color"><input type="text" value="${S.prefs.accent || ''}" placeholder="#2f5bea" data-accenthex style="width:100px" aria-label="Accent hex"><button class="btn sm ghost" data-act="resetacc">Reset</button></div></div>`) +
+  appearance: () => {
+    const c = S.prefs.col, cur = colors();
+    const hx = v => /^#[0-9a-f]{6}$/i.test(v || '') ? v : '#888888';
+    const colRow = (label, key, def, sub = '') => `<div class="row"><span class="grow">${label}${sub ? `<small>${sub}</small>` : ''}</span><div class="colors"><input type="color" value="${hx(c[key] || def)}" data-col="${key}" aria-label="${label}"><input type="text" value="${c[key] || ''}" placeholder="${def}" data-colhex="${key}" style="width:96px" aria-label="${label} hex code"><button class="btn sm ghost" data-colreset="${key}" ${c[key] ? '' : 'disabled'}>Reset</button></div></div>`;
+    return group('Mode', `<div class="row"><span class="grow">White or black<small>Every theme comes in both</small></span>${seg('mode', [['system','Match system'],['light','White'],['dark','Black']], S.theme)}</div>` + sw('prefs.col.pureBlack', c.pureBlack, 'True black', 'Black mode uses pure #000, which saves battery on OLED phones')) +
+    group('Color theme', `<p class="sm muted" style="margin:10px 0 0">Tap the white or the black side of a theme.</p><div class="thm">${allThemes().map(themeCard).join('')}<button class="tshuffle" data-act="shufflecol">${ico('spark', 22)}<span>Surprise me</span></button></div>`) +
+    group('Make it yours', colRow('Background color', 'tint', cur.t.tint, 'Tints every surface in the app') + colRow('Accent', 'acc', cur.t.acc, 'Buttons, links, progress') + colRow('Second accent', 'acc2', cur.t.acc2, 'Gradients, Wrapped, goal rings') +
+      `<label class="sl" style="grid-template-columns:8em 1fr 54px"><span>Color strength</span><input type="range" min="0" max="200" step="5" value="${Math.round(cur.k * 100)}" data-colr="strength"><output>${Math.round(cur.k * 100)}%</output></label><p class="xs muted" style="margin:-4px 0 8px">0% is plain white or black, 200% is very colorful.</p>
+      <div class="row"><span class="grow">Background</span>${seg('bgs', [['solid','Solid'],['gradient','Gradient'],['glow','Glow']], c.bg)}</div>
+      <div class="row"><span class="grow">Sidebar</span>${seg('sidest', [['match','Match'],['tinted','Tinted'],['accent','Accent']], c.side)}</div>
+      <div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn sm" data-act="shufflecol">${ico('spark', 16)}Shuffle colors</button><button class="btn sm" data-act="savetheme">${ico('plus', 16)}Save as my theme</button><button class="btn sm ghost" data-act="copytheme">Copy theme code</button><button class="btn sm ghost" data-act="resetcol">Reset</button></div>`) +
+    group('Shelf and spines', colRow('Shelf wall', 'wall', '#e9dfd0', 'Behind the books') + `<div class="row"><span class="grow">Shelf wood</span><select data-colsel="wood" style="width:auto">${[['theme','Match theme'],['oak','Oak'],['walnut','Walnut'],['maple','Maple'],['cherry','Cherry'],['white','Painted white'],['black','Painted black']].map(([v, l]) => `<option value="${v}" ${c.wood === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <div class="row"><span class="grow">Spine lettering<small>Foil color for titles on the shelf</small></span><div class="colors"><select data-colsel="foil" style="width:auto">${[['book','Each book\'s own'],['gold','Gold'],['silver','Silver'],['copper','Copper'],['black','Black']].map(([v, l]) => `<option value="${v}" ${c.foil === v ? 'selected' : ''}>${l}</option>`).join('')}${c.foil.startsWith('#') ? `<option value="${c.foil}" selected>Custom</option>` : ''}</select><input type="color" value="${hx(c.foil.startsWith('#') ? c.foil : FOILS[c.foil] || '#e2c071')}" data-col="foil" aria-label="Custom foil color"></div></div>`) +
+    group('Highlight colors', `<div class="row"><span class="grow">Your four highlighters</span><div class="colors">${HLC.map(([kk, , n]) => `<label class="hlpick" title="${n}"><input type="color" value="${c.hl[kk]}" data-colhl="${kk}" aria-label="${n} highlighter"></label>`).join('')}<button class="btn sm ghost" data-act="resethl">Reset</button></div></div>`) +
+    group('Reading page', `<div class="row"><span class="grow">Custom page<small>Used when you pick Custom in the reader</small></span><div class="colors"><span class="pgprev" style="background:var(--cpg);color:var(--cpk)">Aa</span><input type="color" value="${c.page}" data-col="page" aria-label="Page color"><input type="color" value="${c.pageInk}" data-col="pageInk" aria-label="Text color"></div></div>`) +
     group('Library look', `<div class="row"><span class="grow">Spines</span>${seg('spine', [['cloth','Cloth'],['leather','Leather'],['flat','Flat']], S.prefs.spine)}</div>${selRow('Density', 'prefs.density', [['comfortable','Comfortable'],['compact','Compact']])}`) +
-    group('Text', `<label class="sl" style="grid-template-columns:8em 1fr 50px"><span>App text size</span><input type="range" min="85" max="130" step="5" value="${S.prefs.textSize}" data-set="prefs.textSize"><output>${S.prefs.textSize}%</output></label>${sw('prefs.hc', S.prefs.hc, 'High contrast')}`),
+    group('Text', `<label class="sl" style="grid-template-columns:8em 1fr 50px"><span>App text size</span><input type="range" min="85" max="130" step="5" value="${S.prefs.textSize}" data-set="prefs.textSize"><output>${S.prefs.textSize}%</output></label>${sw('prefs.hc', S.prefs.hc, 'High contrast')}`);
+  },
   animations: () => `<div class="banner">${ico('spark')}<div class="grow sm">Turn off any effect you don't want. Performance mode and e-ink mode switch them all off at once.</div><button class="btn sm" data-act="allanimoff">Turn all off</button></div>` +
     group('Book effects', sw('prefs.anim.lift', S.prefs.anim.lift, 'Lift books off the shelf', 'The book slides out and turns to face you') + sw('prefs.anim.open', S.prefs.anim.open, 'Open like a hardcover', 'The book grows to full size and the cover swings open') + sw('prefs.anim.hover', S.prefs.anim.hover, 'Spines rise on hover') +
       `<div class="row"><span class="grow">Page turns</span>${seg('turn', [['curl','Curl'],['slide','Slide'],['vertical','Swipe up'],['fade','Fade'],['none','Instant']], S.prefs.anim.turn)}</div><div class="row"><span class="grow">Speed</span>${seg('tspeed', [['fast','Fast'],['normal','Normal'],['slow','Slow']], S.prefs.anim.speed)}</div>` + sw('prefs.sound', S.prefs.sound, 'Page-turn sound')) +
@@ -1388,6 +1450,8 @@ function segChange(name, v, btn) {
     case 'bmsize': S.draft.size = v; return render(true);
     case 'mode': S.theme = v; store.set('theme', v); applyLook(); mk(); return render(true);
     case 'spine': S.prefs.spine = v; save('prefs'); return render(true);
+    case 'bgs': S.prefs.col.bg = v; save('prefs'); applyLook(); return mark();
+    case 'sidest': S.prefs.col.side = v; save('prefs'); applyLook(); return mark();
     case 'turn': S.prefs.anim.turn = v; save('prefs'); mark(); return;
     case 'tspeed': S.prefs.anim.speed = v; save('prefs'); mark(); return;
     case 'ttsspeed': S.prefs.ttsSpeed = +v; save('prefs'); mark(); if (R.el) updateTTSUI(); return;
@@ -1429,7 +1493,9 @@ document.addEventListener('click', e => {
   if (d.edit) return editSheet(+d.edit);
   if (d.savemeta) { const b = byId(d.savemeta); b.t = $('#e-t').value || b.t; b.a = $('#e-a').value || b.a; b.genre = $('#e-g').value || b.genre; b.blurb = $('#e-bl').value; b.src = 'Written by you'; b.tags = $('#e-tags').value.split(',').map(x => x.trim()).filter(Boolean); const s = $('#e-s').value.trim(); b.series = s ? [s, +$('#e-n').value || 1] : null; closeOv(); render(true); return toast('Details saved. Shared copies carry your edits.'); }
   if (d.sendto) { closeOv(); return toast(`Sent to ${d.sendto}. They'll see it next time they open FluidLibrary.`); }
-  if (d.thm) { S.prefs.appTheme = d.thm; S.prefs.accent = null; S.prefs.hc = d.thm === 'hcblue'; save('prefs'); applyLook(); return render(true); }
+  if (d.thm) { S.prefs.appTheme = d.thm; Object.assign(S.prefs.col, {tint: null, acc: null, acc2: null, strength: null}); if (d.tm) { S.theme = d.tm; store.set('theme', d.tm); } mk(); save('prefs'); applyLook(); return render(true); }
+  if (d.delthm) { S.prefs.myThemes = S.prefs.myThemes.filter(t => t.id !== d.delthm); if (S.prefs.appTheme === d.delthm) S.prefs.appTheme = 'library'; save('prefs'); applyLook(); toast('Theme deleted'); return render(true); }
+  if (d.colreset) { S.prefs.col[d.colreset] = null; save('prefs'); applyLook(); return render(true); }
   if (d.sync) { S.prefs.sync = d.sync; save('prefs'); render(true); return toast(d.sync === 'off' ? 'Sync off. Everything stays on this device.' : 'Sync target changed'); }
   if (d.preset) { S.draft.preset = d.preset; return render(true); }
   if (d.editdesign) { S.draft = clone(design(d.editdesign)); return go('bookmarks-designer'); }
@@ -1562,7 +1628,11 @@ function act(a, t) {
     audiobook: () => toast('Switched to the audiobook at 1:42:10, the same spot. Switch back any time.'),
     recap: () => recapSheet(), pick2: () => toast('Pick any book or a translation for the second pane'),
     wshare: () => toast('Share card ready (simulated)'), wsave: () => toast('In the app this saves an image'),
-    resetacc: () => { S.prefs.accent = null; save('prefs'); applyLook(); render(true); },
+    shufflecol: () => { const h = Math.random() * 360, sp = [150, 40, 200, -50][Math.floor(Math.random() * 4)]; Object.assign(S.prefs.col, {tint: hsl2hex(h, 70, 52), acc: hsl2hex(h + 8, 78, 44), acc2: hsl2hex(h + sp, 80, 56), strength: 100 + Math.round(Math.random() * 6) * 10}); save('prefs'); applyLook(); render(true); toast('New colors. Save them as your own theme if you like them.'); },
+    savetheme: () => { const {t, tint, acc, acc2, k} = colors(); const n = 'My theme ' + ((S.prefs.myThemes || []).length + 1); const id = 'my' + uid(); S.prefs.myThemes = (S.prefs.myThemes || []).concat([{id, n, tint, acc: acc[0], accD: acc[1], acc2, k: Math.round(k * 100), wood: S.prefs.col.wood === 'theme' ? t.wood : S.prefs.col.wood}]); S.prefs.appTheme = id; Object.assign(S.prefs.col, {tint: null, acc: null, acc2: null, strength: null}); save('prefs'); applyLook(); render(true); toast(`Saved as “${n}”. It syncs to your other devices.`); },
+    copytheme: () => { const {tint, acc, acc2, k} = colors(); const code = 'FLT1:' + btoa(JSON.stringify({tint, acc: acc[0], acc2, k: Math.round(k * 100), bg: S.prefs.col.bg, side: S.prefs.col.side})); if (navigator.clipboard) navigator.clipboard.writeText(code).catch(() => {}); toast('Theme code copied. Paste it in Settings › Appearance on any device, or send it to a friend.'); },
+    resetcol: () => { const keep = {hl: S.prefs.col.hl, page: S.prefs.col.page, pageInk: S.prefs.col.pageInk}; S.prefs.col = Object.assign(clone(D.prefs.col), keep); save('prefs'); applyLook(); render(true); toast('Back to the theme\'s own colors'); },
+    resethl: () => { S.prefs.col.hl = clone(D.prefs.col.hl); save('prefs'); applyLook(); render(true); },
     allanimoff: () => { Object.assign(S.prefs.anim, {lift: false, open: false, hover: false, turn: 'none'}); save('prefs'); applyLook(); render(true); toast('All book animations are off'); },
     dldict: () => toast('Downloading in the background'), addfolder: () => toast('Opens your system folder picker'),
     calibre: () => toast('Found a Calibre library: 214 books in 37 series. Importing in the background.'), opds: () => toast('Add a catalog address, like Standard Ebooks'),
@@ -1585,8 +1655,10 @@ document.addEventListener('input', e => {
   if (d.gs !== undefined) { S.lib.gs = +t.value; save('lib'); $$('.grid').forEach(g => g.style.setProperty('--gs', t.value + 'px')); return; }
   if (d.rs) { const k = d.rs; S.r[k] = k === 'font' ? t.value : +t.value; save('r'); const o = t.parentElement.querySelector('output'); if (o) o.textContent = t.value + ({fs: 'px', mx: '%', ps: 'em', ti: 'em', ls: 'em', mw: 'px'}[k] || ''); if (k === 'font') buildReader(); else liveR(); return; }
   if (d.bm) { S.draft[d.bm] = t.value; const p = $('#bmprev'); if (p) p.innerHTML = bmSvg(S.draft); return; }
-  if (d.accent !== undefined) { S.prefs.accent = t.value; save('prefs'); applyLook(); return; }
-  if (d.accenthex !== undefined) { if (/^#[0-9a-f]{6}$/i.test(t.value)) { S.prefs.accent = t.value; save('prefs'); applyLook(); } return; }
+  if (d.col) { S.prefs.col[d.col] = t.value; const hx = t.parentElement.querySelector('[data-colhex]'); if (hx) hx.value = t.value; save('prefs'); applyLook(); return; }
+  if (d.colhex) { if (/^#[0-9a-f]{6}$/i.test(t.value)) { S.prefs.col[d.colhex] = t.value; const ci = t.parentElement.querySelector('[data-col]'); if (ci) ci.value = t.value; save('prefs'); applyLook(); } return; }
+  if (d.colr) { S.prefs.col[d.colr] = +t.value; t.parentElement.querySelector('output').textContent = t.value + '%'; save('prefs'); applyLook(); return; }
+  if (d.colhl) { S.prefs.col.hl[d.colhl] = t.value; save('prefs'); applyLook(); return; }
   if (d.g) { const ov = t.closest('.ov'); ov._g[d.g] = +t.value; t.parentElement.querySelector('output').textContent = t.value + (d.g === 'amount' ? ' ' + (ov._g.type === 'minutes' ? 'min' : ov._g.type) : ''); return; }
   if (d.rem && t.type === 'range') { const ov = t.closest('.ov'); ov._r[d.rem] = +t.value; t.parentElement.querySelector('output').textContent = t.value; return; }
   if (d.psize) { penCfg.size = +t.value; return; }
@@ -1606,6 +1678,9 @@ document.addEventListener('change', e => {
     if (S.view === 'prefs') render(true);
     return;
   }
+  if (t.id === 'mkThm') { S.prefs.appTheme = t.value; Object.assign(S.prefs.col, {tint: null, acc: null, acc2: null, strength: null}); save('prefs'); applyLook(); if (S.view === 'prefs') render(true); return; }
+  if (d.colsel) { S.prefs.col[d.colsel] = t.value; save('prefs'); applyLook(); return; }
+  if ((d.col || d.colr || d.colhex) && S.view === 'prefs' && !R.el) { render(true); return; }
   if (d.set && t.tagName === 'SELECT') { if (d.set.startsWith('x.')) return toast('Saved'); setPath(d.set, t.value); applyLook(); if (R.el) buildReader(); return; }
   if (d.rem && t.type !== 'range') { const ov = t.closest('.ov'); ov._r[d.rem] = t.type === 'checkbox' ? t.checked : t.value; if (d.rem === 'on') ov._draw(); return; }
   if (d.rtime) { t.closest('.ov')._r.times[+d.rtime] = t.value; return; }
