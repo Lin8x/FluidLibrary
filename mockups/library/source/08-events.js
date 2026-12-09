@@ -74,6 +74,11 @@ function recapSheet(q = '') {
   const ans = v => { $('#ans', ov).innerHTML = v ? `<div class="card sm">${/corrin/i.test(v) ? 'Corrin keeps Saltmere\'s city ledger. He knew Wren\'s grandmother and is the first to recognize the lantern (chapter 2).' : /lantern/i.test(v) ? 'The lantern shows roads that are about to exist. Wren\'s grandmother used it once, and it took her forty years to come back (chapter 2).' : 'From what you\'ve read so far: maps in Saltmere go out of date within a week because the streets move with the tide.'}<div class="muted xs" style="margin-top:6px">Simulated answer for the mockup</div></div>` : ''; };
   $('#ask', ov).onkeydown = e => { if (e.key === 'Enter') ans(e.target.value); }; if (q) ans(q);
 }
+function rGlobalSheet() {
+  const ov = sheet('Settings for all books', '<div id="rgl"></div><p class="xs muted" style="margin-top:12px">Fonts, text size, page color and the rest are in <a href="#prefs-reading" data-act="rgoset">Settings › Reading defaults</a>.</p>');
+  ov.classList.add('rglobal'); refreshGlobal();
+}
+function refreshGlobal() { const g = $('#rgl'); if (g) g.innerHTML = readDefaults(); }
 function importSheet() {
   sheet('Add books', `<div class="drop" id="drop" style="text-align:center;margin:10px 0">${ico('dl', 30)}<p style="margin:8px 0"><b>Drop files here</b><br><span class="muted sm">EPUB, PDF, MOBI, AZW3, CBZ, CBR, FB2, DJVU, TXT</span></p><button class="btn pri" data-act="fakepick">${ico('plus', 18)}Choose files</button><p class="xs muted" style="margin:10px 0 0">Mockup: this pretends you picked a book. <label style="color:var(--acc);cursor:pointer;font-weight:600">Pick a real file instead<input type="file" multiple hidden data-files></label></p></div>
     ${btnRow('Watch a folder', 'New files there are added by themselves', 'Pick folder', 'addfolder')}${btnRow('Calibre library', 'Books, tags, series and ratings', 'Connect', 'calibre')}${btnRow('OPDS catalog', 'Browse and download from catalogs like Standard Ebooks', 'Add', 'opds')}${btnRow('Scan an ISBN barcode', 'Log a print book you own', 'Scan', 'isbnscan')}${btnRow('From another device', 'Linked devices sync your library', 'Link', 'linkqr')}`);
@@ -202,7 +207,7 @@ document.addEventListener('click', e => {
   if (d.sendto) { closeOv(); return toast(`Sent to ${d.sendto}. They'll see it next time they open FluidLibrary.`); }
   if (d.thm) { S.prefs.appTheme = d.thm; Object.assign(S.prefs.col, {tint: null, acc: null, acc2: null, strength: null}); if (d.tm) { S.theme = d.tm; store.set('theme', d.tm); } mk(); save('prefs'); applyLook(); return render(true); }
   if (d.delthm) { S.prefs.myThemes = S.prefs.myThemes.filter(t => t.id !== d.delthm); if (S.prefs.appTheme === d.delthm) S.prefs.appTheme = 'library'; save('prefs'); applyLook(); toast('Theme deleted'); return render(true); }
-  if (d.bookr) { delete S.bookR[d.bookr]; store.set('bookR', S.bookR); toast('Back on your defaults'); return render(true); }
+  if (d.bookr) { delete S.bookR[d.bookr]; store.set('bookR', S.bookR); toast('Back on your defaults'); if (R.el) { if (R.b.id == d.bookr) { loadBookR(R.b); buildReader(); } return refreshGlobal(); } return render(true); }
   if (d.colreset) { S.prefs.col[d.colreset] = null; save('prefs'); applyLook(); return render(true); }
   if (d.sync) { S.prefs.sync = d.sync; save('prefs'); render(true); return toast(d.sync === 'off' ? 'Sync off. Everything stays on this device.' : 'Sync target changed'); }
   if (d.preset) { S.draft.preset = d.preset; return render(true); }
@@ -334,8 +339,10 @@ function act(a, t) {
     again: () => { S.fi = (S.fi || 0) + 1; render(true); }, gotit: () => { S.fi = (S.fi || 0) + 1; render(true); toast('Nice. You\'ll see it again in 4 days.'); },
     rdefault: () => { Object.assign(S.rDef, clone(S.r)); store.set('r', S.rDef); delete S.bookR[R.b.id]; store.set('bookR', S.bookR); refreshPanel(); toast('These are now your defaults for every book'); },
     rbookreset: () => { delete S.bookR[R.b.id]; store.set('bookR', S.bookR); S.r = clone(S.rDef); R.cdir = S.r.cdir; R.cmode = S.r.cmode; R.focus = S.r.focus === 'guide' ? 'guide' : null; buildReader(); toast('This book is back on your defaults'); },
-    rsetdef: () => { const id = R.b.id; closeReader(); go('prefs-reading'); },
-    bookrall: () => { S.bookR = {}; store.set('bookR', S.bookR); render(true); toast('Every book now uses your defaults'); },
+    rsetdef: () => rGlobalSheet(),
+    rglobal: () => rGlobalSheet(),
+    rgoset: () => { while ($('#layer > .ov')) closeOv(); if (R.el) closeReader(); go('prefs-reading'); },
+    bookrall: () => { S.bookR = {}; store.set('bookR', S.bookR); toast('Every book now uses your defaults'); if (R.el) { loadBookR(R.b); buildReader(); return refreshGlobal(); } render(true); },
     audiobook: () => toast('Switched to the audiobook at 1:42:10, the same spot. Switch back any time.'),
     recap: () => recapSheet(), pick2: () => toast('Pick any book or a translation for the second pane'),
     wshare: () => toast('Share card ready (simulated)'), wsave: () => toast('In the app this saves an image'),
@@ -385,6 +392,7 @@ document.addEventListener('change', e => {
     if (p.startsWith('draft.')) { S.draft[p.slice(6)] = v; const pv = $('#bmprev'); if (pv) pv.innerHTML = bmSvg(S.draft); return; }
     if (p.startsWith('lib.f.')) { S.lib.f[p.slice(6)] = v; save('lib'); return refreshFilters(); }
     setPath(p, v); applyLook();
+    if (p === 'prefs.forceR') { toast(v ? 'Every book now opens with your defaults' : 'Books use their own settings again'); if (R.el) { loadBookR(R.b); buildReader(); } refreshGlobal(); if (S.view === 'prefs' && !R.el) render(true); return; }
     if (R.el && (p === 'prefs.eink')) { buildReader(); return; }
     if (S.view === 'prefs') render(true);
     return;
@@ -392,6 +400,7 @@ document.addEventListener('change', e => {
   if (t.id === 'mkThm') { S.prefs.appTheme = t.value; Object.assign(S.prefs.col, {tint: null, acc: null, acc2: null, strength: null}); save('prefs'); applyLook(); if (S.view === 'prefs') render(true); return; }
   if (d.colsel) { S.prefs.col[d.colsel] = t.value; save('prefs'); applyLook(); return; }
   if ((d.col || d.colr || d.colhex) && S.view === 'prefs' && !R.el) { render(true); return; }
+  if (d.set && t.tagName === 'SELECT' && d.set.startsWith('rd.')) { setPath(d.set, t.value); if (R.el) { loadBookR(R.b); buildReader(); } toast('Default saved for every book'); return; }
   if (d.set && t.tagName === 'SELECT') { if (d.set.startsWith('x.')) return toast('Saved'); setPath(d.set, t.value); if (d.set.startsWith('prefs.libOpen')) { applyLibOpen(); toast('The library will open like this from now on'); } applyLook(); if (R.el) buildReader(); return; }
   if (d.rem && t.type !== 'range') { const ov = t.closest('.ov'); ov._r[d.rem] = t.type === 'checkbox' ? t.checked : t.value; if (d.rem === 'on') ov._draw(); return; }
   if (d.rtime) { t.closest('.ov')._r.times[+d.rtime] = t.value; return; }

@@ -1,7 +1,7 @@
 /* ---------- state ---------- */
 const D = {
   lib: {layout:'shelf', sort:'title', dir:1, group:'category', f:{fmt:[], status:[], rating:0, len:[], moods:[], drm:false, audio:false}, sv:'all', q:'', gs:138},
-  prefs: {anim:{lift:true, open:true, turn:'curl', speed:'normal', hover:true}, followMotion:true, perf:false, eink:false, appTheme:'library', hc:false, myThemes:[], libOpen:{layout:'last', sv:'all', sort:'last', group:'last'},
+  prefs: {anim:{lift:true, open:true, turn:'curl', speed:'normal', hover:true}, followMotion:true, perf:false, eink:false, appTheme:'library', hc:false, myThemes:[], libOpen:{layout:'last', sv:'all', sort:'last', group:'last'}, forceR:false,
     col:{tint:null, acc:null, acc2:null, strength:null, bg:'glow', side:'match', pureBlack:false, wall:null, wood:'theme', foil:'book', hl:{y:'#ffd400', g:'#50c878', b:'#5aa0ff', p:'#ff6eaa'}, page:'#fbf3e4', pageInk:'#2b2420'},
     textSize:100, density:'comfortable', spine:'cloth', start:'home', sync:'webdav', autoCheck:'daily', channel:'stable', autoDl:false, lockOn:false, lockKind:'pin',
     kids:false, voice:'Ava (natural, offline)', ttsSpeed:1, sound:true, metaSrc:'openlibrary', askReplace:true, dupes:true, autoImport:true, notifyShare:true, lang:'English'},
@@ -41,8 +41,11 @@ const S = {
 // While a book is open, reading settings are saved for that book only (only what differs from the defaults).
 const save = (...keys) => keys.forEach(k => {
   if (k === 'r' && S.rDef && R.el && R.b) { const d = {}; Object.keys(S.r).forEach(x => { if (JSON.stringify(S.r[x]) !== JSON.stringify(S.rDef[x])) d[x] = S.r[x]; }); if (Object.keys(d).length) S.bookR[R.b.id] = d; else delete S.bookR[R.b.id]; store.set('bookR', S.bookR); return; }
+  if (k === 'rd') { store.set('r', S.rDef || S.r); return; }
   store.set(k, S[k]);
 });
+// S.rd is always the defaults for every book, even while a book with its own settings is open.
+Object.defineProperty(S, 'rd', {get: () => S.rDef || S.r});
 const RLABEL = {layout: {auto: 'Auto', single: 'One page', spread: 'Two pages', scroll: 'Scroll'}, focus: {none: 'Normal', guide: 'Line guide', bionic: 'Bionic', rsvp: 'One word at a time', tele: 'One sentence at a time'}};
 function rSummary(o) { const parts = []; if (o.layout) parts.push(RLABEL.layout[o.layout]); if (o.focus && o.focus !== 'none') parts.push(RLABEL.focus[o.focus]); if (o.theme) parts.push((RTHEMES.find(t => t[0] === o.theme) || [, , , o.theme])[3] + ' page'); if (o.fs) parts.push(o.fs + 'px text'); if (o.font) parts.push(o.font); if (o.cdir) parts.push(o.cdir === 'rtl' ? 'Right to left' : o.cdir === 'ltr' ? 'Left to right' : 'Vertical scroll'); const n = Object.keys(o).length - parts.length; if (n > 0) parts.push(n + ' more'); return parts.join(' · '); }
 const design = id => S.designs.find(d => d.id === id) || S.designs[0];
