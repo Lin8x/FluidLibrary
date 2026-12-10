@@ -58,8 +58,22 @@ async function idbPut(store: string, k: string, v: unknown): Promise<void> {
 
 const okName = (n: string) => /^(library\.fll|device\.key|books\/[0-9a-f]{64})$/.test(n);
 
+// Android's IPC can't carry raw bytes, so files go over as base64 there.
+const b64 = {
+  enc(b: Uint8Array): string {
+    let s = "";
+    for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+    return btoa(s);
+  },
+  dec: (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)),
+};
+
 async function tauriLoad(name: string): Promise<Uint8Array | undefined> {
   if (!okName(name)) throw new Error("not allowed");
+  if (isAndroid) {
+    const s = await invoke<string>("load_file_b64", { name });
+    return s ? b64.dec(s) : undefined;
+  }
   const b = await invoke<ArrayBuffer | number[] | null>("load_file", { name });
   if (!b || (b as any).byteLength === 0) return undefined;
   return b instanceof ArrayBuffer ? new Uint8Array(b) : new Uint8Array(b as number[]);
@@ -67,6 +81,7 @@ async function tauriLoad(name: string): Promise<Uint8Array | undefined> {
 async function tauriSave(name: string, data: Uint8Array | undefined): Promise<void> {
   if (!okName(name)) throw new Error("not allowed");
   if (!data) return invoke("delete_file", { name });
+  if (isAndroid) return invoke("save_file_b64", { name, data: b64.enc(data) });
   return invoke("save_file", data, { headers: { "x-name": name } });
 }
 

@@ -39,17 +39,12 @@ fn load_file(app: AppHandle, name: String) -> Result<tauri::ipc::Response, Strin
     }
 }
 
-/// Atomic write (temp file + rename), so a crash mid-save never corrupts the library.
-/// The bytes arrive as the raw request body; the file name is in the `x-name` header.
-#[tauri::command]
-fn save_file(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<(), String> {
-    let name = request.headers().get("x-name").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
-    if !allowed(&name) {
+fn write_atomic(app: &AppHandle, name: &str, b: &[u8]) -> Result<(), String> {
+    if !allowed(name) {
         return Err("not allowed".into());
     }
-    let tauri::ipc::InvokeBody::Raw(b) = request.body() else { return Err("expected raw bytes".into()) };
-    let dir = data_dir(&app)?;
-    let p = dir.join(&name);
+    let dir = data_dir(app)?;
+    let p = dir.join(name);
     let tmp = dir.join(format!("{name}.tmp"));
     {
         use std::io::Write;
@@ -58,6 +53,40 @@ fn save_file(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<(), Str
         f.sync_all().map_err(|e| e.to_string())?;
     }
     std::fs::rename(&tmp, &p).map_err(|e| e.to_string())
+}
+
+/// Atomic write (temp file + rename), so a crash mid-save never corrupts the library.
+/// The bytes arrive as the raw request body; the file name is in the `x-name` header.
+/// (Android's IPC can't carry raw bodies, so it uses `save_file_b64`.)
+#[tauri::command]
+fn save_file(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<(), String> {
+    let name = request.headers().get("x-name").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+    match request.body() {
+        tauri::ipc::InvokeBody::Raw(b) => write_atomic(&app, &name, b),
+        tauri::ipc::InvokeBody::Json(_) => Err("expected raw bytes".into()),
+    }
+}
+
+/// The same, with the bytes as base64 in a JSON argument.
+#[tauri::command]
+fn save_file_b64(app: AppHandle, name: String, data: String) -> Result<(), String> {
+    use base64::Engine;
+    let b = base64::engine::general_purpose::STANDARD.decode(data.as_bytes()).map_err(|_| "invalid base64".to_string())?;
+    write_atomic(&app, &name, &b)
+}
+
+/// Reading as base64, for Android.
+#[tauri::command]
+fn load_file_b64(app: AppHandle, name: String) -> Result<String, String> {
+    use base64::Engine;
+    if !allowed(&name) {
+        return Err("not allowed".into());
+    }
+    match std::fs::read(data_dir(&app)?.join(&name)) {
+        Ok(b) => Ok(base64::engine::general_purpose::STANDARD.encode(b)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
+        Err(e) => Err(e.to_string()),
+    }
 }
 
 #[tauri::command]
@@ -126,6 +155,8 @@ pub fn run() {
     .invoke_handler(tauri::generate_handler![
         load_file,
         save_file,
+        save_file_b64,
+        load_file_b64,
         delete_file,
         http_request,
         update::install_info,

@@ -103,7 +103,7 @@ function sheet(title, body, o = {}) {
   ov.querySelector('.scrim').onclick = () => closeOv(ov);
   ov.querySelector('[data-sclose]').onclick = () => closeOv(ov);
   if (o.back) ov.querySelector('[data-sback]').onclick = () => { closeOv(ov); o.back(); };
-  setTimeout(() => { const f = ov.querySelector('[autofocus]') || ov.querySelector('.body button, .body input, .body select'); f && f.focus({preventScroll: true}); }, 40);
+  setTimeout(() => { if (matchMedia('(pointer: coarse)').matches) return; const f = ov.querySelector('[autofocus]') || ov.querySelector('.body button, .body input, .body select'); f && f.focus({preventScroll: true}); }, 40);
   return ov;
 }
 function closeOv(ov) {

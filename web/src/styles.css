@@ -499,7 +499,7 @@ pre{background:var(--bg2);padding:12px;border-radius:10px;font-size:12px;max-hei
   .top .search{display:none}
   main{padding-bottom:84px}
   .tabs{display:flex;position:absolute;left:0;right:0;bottom:0;background:var(--glass);backdrop-filter:blur(16px);border-top:1px solid var(--line);z-index:30;padding:6px 6px 18px}
-  .tabs a{flex:1;display:grid;justify-items:center;gap:2px;font-size:11px;font-weight:600;color:var(--ink2);padding:4px 0;cursor:pointer}
+  .tabs a{flex:1;display:grid;justify-items:center;gap:2px;font-size:11px;font-weight:600;color:var(--ink2);padding:4px 0;cursor:pointer;text-decoration:none}
   .tabs a.on{color:var(--acc)}
   .hero{grid-template-columns:1fr}
   .cont{padding:16px;gap:14px;min-height:0;align-items:flex-start}
@@ -666,3 +666,5 @@ mark{background:rgba(255,200,0,.5);color:inherit;border-radius:3px}
 .lockcard b{display:block;color:var(--ink);font-size:13.5px}.lockcard small{display:block;font-size:12px}.lockcard .grow{flex:1 1 12em}
 .ocrbar{height:8px;border-radius:8px;background:var(--bg2);overflow:hidden;margin-top:14px}.ocrbar i{display:block;height:100%;background:var(--acc);transition:width .1s}
 .qb.dim{opacity:.5}
+
+.secthead a{text-decoration:none}

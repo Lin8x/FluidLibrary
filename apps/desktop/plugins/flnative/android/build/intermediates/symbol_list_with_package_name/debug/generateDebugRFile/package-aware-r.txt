@@ -1,0 +1,2 @@
+io.github.lin8x.fluidlibrary.flnative
+xml fl_update_paths

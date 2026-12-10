@@ -10,7 +10,10 @@ import android.provider.Settings
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.view.View
 import android.view.WindowManager
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.content.FileProvider
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
@@ -36,6 +39,20 @@ class NativePlugin(private val activity: Activity) : Plugin(activity) {
     private val prefs by lazy { activity.getSharedPreferences("flnative", Context.MODE_PRIVATE) }
 
     // Screenshots stay allowed (people share quotes from what they read); setSecure can still block them.
+
+    // Android 15+ draws apps edge to edge. Keep the app clear of the status bar, the navigation bar,
+    // camera cutouts and the keyboard by padding the content view by those insets.
+    override fun load(webView: android.webkit.WebView) {
+        activity.runOnUiThread {
+            val root = activity.findViewById<View>(android.R.id.content)
+            ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+                val b = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
+                v.setPadding(b.left, b.top, b.right, b.bottom)
+                WindowInsetsCompat.CONSUMED
+            }
+            ViewCompat.requestApplyInsets(root)
+        }
+    }
 
     @Command
     fun setSecure(invoke: Invoke) {
