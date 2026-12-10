@@ -7,7 +7,7 @@
             android:authorities="${applicationId}.fbupdates"
             android:exported="false"
             android:grantUriPermissions="true">
-            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/fb_update_paths" />
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/fl_update_paths" />
         </provider>
     </application>
 </manifest>
