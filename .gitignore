@@ -14,3 +14,5 @@ node_modules/
 !docs/release-key.asc
 .env
 .DS_Store
+/apps/desktop/plugins/flnative/android/build/
+/apps/desktop/plugins/flnative/android/.tauri/
