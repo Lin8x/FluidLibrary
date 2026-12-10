@@ -118,7 +118,6 @@ say "Releasing v$next"
 if [ "$next" != "$VERSION" ]; then
   sed -i.bak "/^\[workspace.package\]/,/^\[/ s/^version = \".*\"/version = \"$next\"/" Cargo.toml
   sed -i.bak "s/\"version\": \"$VERSION\"/\"version\": \"$next\"/" web/package.json
-  sed -i.bak "s/MARKETING_VERSION: \".*\"/MARKETING_VERSION: \"$next\"/" apps/ios/project.yml
   find . -maxdepth 4 -name '*.bak' -not -path './node_modules/*' -delete
   cargo update -w --offline >/dev/null 2>&1 || cargo update -w >/dev/null
   (cd web && pnpm install --lockfile-only >/dev/null)
