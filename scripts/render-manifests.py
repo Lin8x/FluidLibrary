@@ -16,7 +16,6 @@ TEMPLATES = [
     "packaging/snap/snapcraft.yaml",
     "packaging/aur/fluidlibrary-bin/PKGBUILD",
     "packaging/rpm/fluidlibrary.spec",
-    "packaging/homebrew/fluidlibrary.rb",
     "packaging/winget/Lin8x.FluidLibrary.yaml",
     "packaging/winget/Lin8x.FluidLibrary.installer.yaml",
     "packaging/winget/Lin8x.FluidLibrary.locale.en-US.yaml",
