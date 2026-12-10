@@ -551,7 +551,7 @@ views.book = id => {
     body: `<div class="bk">
     <div><div class="cvbox">${cover(b)}</div>
       <div class="acts"><button class="btn pri lg" data-read="${b.id}">${ico('book', 18)}${b.prog > 0 && b.prog < 1 ? 'Continue' : b.prog === 1 ? 'Read again' : 'Start reading'}</button>${b.audio ? `<button class="btn lg" data-listen="${b.id}" aria-label="Listen">${ico('head', 18)}<span class="hide-sm">Listen</span></button>` : ''}</div>
-      <div class="acts" style="margin-top:8px"><button class="btn sm ghost" data-share="${b.id}">${ico('share', 16)}Share</button><button class="btn sm ghost" data-edit="${b.id}">${ico('edit', 16)}Edit details</button><button class="btn sm ghost" data-act="bookdesign" data-id="${b.id}">${ico('bm', 16)}Bookmark style</button></div></div>
+      <div class="acts" style="margin-top:8px"><button class="btn sm ghost" data-share="${b.id}">${ico('share', 16)}Share</button><button class="btn sm ghost" data-edit="${b.id}">${ico('edit', 16)}Edit details</button><button class="btn sm ghost" data-act="bookdesign" data-id="${b.id}">${ico('bm', 16)}Bookmark style</button><button class="btn sm ghost ${b.fav ? 'favon' : ''}" data-act="fav" data-id="${b.id}" aria-pressed="${!!b.fav}">${b.fav ? `<svg class="i" viewBox="0 0 24 24" width="16" height="16" style="fill:currentColor">${P.star}</svg>Remove from favorites` : `${ico('star', 16)}Add to favorites`}</button></div></div>
     <div>
       <div class="head">${b.series ? `<a class="pill acc" href="#series" style="text-decoration:none">${esc(b.series[0])} · book ${b.series[1]} of ${ser.length}</a>` : `<span class="pill">${esc(b.genre)}</span>`}
       <h1 style="margin-top:10px">${esc(b.t)}</h1><div class="by">by <a data-author="${esc(b.a)}">${esc(b.a)}</a></div>
@@ -653,7 +653,7 @@ function editSheet(id) {
     <div style="display:grid;grid-template-columns:1fr 90px;gap:10px"><label class="fld"><span>Series</span><input type="text" id="e-s" value="${esc(b.series ? b.series[0] : '')}" placeholder="Not in a series"></label><label class="fld"><span>Number</span><input type="number" id="e-n" value="${b.series ? b.series[1] : ''}"></label></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><label class="fld"><span>Publisher</span><input type="text" value="${esc(b.pub)}"></label><label class="fld"><span>Year</span><input type="number" value="${b.year}"></label></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><label class="fld"><span>ISBN</span><input type="text" value="${b.isbn}"></label><label class="fld"><span>Language</span><input type="text" value="${b.lang}"></label></div>
-    <label class="fld"><span>Category</span><input type="text" id="e-g" value="${esc(b.genre)}"></label>
+    <label class="fld"><span>Category</span>${catSelect('id="e-g"', b.genre)}</label>
     <label class="fld"><span>Tags, separated by commas</span><input type="text" id="e-tags" value="${esc(b.tags.join(', '))}"></label>
     <label class="fld"><span>Blurb</span><textarea id="e-bl" rows="6">${esc(b.blurb)}</textarea></label>
     <div class="row" style="border:0">${ico('globe')}<span class="grow">Fill in blanks from Open Library<small>You'll see every change first. Anything you wrote stays unless you tick it.</small></span><button class="btn sm" data-act="fetchmeta" data-id="${b.id}">Look up</button></div></div>`,
@@ -810,10 +810,11 @@ function buildReader() {
       <button class="ib" data-r="search" aria-label="Search in book">${ico('search')}</button><button class="ib" data-r="bm" aria-label="${marked ? 'Remove bookmark' : 'Bookmark this page'}" aria-pressed="${marked}" style="${marked ? 'color:var(--acc)' : ''}">${marked ? `<svg class="i" viewBox="0 0 24 24" style="fill:currentColor">${P.bm}</svg>` : ico('bm')}</button><button class="ib" data-r="more" aria-label="More">${ico('more')}</button></div>
     <div class="rbody" id="rbody">${bodyHTML()}</div>
     <div class="rbot">${R.tts ? playerHTML() : ''}<div class="scrub"><span id="rpg">${comic ? 'Page ' + (R.cpage + 1) + ' of 24' : isOrig() ? 'Page ' + ((R.opage || 0) + 1) + ' of ' + origPages().length + ' · original' : ''}</span><input type="range" id="rscrub" min="0" max="100" value="0" aria-label="Position in book"><span id="rleft"></span></div>
-      <div class="qs">${[['display','Display','aa'],['mode','Read mode','layers'],['listen','Listen','head'],['notes','Notes','notes'],['pen','Pen','pen'],['full','Focus','expand']].map(([k, l, i]) => `<button class="qb ${(k === 'pen' && R.pen) || (R.panel && R.ptab === k) ? 'on' : ''} ${k === 'listen' && !hasText(b) ? 'dim' : ''}" data-q="${k}" aria-label="${l}">${ico(i, 20)}${l}</button>`).join('')}</div></div>
+      <div class="qs">${[['display','Display','aa'],['mode','Read mode','layers'],['listen','Listen','head'],['sounds','Sounds','sound'],['notes','Notes','notes'],['pen','Pen','pen'],['full','Focus','expand']].map(([k, l, i]) => `<button class="qb ${(k === 'pen' && R.pen) || (R.panel && R.ptab === k) ? 'on' : ''} ${k === 'listen' && !hasText(b) ? 'dim' : ''}" data-q="${k}" aria-label="${l}">${ico(i, 20)}${l}</button>`).join('')}</div></div>
     ${R.panel ? panelHTML() : ''}`;
   if (!comic && !R.side && !isOrig()) requestAnimationFrame(() => { layoutPages(); applyHl(); });
   if (!comic && R.side) setupSide();
+  setTimeout(() => { if (R.el) { bmTicks(); sndBadge(); } }, 120);
   requestAnimationFrame(() => drawInk());
   bindReader();
 }
@@ -1093,7 +1094,7 @@ function inkPages() {
 
 /* panel */
 function panelHTML() {
-  const tabs = [['display','Display'],['mode','Read mode'],['listen','Listen'],['notes','Notes']];
+  const tabs = [['display','Display'],['mode','Read mode'],['listen','Listen'],['sounds','Sounds'],['notes','Notes']];
   return `<aside class="rpanel" aria-label="Reading options"><header><h2>${tabs.find(t => t[0] === R.ptab)[1]}</h2><button class="ib" data-q="close" aria-label="Close panel">${ico('x')}</button></header>
     <div class="ptabs">${tabs.map(([k, l]) => `<button class="chip ${R.ptab === k ? 'on' : ''}" data-ptab="${k}">${l}</button>`).join('')}</div><div class="body" id="pbody">${panelBody()}</div></aside>`;
 }
@@ -1118,7 +1119,7 @@ function panelBody() {
     <h4>Zoom</h4>${seg('ozoom', [[1,'100%'],[1.25,'125%'],[1.5,'150%'],[2,'200%']], R.ozoom, true)}
     ${sw('r.oinv', !!S.r.oinv, 'Night pages', 'Inverts the page colors for reading in the dark')}
     ${hasText(R.b) ? '<p class="muted xs">Fonts, text size and spacing apply in Reflowed text.</p>' : noText('Changing fonts and text size')}`;
-  if (R.ptab === 'display') return gbar + viewSeg() + `<h4>Page color</h4><div class="themesw">${RTHEMES.map(([k, bg, fg, n]) => `<button style="background:${bg};color:${fg}" data-rt="${k}" class="${(S.prefs.eink ? 'eink' : r.theme) === k ? 'on' : ''}" aria-label="${n}" title="${n}">Aa</button>`).join('')}</div>${r.theme === 'custom' && !S.prefs.eink ? `<div class="row" style="border:0;padding:8px 0 0"><span class="grow sm">Page and text</span><div class="colors"><input type="color" value="${S.prefs.col.page}" data-col="page" aria-label="Page color"><input type="color" value="${S.prefs.col.pageInk}" data-col="pageInk" aria-label="Text color"></div></div>` : ''}
+  if (R.ptab === 'display') return gbar + viewSeg() + (R.b.fmt === 'PDF' && R.view !== 'orig' ? reflowHTML('book') : '') + `<h4>Page color</h4><div class="themesw">${RTHEMES.map(([k, bg, fg, n]) => `<button style="background:${bg};color:${fg}" data-rt="${k}" class="${(S.prefs.eink ? 'eink' : r.theme) === k ? 'on' : ''}" aria-label="${n}" title="${n}">Aa</button>`).join('')}</div>${r.theme === 'custom' && !S.prefs.eink ? `<div class="row" style="border:0;padding:8px 0 0"><span class="grow sm">Page and text</span><div class="colors"><input type="color" value="${S.prefs.col.page}" data-col="page" aria-label="Page color"><input type="color" value="${S.prefs.col.pageInk}" data-col="pageInk" aria-label="Text color"></div></div>` : ''}
     <h4>Font</h4><select data-rs="font" aria-label="Font">${FONTS.map(([v, l]) => `<option value="${v}" ${r.font === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
     <div style="display:flex;gap:6px;margin-top:8px"><button class="btn sm" data-fs="-1" aria-label="Smaller text">A−</button><button class="btn sm" data-fs="1" aria-label="Bigger text">A+</button><label class="btn sm ghost"><input type="checkbox" data-rb="bold" ${r.bold ? 'checked' : ''}>Bolder</label></div>
     <h4>Spacing</h4>${slider('fs', 'Text size', 13, 32, 1, 'px')}${slider('lh', 'Line height', 1.2, 2.2, .1)}${slider('mx', 'Margins', 1, 18, 1, '%')}${slider('ps', 'Paragraphs', 0, 2, .1, 'em')}${slider('ti', 'Indent', 0, 3, .2, 'em')}${slider('ls', 'Letter spacing', 0, .12, .01, 'em')}
@@ -1143,12 +1144,13 @@ function panelBody() {
   }
   if (R.ptab === 'listen' && !hasText(R.b)) return noText('Listening');
   if (R.ptab === 'listen' && isOrig()) return `<div class="lockcard">${ico('head', 20)}<span class="grow"><b>Listening reads the text version</b><small>Switch to Reflowed text to follow along word by word.</small></span><button class="btn sm pri" data-act="totext">Switch</button></div>`;
+  if (R.ptab === 'sounds') return soundsHTML();
   if (R.ptab === 'listen') {
     const t = R.tts;
     return `<div class="card" style="text-align:center;margin-top:6px"><div class="big" style="font-size:22px">${t && t.on ? 'Reading aloud' : t ? 'Paused' : 'Ready to read aloud'}</div><p class="muted sm">${t ? 'The marked sentence on the page is ' + (t.on ? 'being read now' : 'where it picks up') : 'Chapter 2 · starts at the top of this page'}</p>
       <div style="display:flex;justify-content:center;gap:8px"><button class="ib" data-tts="back" aria-label="Previous sentence">${ico('undo')}</button><button class="btn pri lg" data-tts="toggle">${ico(t && t.on ? 'pause' : 'play', 18)}${t && t.on ? 'Pause' : 'Play'}</button><button class="ib" data-tts="fwd" aria-label="Next sentence">${ico('redo')}</button></div></div>
       <h4>Speed</h4>${seg('ttsspeed', [[.75,'0.75×'],[1,'1×'],[1.25,'1.25×'],[1.5,'1.5×'],[2,'2×']], S.prefs.ttsSpeed, true)}
-      <h4>Voice</h4><select data-voice aria-label="Voice">${['Ava (natural, offline)','Theo (natural, offline)','Mira (natural, offline)','System voice'].map(v => `<option ${S.prefs.voice === v ? 'selected' : ''}>${v}</option>`).join('')}</select>
+      <h4>Voice</h4><div class="row" style="padding:6px 0"><span class="grow">${esc(voiceName())}<small>Built in · natural · works offline</small></span><button class="btn sm" data-act4="voices">Voices</button></div>
       <h4>Sleep timer</h4>${seg('sleep', [[0,'Off'],[15,'15 min'],[30,'30 min'],['ch','End of chapter']], t ? t.sleep || 0 : 0, true)}
       ${sw('x.follow', true, 'Highlight words as they are read', 'Turns pages for you')}
       <h4>Audiobook</h4>${R.b.audio ? `<div class="row"><span class="grow">The Lantern Cartographer (audiobook)<small>Paired · 11 h 20 min · synced to this page</small></span><button class="btn sm" data-act="audiobook">Switch</button></div>` : `<div class="row"><span class="grow">No audiobook paired<small>Add an M4B or MP3 folder and FluidLibrary lines it up with the text</small></span><button class="btn sm ghost">Pair</button></div>`}`;
@@ -1254,6 +1256,7 @@ function tele() {
 
 /* toc + search */
 function tocSheet() {
+  if (S.bms.some(m => m.book === R.b.id)) setTimeout(() => { const h = $('#layer > .ov:last-child header h2'); if (h) h.insertAdjacentHTML('afterend', `<button class="btn sm" data-act4="bms" style="margin-left:auto;margin-right:8px">${ico('bm', 16)}Bookmarks</button>`); }, 0);
   const chs = ['Chapter One: The Bell Tower', 'Chapter Two: The Moving Streets', 'Chapter Three: The Ledger of Low Water', 'Chapter Four: Brine and Vellum', 'Chapter Five: The Low Archive', 'Chapter Six: Forty Years', 'Chapter Seven: The Turning Tide'];
   sheet('Contents', chs.map((c, i) => `<button class="row" style="width:100%;text-align:left" data-ch="${i}"><span class="grow">${c}<small>${i < 1 ? 'Read' : i === 1 ? 'You are here · 6 min left' : (i * 9 + 14) + ' min'}</small></span>${i === 1 ? '<span class="pill acc">Now</span>' : ''}</button>`).join(''));
 }
@@ -1579,6 +1582,7 @@ function brFilter() {
 const readDefaults = () => group('How every book opens', `<p class="sm muted" style="margin:8px 0 2px">Your defaults. Any book can have its own: change it while reading and it stays with that book.</p>` + selRow('Layout', 'rd.layout', [['auto','Auto (two pages if wide)'],['single','One page'],['spread','Two pages'],['scroll','Scroll']]) + selRow('Read mode', 'rd.focus', [['none','Normal'],['guide','Line guide'],['bionic','Bionic (bold word starts)'],['rsvp','One word at a time'],['tele','One sentence at a time']]) + selRow('Comics and manga', 'rd.cdir', [['rtl','Right to left (manga)'],['ltr','Left to right'],['webtoon','Vertical scroll (webtoon)']]) + selRow('Comic pages', 'rd.cmode', [['page','Whole page'],['width','Fit width'],['panel','Panel by panel']]) + selRow('Page turn', 'prefs.anim.turn', [['curl','Page curl'],['slide','Slide'],['vertical','Swipe up'],['fade','Fade'],['none','Instant']]) + sw('prefs.forceR', S.prefs.forceR, 'Use these for every book', 'Overrides each book\'s own settings. They are kept, so turning this off brings them back.')) +
     bookRGroup();
 const SETS = {
+  sources: () => sourcesPage(),
   bookr: () => {
     const L = bookRList();
     return `<div class="brtools"><label class="search">${ico('search', 18)}<input id="brq" type="search" placeholder="Search title, author or setting" aria-label="Search books with their own settings" value="${esc(S.brQ || '')}"></label>${seg('brf', [['all','All'],['book','Books'],['comic','Comics']], S.brF || 'all')}<select data-brsort aria-label="Sort">${[['title','Title A–Z'],['author','Author'],['most','Most changes']].map(([v, l]) => `<option value="${v}" ${(S.brSort || 'title') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
@@ -1614,16 +1618,17 @@ const SETS = {
     group('Reminders', `<div class="row"><span class="grow">${esc(nextReminder())}<small>${S.rem.on ? {fixed:'At set times', random:'At random times', smart:'When you usually read'}[S.rem.mode] : 'Off'}</small></span><button class="btn sm" data-act="reminders">Change</button></div>`) +
     group('Other notifications', sw('x.nstreak', true, 'Streak at risk') + sw('prefs.notifyShare', S.prefs.notifyShare, 'Someone shares a book with me') + sw('x.nsync', true, 'Sync or backup problems') + sw('x.nprice', true, 'Wishlist price drops') + sw('x.nupd', true, 'App updates')),
   reading: () => readDefaults() +
+    group('PDFs', reflowHTML('all')) +
     group('Text and page', selRow('Font', 'r.font', FONTS) + `<label class="sl" style="grid-template-columns:8em 1fr 50px"><span>Text size</span><input type="range" min="13" max="32" value="${S.r.fs}" data-set="r.fs"><output>${S.r.fs}px</output></label>` + selRow('Page color', 'r.theme', RTHEMES.map(t => [t[0], t[3]]))) +
     group('Turning pages', `<p class="sm muted" style="margin:8px 0 2px">Works the same in books, PDFs, comics and manga.</p>` + selRow('Tap to turn', 'rd.tap', [['sides','Tap the sides'],['next','Tap anywhere for next'],['off','Off']]) + selRow('Tap area', 'rd.tz', [['s','Small (edges)'],['m','Medium'],['l','Large']]) + sw('rd.swipe', S.rd.swipe, 'Swipe to turn pages') + selRow('Arrow buttons', 'rd.arrows', [['always','Always show'],['pen','Only while using the pen'],['never','Never']]) + sw('r.vol', S.r.vol, 'Volume keys turn pages', 'Android') + sw('x.keepon', true, 'Keep the screen on while reading') + `<p class="sm muted">Animation settings are in <a href="#prefs-animations">Animations</a>.</p>`) +
     group('While reading', selRow('Show progress as', 'x.progas', ['Pages and time left', 'Percent', 'Time left in chapter']) + sw('x.tapdef', false, 'Tap a word to define it', 'Off: long-press or double-click instead') + sw('x.hyph', true, 'Hyphenate long words')),
-  listening: () => group('Read aloud', selRow('Voice', 'prefs.voice', ['Ava (natural, offline)', 'Theo (natural, offline)', 'Mira (natural, offline)', 'System voice']) + `<div class="row"><span class="grow">Speed</span>${seg('ttsspeed', [[.75,'0.75×'],[1,'1×'],[1.25,'1.25×'],[1.5,'1.5×'],[2,'2×']], S.prefs.ttsSpeed)}</div>` + sw('x.follow', true, 'Highlight words as they are read') + sw('x.bg', true, 'Keep playing with the screen off')) +
+  listening: () => group('Read aloud', `<div class="row"><span class="grow">Voice<small>${esc(voiceName())} · built in, natural, offline on every device</small></span><button class="btn sm" data-act4="voices">Voices</button></div>` + `<div class="row"><span class="grow">Speed</span>${seg('ttsspeed', [[.75,'0.75×'],[1,'1×'],[1.25,'1.25×'],[1.5,'1.5×'],[2,'2×']], S.prefs.ttsSpeed)}</div>` + sw('x.follow', true, 'Highlight words as they are read') + sw('x.bg', true, 'Keep playing with the screen off')) +
     group('Audiobooks', `<div class="row"><span class="grow">Audiobook folder<small>~/Audiobooks · 2 paired</small></span><button class="btn sm ghost">Change</button></div>` + sw('x.autopair', true, 'Pair audiobooks with books automatically', 'Matched by title and author, then synced sentence by sentence')),
   dictionaries: () => group('Installed', `${[['English pocket dictionary','4 MB',true],['English to Spanish','9 MB',true],['Full English dictionary','38 MB',false],['English to French','11 MB',false],['Japanese to English (for manga)','26 MB',false]].map(([n, s, on]) => `<div class="row"><span class="grow">${n}<small>${on ? 'Installed · ' : ''}${s} · works offline</small></span>${on ? '<button class="btn sm ghost">Remove</button>' : '<button class="btn sm" data-act="dldict">Download</button>'}</div>`).join('')}`) + group('Translation', selRow('Translate into', 'x.tl', ['Spanish', 'French', 'German', 'Japanese'])),
   library: () => group('When the library opens', selRow('View', 'prefs.libOpen.layout', [['last','The one I used last'],['shelf','Shelf'],['grid','Grid'],['list','List']]) + selRow('Shelf', 'prefs.libOpen.sv', [['last','The one I used last']].concat(SVIEWS)) + selRow('Sort by', 'prefs.libOpen.sort', [['last','The one I used last']].concat(SORTS)) + selRow('Group by', 'prefs.libOpen.group', [['last','The one I used last']].concat(GROUPS)) + `<p class="xs muted" style="margin:4px 0 12px">You can still switch any of these in the library. This is only where it starts.</p>`) +
     group('Watched folders', `${['~/Books', '~/Downloads'].map(f => `<div class="devrow"><span class="ic">${ico('folder')}</span><span style="flex:1"><b>${f}</b><br><span class="muted sm">New books are added automatically</span></span><button class="ib" aria-label="Remove folder">${ico('trash', 18)}</button></div>`).join('')}<div class="row"><button class="btn sm" data-act="addfolder">${ico('plus', 16)}Add a folder</button></div>` + sw('prefs.autoImport', S.prefs.autoImport, 'Import new books automatically')) +
     group('Other sources', btnRow('Calibre library', 'Brings in books, tags, series and ratings', 'Connect', 'calibre') + `<div class="row"><span class="grow">OPDS catalogs<small>Project Gutenberg · Standard Ebooks</small></span><button class="btn sm ghost" data-act="opds">Add catalog</button></div>` + btnRow('Scan an ISBN barcode', 'Log print books you own', 'Scan', 'isbnscan')) +
-    group('Details and covers', `<div class="row"><span class="grow">Look up missing details on</span>${seg('meta', [['openlibrary','Open Library'],['google','Google Books']], S.prefs.metaSrc)}</div>` + sw('prefs.askReplace', true, 'Ask before replacing anything I wrote', 'Always on', true) + sw('prefs.dupes', S.prefs.dupes, 'Find duplicate books', 'Same book in two formats stays as one, with both files')) +
+    group('Details and covers', `<div class="row"><span class="grow">Metadata sources<small>${S.prefs.srcOn.length} turned on · ${SRC.length + (S.prefs.customSrc || []).length} available: libraries, stores, comics, academic and more</small></span><button class="btn sm" data-go="prefs-sources">Manage${ico('chevr', 16)}</button></div>` + `<div class="row"><span class="grow">Categories<small>${allCats().length} categories</small></span><button class="btn sm ghost" data-act4="cats">Edit</button></div>` + sw('prefs.askReplace', true, 'Ask before replacing anything I wrote', 'Always on', true) + sw('prefs.dupes', S.prefs.dupes, 'Find duplicate books', 'Same book in two formats stays as one, with both files')) +
     group('Wishlist', sw('x.prices', true, 'Track prices', 'Checks the stores you pick once a day') + `<div class="row"><span class="grow">Library app</span><select><option>Libby</option><option>Hoopla</option><option>None</option></select></div>`),
   sharing: () => `<div class="banner">${ico('users')}<div class="grow sm">Send a book to a friend with your notes, highlights and bookmark design. Only DRM-free books go in full.</div><button class="btn sm" data-act="howshare">How it works</button></div>` +
     group('Friends', friends.map(f => `<div class="devrow"><span class="ic">${ico('user')}</span><span style="flex:1"><b>${esc(f.n)}</b><br><span class="muted sm">${esc(f.d)}</span></span><button class="btn sm ghost">Remove</button></div>`).join('') + `<div class="row"><button class="btn sm" data-act="addfriend">${ico('plus', 16)}Add a friend</button></div>`) +
@@ -1653,10 +1658,11 @@ views.prefs = sec => {
   const q = (S.setQ || '').toLowerCase();
   const items = SECT.filter(s => s.length === 1 || !q || s[1].toLowerCase().includes(q) || SETS[s[0]]().toLowerCase().replace(/<[^>]+>/g, ' ').includes(q));
   const cur = sec || (phone() ? null : 'general');
-  const nav = `<nav class="setnav" aria-label="Settings sections"><label class="search">${ico('search', 18)}<input id="setq" type="search" placeholder="Search settings" value="${esc(S.setQ || '')}" aria-label="Search settings"></label>${items.map(s => s.length === 1 ? `<h5>${s[0]}</h5>` : `<button data-go="prefs-${s[0]}" class="${cur === s[0] || (cur === 'bookr' && s[0] === 'reading') ? 'on' : ''}">${ico(s[2], 19)}${s[1]}</button>`).join('')}</nav>`;
-  const st = cur === 'bookr' ? ['bookr', 'Books with their own settings', 'book'] : SECT.find(s => s[0] === cur);
-  return {title: phone() && st ? (cur === 'bookr' ? 'Per-book settings' : st[1]) : 'Settings', back: phone() && sec ? (sec === 'bookr' ? 'prefs-reading' : 'prefs') : null, search: false, after: cur === 'bookr' ? brFilter : null,
-    body: `<div class="set ${sec ? 'sub' : ''}">${nav}<div class="setbody">${st ? `${cur === 'bookr' ? `<button class="btn sm ghost hide-sm brback" data-go="prefs-reading">${ico('chevl', 16)}Reading defaults</button>` : ''}<h2 class="hide-sm">${st[1]}</h2>${SETS[cur]()}` : ''}</div></div>`};
+  const SUBP = {bookr: ['bookr', 'Books with their own settings', 'book', 'reading', 'Reading defaults', 'Per-book settings'], sources: ['sources', 'Metadata sources', 'globe', 'library', 'Library & import', 'Sources']};
+  const nav = `<nav class="setnav" aria-label="Settings sections"><label class="search">${ico('search', 18)}<input id="setq" type="search" placeholder="Search settings" value="${esc(S.setQ || '')}" aria-label="Search settings"></label>${items.map(s => s.length === 1 ? `<h5>${s[0]}</h5>` : `<button data-go="prefs-${s[0]}" class="${cur === s[0] || (SUBP[cur] && s[0] === SUBP[cur][3]) ? 'on' : ''}">${ico(s[2], 19)}${s[1]}</button>`).join('')}</nav>`;
+  const st = SUBP[cur] || SECT.find(s => s[0] === cur);
+  return {title: phone() && st ? (SUBP[cur] ? SUBP[cur][5] : st[1]) : 'Settings', back: phone() && sec ? (SUBP[sec] ? 'prefs-' + SUBP[sec][3] : 'prefs') : null, search: false, after: cur === 'bookr' ? brFilter : cur === 'sources' ? srcFilter : null,
+    body: `<div class="set ${sec ? 'sub' : ''}">${nav}<div class="setbody">${st ? `${SUBP[cur] ? `<button class="btn sm ghost hide-sm brback" data-go="prefs-${SUBP[cur][3]}">${ico('chevl', 16)}${SUBP[cur][4]}</button>` : ''}<h2 class="hide-sm">${st[1]}</h2>${SETS[cur]()}` : ''}</div></div>`};
 };
 function pinSheet() {
   let v = '';
@@ -1827,7 +1833,7 @@ function reviewImport(prev, smp) {
     $('#impb', ov).innerHTML = `<div class="imprev"><div class="ic">${cover(b)}${b._hiCover ? '<span class="pill hi">HD cover</span>' : ''}</div><div class="grow" style="display:grid;gap:8px">
       <label class="fl"><span>Title ${srcTag('t')}</span><input type="text" value="${esc(b.t)}" data-imp="t"></label><label class="fl"><span>Author ${srcTag('a')}</span><input type="text" value="${esc(b.a)}" data-imp="a"></label>
       <div class="pills">${b.series ? `<span class="pill">${esc(b.series[0])} #${b.series[1]}</span>` : ''}<span class="pill">${b.fmt}</span><span class="pill">${b.pages} pages</span><span class="pill">${b.year}</span><span class="pill" style="color:var(--ok)">${ico('check', 14)}No DRM</span></div></div></div>
-      <div class="metacard ${online ? 'ok' : ''}">${ico('globe', 20)}<span class="grow"><b>${b._checked ? 'Checked on ' + META_SRC[b._checked] : 'Details from the file, plus a quick ISBN match'}</b><small>${b._checked ? 'You picked which details to use. Look again any time.' : 'Search online to fill gaps, fix a wrong title or get a better cover. You pick what changes.'}</small></span><button class="btn sm ${b._checked ? 'ghost' : 'pri'}" data-impmeta>${ico('search', 16)}${b._checked ? 'Search again' : 'Check online'}</button></div>
+      <div class="metacard ${online ? 'ok' : ''}">${ico('globe', 20)}<span class="grow"><b>${b._checked ? 'Checked on ' + (b._checked === 'isbn' ? 'ISBN lookup' : srcById(b._checked).n) : 'Details from the file, plus a quick ISBN match'}</b><small>${b._checked ? 'You picked which details to use. Look again any time.' : 'Search online to fill gaps, fix a wrong title or get a better cover. You pick what changes.'}</small></span><button class="btn sm ${b._checked ? 'ghost' : 'pri'}" data-impmeta>${ico('search', 16)}${b._checked ? 'Search again' : 'Check online'}</button></div>
       <label class="fl"><span>Description ${srcTag('blurb')}</span><textarea rows="4" data-imp="blurb">${esc(b.blurb)}</textarea></label>
       <details class="impmore"><summary>More details <small class="muted">series, publisher, year, ISBN, language, tags</small></summary>
         <div class="impgrid">
@@ -1840,7 +1846,7 @@ function reviewImport(prev, smp) {
           <label class="fl"><span>Language</span><select data-imp="lang">${LANGS.map(l => `<option ${l === b.lang ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
           <label class="fl full"><span>Tags <small class="muted">separate with commas</small></span><input type="text" value="${esc(b.tags.filter(t => t !== 'new').join(', '))}" data-imp="tagstr"></label>
         </div></details>
-      <div class="row"><span class="grow">Category</span><select data-imp="genre" style="width:auto">${[...new Set(books.map(x => x.genre).concat(b.genre))].map(g => `<option ${g === b.genre ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select></div>
+      <div class="row"><span class="grow">Category</span>${catSelect('data-imp="genre" style="width:auto"', b.genre)}</div>
       <div class="row"><span class="grow">Put it on</span><select data-imp="status" style="width:auto">${[['unread','Not started'],['reading','Currently reading'],['wish','Wishlist'],['finished','Finished']].map(([v, l]) => `<option value="${v}" ${b._status === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <p class="xs muted">The file is copied into your library folder and stays on this device. A search only sends the title, author or ISBN.</p>`;
   };
@@ -1852,7 +1858,7 @@ function reviewImport(prev, smp) {
     sync(); const v = b._status;
     if (v === 'reading') b.prog = .01; if (v === 'finished') { b.prog = 1; b.last = new Date(); } if (v === 'wish') b.wish = true;
     b.tags = [b.genre.toLowerCase(), 'new', ...b.tags.filter(t => t !== 'new' && t !== b.genre.toLowerCase())];
-    b.src = b._checked ? 'From the book file, checked on ' + META_SRC[b._checked] : 'From the book file';
+    b.src = b._checked ? 'From the book file, checked on ' + (b._checked === 'isbn' ? 'ISBN lookup' : srcById(b._checked).n) : 'From the book file';
     S.imported.push(b); if (S.demo === 'empty') S.demo = 'normal'; mk(); closeOv(ov);
     if (btn.dataset.impadd === 'read') { goThen('book-' + id, () => openReader(b)); toast(`“${b.t}” added. Enjoy!`); }
     else { go('book-' + id); toast(`“${b.t}” added to your library`, 'Show on shelf', () => { S.lib.layout = 'shelf'; S.lib.sv = 'all'; go('library'); }); }
@@ -1860,8 +1866,10 @@ function reviewImport(prev, smp) {
 }
 // Online lookup (simulated): search a source, pick the right match, then tick which details to use.
 function metaSearch(b, done) {
-  let src = S.prefs.metaSrc || 'openlibrary', q = b.t + ' ' + b.a, pick = null;
+  let src = S.prefs.srcOn[0] || 'open-library', q = b.t + ' ' + b.a, pick = null;
   const ov = sheet('Find details online', '<div id="msb"></div>', {center: true});
+  // While a match is open, the close button goes back to the results instead of closing everything.
+  ov.querySelector('[data-sclose]').onclick = () => { if (pick) { pick = null; search(); } else closeOv(ov); };
   ov.classList.add('metaov');
   const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = c => Math.max(0, Math.min(255, Math.round(c * k))); return '#' + [n >> 16, n >> 8 & 255, n & 255].map(f).map(x => x.toString(16).padStart(2, '0')).join(''); };
   const extra = {openlibrary: ' Includes a map of the harbor city and a short afterword from the author.', google: ' A story about maps, memory and the places we choose to stay.', isbn: ''};
@@ -1874,17 +1882,17 @@ function metaSearch(b, done) {
       Object.assign({}, best, {t: b.t + ': A Companion', a: b._realA || b.a, pub: 'Fan Atlas Press', year: b.year + 2, pages: 96, blurb: 'Notes, maps and essays about ' + b.t + '.', isbn: '979-8-' + (300000 + b.id) + '-11-2', c: ['#3d4354', '#646c82', '#ffffff'], hi: false, score: 42, why: 'Only the title is close'})];
   };
   const resHTML = () => `<div class="brtools"><label class="search">${ico('search', 18)}<input id="mq" type="search" value="${esc(src === 'isbn' ? b.isbn : q)}" aria-label="${src === 'isbn' ? 'ISBN' : 'Title and author'}" placeholder="${src === 'isbn' ? 'ISBN' : 'Title and author'}"></label><button class="btn sm" data-mgo>Search</button></div>
-    <div class="seg wide" role="group" aria-label="Where to look">${Object.entries(META_SRC).map(([k, l]) => `<button type="button" data-msrc="${k}" class="${src === k ? 'on' : ''}" aria-pressed="${src === k}">${l}</button>`).join('')}</div>
-    <div id="mres"><div class="msearching"><span class="spin"></span>Searching ${META_SRC[src]}…</div></div>
+    <div class="views" style="padding:8px 0" role="group" aria-label="Where to look">${[['isbn','By ISBN']].concat(S.prefs.srcOn.slice(0, 5).map(id => [id, srcById(id).n])).map(([k, l]) => `<button type="button" data-msrc="${k}" class="chip ${src === k ? 'on' : ''}" aria-pressed="${src === k}">${esc(l)}</button>`).join('')}<a class="chip" href="#prefs-sources" data-sclose4x>${ico('sliders', 14)}Sources</a></div>
+    <div id="mres"><div class="msearching"><span class="spin"></span>Searching ${esc(src === 'isbn' ? 'by ISBN' : srcById(src).n)}…</div></div>
     <p class="xs muted" style="margin-top:12px">Only what's in the search box is sent. Change the default source in Settings › Library &amp; import.</p>`;
-  const list = () => { const L = cands(); $('#mres', ov).innerHTML = `<p class="sm muted" style="margin:10px 0 6px">${L.length} result${L.length > 1 ? 's' : ''} on ${META_SRC[src]}</p>` + L.map((c, i) => `<button class="mcand" data-mpick="${i}">${cover(Object.assign({}, b, {t: c.t, a: c.a, c: c.c}), 'xs')}<span class="grow"><b>${esc(c.t)}</b><small>${esc(c.a)} · ${esc(c.pub)} · ${c.year} · ${c.pages} pages</small><small>${esc(c.why)}</small></span><span class="mscore ${c.score > 90 ? 'hi' : c.score > 70 ? 'mid' : ''}">${i === 0 ? 'Best match' : c.score + '% match'}</span></button>`).join(''); };
+  const list = () => { const L = cands(); $('#mres', ov).innerHTML = `<p class="sm muted" style="margin:10px 0 6px">${L.length} result${L.length > 1 ? 's' : ''} on ${(src === 'isbn' ? 'ISBN lookup' : srcById(src).n)}</p>` + L.map((c, i) => `<button class="mcand" data-mpick="${i}">${cover(Object.assign({}, b, {t: c.t, a: c.a, c: c.c}), 'xs')}<span class="grow"><b>${esc(c.t)}</b><small>${esc(c.a)} · ${esc(c.pub)} · ${c.year} · ${c.pages} pages</small><small>${esc(c.why)}</small></span><span class="mscore ${c.score > 90 ? 'hi' : c.score > 70 ? 'mid' : ''}">${i === 0 ? 'Best match' : c.score + '% match'}</span></button>`).join(''); };
   const search = () => { $('#msb', ov).innerHTML = resHTML(); setTimeout(() => ov.isConnected && $('#mres', ov) && list(), animOn() ? 650 : 150); };
   const FIELDS = [['t', 'Title'], ['a', 'Author'], ['series', 'Series'], ['c', 'Cover'], ['blurb', 'Description'], ['pub', 'Publisher'], ['year', 'Year'], ['pages', 'Pages'], ['isbn', 'ISBN'], ['lang', 'Language'], ['tags', 'Subjects']];
   const show = (k, v) => k === 'series' ? (v ? v[0] + ' #' + v[1] : 'None') : k === 'c' ? '' : k === 'tags' ? v.join(', ') : k === 'blurb' ? (String(v).length > 90 ? '…' + String(v).slice(-90) : v) : String(v);
   const compare = c => {
     pick = c;
     $('#msb', ov).innerHTML = `<button class="btn sm ghost" data-mback>${ico('chevl', 16)}Back to results</button>
-      <p class="sm muted" style="margin:10px 0 4px">Tick what to use from ${META_SRC[src]}. Anything you typed yourself starts unticked.</p>
+      <p class="sm muted" style="margin:10px 0 4px">Tick what to use from ${(src === 'isbn' ? 'ISBN lookup' : srcById(src).n)}. Anything you typed yourself starts unticked.</p>
       <div class="mcmp">${FIELDS.map(([k, l]) => {
         const now = k === 'c' ? null : b[k], nw = c[k], same = k === 'c' ? !c.hi : JSON.stringify(now) === JSON.stringify(nw), mine = b._src[k] === 'you';
         return `<label class="row mrow ${same ? 'same' : ''}"><input type="checkbox" data-mf="${k}" ${same || mine ? '' : 'checked'} ${same ? 'disabled' : ''}><span class="grow"><b>${l}</b>${mine ? ' <span class="pill warn">You typed this</span>' : ''}${same ? '<small>Same as now</small>' : k === 'c' ? `<span class="mcov">${cover(b, 'xs')}${ico('chevr', 16)}${cover(Object.assign({}, b, {c: c.c}), 'xs')}<small>Higher resolution cover, 1600 × 2400</small></span>` : `<small class="mnow">Now: ${esc(show(k, now))}</small><small class="mnew">New: ${esc(show(k, nw))}</small>`}</span></label>`;
@@ -1896,13 +1904,13 @@ function metaSearch(b, done) {
     if (t.closest('[data-msrc]')) { src = t.closest('[data-msrc]').dataset.msrc; return search(); }
     if (t.closest('[data-mgo]')) { const v = $('#mq', ov).value.trim(); if (src === 'isbn') b.isbn = v || b.isbn; else q = v || q; return search(); }
     if (t.closest('[data-mpick]')) return compare(cands()[+t.closest('[data-mpick]').dataset.mpick]);
-    if (t.closest('[data-mback]')) return search();
+    if (t.closest('[data-mback]')) { pick = null; return search(); }
     if (t.closest('[data-mnone]')) { closeOv(ov); b._checked = src; done(); return toast('Kept your details'); }
     if (t.closest('[data-mapply]')) {
       const ks = $$('[data-mf]', ov).filter(x => x.checked).map(x => x.dataset.mf);
-      ks.forEach(k => { if (k === 'c') { b.c = pick.c; b._hiCover = true; } else b[k] = Array.isArray(pick[k]) ? pick[k].slice() : pick[k]; b._src[k] = META_SRC[src]; });
+      ks.forEach(k => { if (k === 'c') { b.c = pick.c; b._hiCover = true; } else b[k] = Array.isArray(pick[k]) ? pick[k].slice() : pick[k]; b._src[k] = (src === 'isbn' ? 'ISBN lookup' : srcById(src).n); });
       b._checked = src; closeOv(ov); done();
-      toast(ks.length ? `Updated ${ks.length} detail${ks.length > 1 ? 's' : ''} from ${META_SRC[src]}` : 'Nothing changed');
+      toast(ks.length ? `Updated ${ks.length} detail${ks.length > 1 ? 's' : ''} from ${(src === 'isbn' ? 'ISBN lookup' : srcById(src).n)}` : 'Nothing changed');
     }
   });
   ov.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'mq') { e.preventDefault(); $('[data-mgo]', ov).click(); } });
@@ -1937,6 +1945,8 @@ function segChange(name, v, btn) {
     case 'tspeed': S.prefs.anim.speed = v; save('prefs'); mark(); return;
     case 'ttsspeed': S.prefs.ttsSpeed = +v; save('prefs'); mark(); if (R.el) updateTTSUI(); return;
     case 'meta': S.prefs.metaSrc = v; save('prefs'); return mark();
+    case 'slook': S.prefs.srcLook = v; save('prefs'); return mark();
+    case 'sndtimer': R.snd.timer = v; return mark();
     case 'channel': S.prefs.channel = v; save('prefs'); toast(v === 'beta' ? 'You\'ll get beta updates (GitHub pre-releases)' : 'Back on the stable channel'); return mark();
     case 'lockkind': S.prefs.lockKind = v; save('prefs'); return render(true);
     case 'ralign': S.r.align = v; save('r'); return rr();
@@ -2015,7 +2025,7 @@ function readerClick(t, d, e) {
     if (r === 'toc') { tocSheet(); return true; }
     if (r === 'search') { if (!hasText(R.b)) { const o = sheet('Search in this book', noText('Search'), {center: true}); return true; } searchSheet(); return true; }
     if (r === 'bm') { const ex = S.bms.find(m => m.book === R.b.id && m.page === R.page); if (ex) { S.bms = S.bms.filter(m => m !== ex); save('bms'); toast('Bookmark removed'); } else { const m = {id: uid(), book: R.b.id, page: R.page, where: R.b.fmt === 'CBZ' ? `Page ${R.cpage + 1}` : `Chapter 2 · page ${R.page + 1} of ${R.pages}`, note: '', design: S.defDesign, at: 'Today'}; S.bms.push(m); save('bms'); toast(`Bookmarked page ${R.page + 1}`, 'Add a note', () => prompt2(m)); } posUI(R.pages > 1 ? R.page / (R.pages - 1) : 0); refreshPanel(); return true; }
-    if (r === 'more') { menu(t, mItems([['details','Book details','info'],['share','Share','share'],['side','Side by side','layers'],['recap','Recap so far','spark'],['eink','E-ink mode','sun'],['shortcuts','Keyboard shortcuts','key']]), v => { if (v === 'details') { const id = R.b.id; closeReader(true); go('book-' + id); } if (v === 'share') shareSheet(R.b.id); if (v === 'side') { if (R.side) { R.side = null; buildReader(); } else sidePicker(); } if (v === 'recap') recapSheet(); if (v === 'eink') { S.prefs.eink = !S.prefs.eink; save('prefs'); buildReader(); } if (v === 'shortcuts') keysSheet(); }); return true; }
+    if (r === 'more') { menu(t, mItems([['bms','Bookmarks','bm'],['about','About this book','info'],['details','Book page','book'],['share','Share','share'],['side','Side by side','layers'],['recap','Recap so far','spark'],['eink','E-ink mode','sun'],['shortcuts','Keyboard shortcuts','key']]), v => { if (v === 'bms') bmSheet(); if (v === 'about') aboutSheet(); if (v === 'details') { const id = R.b.id; closeReader(true); go('book-' + id); } if (v === 'share') shareSheet(R.b.id); if (v === 'side') { if (R.side) { R.side = null; buildReader(); } else sidePicker(); } if (v === 'recap') recapSheet(); if (v === 'eink') { S.prefs.eink = !S.prefs.eink; save('prefs'); buildReader(); } if (v === 'shortcuts') keysSheet(); }); return true; }
     if (r === 'prev' || r === 'next') { if (t.classList.contains('tapnav')) { if (S.r.tap === 'off') return true; if (S.r.tap === 'next') { turn(1); return true; } } turn(r === 'next' ? 1 : -1); return true; }
     if (r === 'cl' || r === 'cr') { const rtl = R.cdir === 'rtl'; turn((r === 'cr') !== rtl ? 1 : -1); return true; }
   }
@@ -2095,6 +2105,7 @@ function act(a, t) {
   const id = t.dataset.id ? +t.dataset.id : null;
   const A = {
     palette, goal: goalSheet, reminders: remSheet, wrapped, howshare: howShare, import: importSheet, fakepick: fakePick, filters: filtersSheet, keys: keysSheet,
+    fav: () => { const b = byId(id); b.fav = !b.fav; render(true); toast(b.fav ? 'Added to favorites' : 'Removed from favorites'); },
     acceptshare: () => toast('“Paper Moths” added with Juno\'s notes', 'Open', () => go('book-12')),
     retry: () => { S.demo = 'normal'; mk(); render(); toast('Synced. 3 changes sent, 1 received.'); },
     cancelimport: () => { S.demo = 'normal'; mk(); render(); toast('Import stopped. 4 books were added.'); },
@@ -2248,7 +2259,179 @@ document.addEventListener('drop', e => { const d = e.target.closest && e.target.
 let rzT; addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (R.el && $('#flow', R.el)) { R.anchor = anchorWord(); layoutPages(); } else if (R.el) drawInk(); }, 120); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && R.autoH) { /* auto-scroll pauses itself while hidden */ } });
 
-/* ---------- mockup strip + start ---------- */
+/* ---------- round 4: sources, voices, sounds, smart reflow, categories, bookmarks ---------- */
+
+/* categories: pick from a list, or make a new one */
+const BASE_CATS = ['Fantasy', 'Science fiction', 'Mystery', 'Thriller', 'Romance', 'Literary', 'Historical', 'Horror', 'Nonfiction', 'Biography', 'History', 'Science', 'Self-help', 'Cooking', 'Poetry', 'Kids', 'Young adult', 'Comics', 'Manga', 'Reference', 'Uncategorized'];
+const allCats = () => [...new Set(BASE_CATS.concat(S.prefs.cats || [], books.map(b => b.genre)))].sort((a, b) => a === 'Uncategorized' ? 1 : b === 'Uncategorized' ? -1 : a.localeCompare(b));
+const catSelect = (attrs, cur) => `<select ${attrs} data-catsel>${allCats().map(c => `<option ${c === cur ? 'selected' : ''}>${esc(c)}</option>`).join('')}<option value="__new">New category…</option></select>`;
+document.addEventListener('change', e => {
+  const t = e.target; if (!t.matches || !t.matches('[data-catsel]') || t.value !== '__new') return;
+  const prev = [...t.options].find(o => o.defaultSelected); t.value = prev ? prev.value : 'Uncategorized';
+  const ov = sheet('New category', `<label class="fld"><span>Name</span><input type="text" id="ncat" autofocus maxlength="40" placeholder="Like Cozy mysteries"></label><p class="muted xs">It's added to the list for every book. Manage categories in Settings › Library.</p>`, {center: true, foot: '<button class="btn pri" data-ncat>Add</button>'});
+  ov.querySelector('[data-ncat]').onclick = () => { const v = $('#ncat', ov).value.trim(); if (!v) return; S.prefs.cats = [...new Set((S.prefs.cats || []).concat(v))]; save('prefs'); t.insertAdjacentHTML('afterbegin', `<option>${esc(v)}</option>`); t.value = v; closeOv(ov); toast(`Category “${v}” added`); };
+});
+
+/* metadata sources: a catalog of 100+, with your order on top */
+const SRC_KINDS = [['general','General'],['library','Libraries'],['store','Stores'],['comics','Comics & manga'],['academic','Academic'],['free','Free ebooks'],['audio','Audiobooks'],['genre','Genre databases'],['custom','Custom']];
+const SRC = [];
+const addSrc = (kind, list, extra = {}) => list.forEach(x => { const [n, region, gives, key] = Array.isArray(x) ? x : [x]; SRC.push(Object.assign({id: n.toLowerCase().replace(/[^a-z0-9]+/g, '-'), n, kind, region: region || 'Worldwide', gives: gives || 'dcs', key: !!key}, extra)); });
+addSrc('general', [['Open Library','Worldwide','dcsi'],['Google Books','Worldwide','dcsi',true],['Internet Archive','Worldwide','dc'],['Wikidata','Worldwide','ds'],['BookBrainz','Worldwide','ds'],['Hardcover','Worldwide','dcs',true],['LibraryThing','Worldwide','dsc',true],['ISBNdb','Worldwide','dci',true],['WorldCat','Worldwide','di',true],['Goodreads (via your export)','Worldwide','ds']]);
+addSrc('library', [['Library of Congress','United States','di'],['British Library','United Kingdom','di'],['Deutsche Nationalbibliothek','Germany','dsi'],['Bibliothèque nationale de France','France','di'],['National Diet Library','Japan','di'],['Library and Archives Canada','Canada','di'],['Trove (National Library of Australia)','Australia','di',true],['Biblioteca Nacional de España','Spain','di'],['KB National Library','Netherlands','di'],['Royal Danish Library','Denmark','di'],['LIBRIS','Sweden','di'],['Oria / BIBSYS','Norway','di'],['Finna','Finland','dic'],['SBN OPAC','Italy','di'],['National Library of New Zealand','New Zealand','di'],['National Library of Poland','Poland','di'],['National Library of the Czech Republic','Czechia','di'],['Swiss National Library','Switzerland','di'],['Austrian National Library','Austria','di'],['Russian State Library','Russia','di'],['National Library of China','China','di'],['National Library of Korea','South Korea','di'],['National Library of Israel','Israel','di'],['K10plus (GBV)','Germany','di'],['SUDOC','France','di'],['HathiTrust','United States','di'],['Europeana','Europe','dc'],['National Library of Ireland','Ireland','di'],['National Library of Scotland','United Kingdom','di'],['Biblioteca Nacional de Portugal','Portugal','di'],['National Library of Brazil','Brazil','di'],['National Library of Mexico','Mexico','di'],['National Library of India','India','di'],['National Library of South Africa','South Africa','di']]);
+addSrc('store', [['Amazon.com','United States','dcs'],['Amazon.co.uk','United Kingdom','dcs'],['Amazon.de','Germany','dcs'],['Amazon.fr','France','dcs'],['Amazon.co.jp','Japan','dcs'],['Amazon.ca','Canada','dcs'],['Amazon.it','Italy','dcs'],['Amazon.es','Spain','dcs'],['Amazon.in','India','dcs'],['Amazon.com.au','Australia','dcs'],['Amazon.com.br','Brazil','dcs'],['Amazon.com.mx','Mexico','dcs'],['Amazon.nl','Netherlands','dcs'],['Apple Books','Worldwide','dc'],['Kobo','Worldwide','dcs'],['Barnes & Noble','United States','dc'],['Bookshop.org','United States','dc'],['Waterstones','United Kingdom','dc'],['Foyles','United Kingdom','dc'],['Indigo','Canada','dc'],['Booktopia','Australia','dc'],['Dymocks','Australia','dc'],['Thalia','Germany','dc'],['Hugendubel','Germany','dc'],['Weltbild','Germany','dc'],['Fnac','France','dc'],['Casa del Libro','Spain','dc'],['IBS.it','Italy','dc'],['Bol.com','Netherlands','dc'],['Saxo','Denmark','dc'],['Adlibris','Sweden','dc'],['Bokus','Sweden','dc'],['Douban','China','dcs'],['Dangdang','China','dc'],['Kinokuniya','Japan','dc'],['Rakuten Books','Japan','dc'],['Yes24','South Korea','dc'],['Aladin','South Korea','dc'],['Kyobo','South Korea','dc'],['Litres','Russia','dc'],['Estante Virtual','Brazil','dc'],['Gandhi','Mexico','dc'],['Takealot','South Africa','dc']]);
+addSrc('comics', [['Comic Vine','Worldwide','dcs',true],['Grand Comics Database','Worldwide','ds'],['League of Comic Geeks','Worldwide','dcs'],['MangaDex','Worldwide','dcs'],['AniList','Worldwide','dcs'],['MyAnimeList','Worldwide','dcs'],['Kitsu','Worldwide','dcs'],['MangaUpdates','Worldwide','ds'],['Metron','Worldwide','dcs',true]]);
+addSrc('academic', [['Crossref','Worldwide','d'],['OpenAlex','Worldwide','d'],['Semantic Scholar','Worldwide','d'],['DataCite','Worldwide','d'],['PubMed','Worldwide','d'],['arXiv','Worldwide','d'],['DOAB','Worldwide','dc'],['OAPEN','Worldwide','dc'],['Zenodo','Worldwide','d'],['Springer Nature','Worldwide','dc',true]]);
+addSrc('free', [['Project Gutenberg','Worldwide','dc'],['Standard Ebooks','Worldwide','dcs'],['Wikisource','Worldwide','d'],['Feedbooks','Worldwide','dc'],['Smashwords','Worldwide','dc'],['ManyBooks','Worldwide','dc'],['Global Grey','Worldwide','dc']]);
+addSrc('audio', [['Audible','Worldwide','dcs'],['Libro.fm','Worldwide','dc'],['LibriVox','Worldwide','d']]);
+addSrc('genre', [['ISFDB (science fiction and fantasy)','Worldwide','dsc'],['FantLab','Russia','dsc'],['noosfere','France','dsc'],['FictionDB','Worldwide','ds'],['Biblionet','Greece','dc'],['Fantastic Fiction','Worldwide','ds'],['Romance.io','Worldwide','ds']]);
+const GIVES = {d: 'Details', c: 'Covers', s: 'Series', i: 'ISBN lookup'};
+const srcById = id => SRC.concat(S.prefs.customSrc || []).find(s => s.id === id);
+if (!S.prefs.srcOn) S.prefs.srcOn = ['open-library', 'google-books', 'wikidata', 'internet-archive', 'mangadex', 'project-gutenberg'];
+if (!S.prefs.srcKeys) S.prefs.srcKeys = {};
+const srcState = s => s.id === 'google-books' && !S.prefs.srcKeys[s.id] ? ['warn', 'Busy: Google limits lookups without your own key (HTTP 429). Add a free API key.'] : s.key && !S.prefs.srcKeys[s.id] ? ['', 'Needs a free API key'] : ['ok', 'Ready'];
+function srcRow(s, on) {
+  const st = srcState(s);
+  return `<div class="row srow" data-sq="${esc((s.n + ' ' + s.region + ' ' + s.kind).toLowerCase())}" data-skind="${s.kind}" data-son="${on ? 1 : 0}">
+    ${on ? `<span class="shandle" aria-hidden="true">${ico('list', 18)}</span>` : ''}<span class="grow"><b>${esc(s.n)}</b><small>${esc(s.region)} · ${[...s.gives].map(g => GIVES[g]).join(', ')}${s.key ? ' · needs a key' : ''}</small>${st[0] === 'warn' ? `<small style="color:var(--warn)">${esc(st[1])}</small>` : ''}</span>
+    ${on ? `<button class="ib" data-smove="${s.id}:-1" aria-label="Move up"><span style="display:inline-flex;transform:rotate(180deg)">${ico('chevd', 16)}</span></button><button class="ib" data-smove="${s.id}:1" aria-label="Move down">${ico('chevd', 16)}</button>` : ''}
+    <button class="btn sm ghost" data-sinfo="${s.id}">Details</button><input type="checkbox" class="sw" data-son-t="${s.id}" ${on ? 'checked' : ''} aria-label="Use ${esc(s.n)}"></div>`;
+}
+function sourcesPage() {
+  const on = S.prefs.srcOn.map(srcById).filter(Boolean), all = SRC.concat(S.prefs.customSrc || []);
+  const regions = [...new Set(all.map(s => s.region))].sort();
+  return `<p class="sm muted" style="margin:0 0 12px">${all.length} sources. When you look up a book, FluidLibrary asks the sources you turned on, in your order. Lookups only send the title, author or ISBN.</p>
+    <div class="brtools"><label class="search">${ico('search', 18)}<input id="srcq" type="search" placeholder="Search ${all.length} sources" aria-label="Search sources"></label><select id="srcreg" aria-label="Country">${['Any country'].concat(regions).map(r => `<option>${esc(r)}</option>`).join('')}</select></div>
+    <div class="views" style="padding:8px 0" role="group" aria-label="Kind"><button class="chip on" data-skf="all">All</button>${SRC_KINDS.map(([k, l]) => `<button class="chip" data-skf="${k}">${l} <span class="muted">${all.filter(s => s.kind === k).length}</span></button>`).join('')}</div>
+    ${group(`Turned on <span class="pill">${on.length}</span>`, `<div class="row" style="border:0"><span class="grow sm">When looking up a book</span>${seg('slook', [['first','Use the first good match'],['all','Ask all and let me compare']], S.prefs.srcLook || 'all')}</div><div id="srcon">${on.map(s => srcRow(s, true)).join('')}</div>`)}
+    <div id="srcall">${SRC_KINDS.map(([k, l]) => { const xs = all.filter(s => s.kind === k && !S.prefs.srcOn.includes(s.id)); return xs.length ? `<details class="sgrp" open data-sgrp="${k}"><summary><b>${l}</b> <span class="muted sm">${xs.length}</span></summary>${xs.map(s => srcRow(s, false)).join('')}</details>` : ''; }).join('')}</div>
+    <p class="sm muted" id="srcnone" hidden>No sources match.</p>
+    <div class="row" style="border:0"><button class="btn sm" data-act4="addsrc">${ico('plus', 16)}Add a custom source</button><span class="muted xs">OPDS catalogs, SRU library endpoints, or any web address with {isbn} or {query}</span></div>`;
+}
+function srcFilter() {
+  const q = ($('#srcq') || {}).value || '', reg = ($('#srcreg') || {}).value || 'Any country', k = S.srcKind || 'all';
+  let n = 0;
+  $$('#srcall .srow, #srcon .srow').forEach(r => { const ok = (!q || q.toLowerCase().split(/\s+/).every(w => r.dataset.sq.includes(w))) && (reg === 'Any country' || r.dataset.sq.includes(reg.toLowerCase())) && (k === 'all' || r.dataset.skind === k); r.hidden = !ok; if (ok) n++; });
+  $$('.sgrp').forEach(g => g.hidden = !$$('.srow', g).some(r => !r.hidden));
+  const nn = $('#srcnone'); if (nn) nn.hidden = n > 0;
+}
+function srcInfo(id) {
+  const s = srcById(id), st = srcState(s);
+  const ov = sheet(s.n, `<div class="pills" style="margin:6px 0 12px"><span class="pill">${esc(SRC_KINDS.find(k => k[0] === s.kind)[1])}</span><span class="pill">${esc(s.region)}</span>${[...s.gives].map(g => `<span class="pill">${GIVES[g]}</span>`).join('')}</div>
+    <div class="row"><span class="dot ${st[0] === 'warn' ? 'warn' : ''}"></span><span class="grow">${esc(st[1])}</span></div>
+    ${s.key || s.id === 'google-books' ? `<label class="fld" style="margin-top:12px"><span>Your API key <small class="muted">stays on your devices, encrypted</small></span><input type="text" id="skey" value="${esc(S.prefs.srcKeys[s.id] || '')}" placeholder="Paste your key" autocomplete="off"></label><p class="xs muted">${s.id === 'google-books' ? 'Without a key, Google Books shares one small quota with everyone and often answers “too many requests”. A free key from Google Cloud Console fixes that.' : 'This source gives free keys to anyone who signs up.'} <a href="#">How to get a key</a></p>` : ''}
+    <div class="row"><span class="grow">What it's sent<small>The title and author, or the ISBN. Nothing else.</small></span></div>
+    <div class="row"><span class="grow">If it's busy<small>Waits a moment and tries again, then moves on to your next source</small></span></div>`, {center: true, foot: `${s.key || s.id === 'google-books' ? '<button class="btn pri" data-skeysave>Save key</button>' : ''}<button class="btn ghost" data-stest>Test it</button>`});
+  const sv = ov.querySelector('[data-skeysave]'); if (sv) sv.onclick = () => { S.prefs.srcKeys[s.id] = $('#skey', ov).value.trim(); save('prefs'); closeOv(ov); render(true); toast('Key saved'); };
+  ov.querySelector('[data-stest]').onclick = () => toast(srcState(s)[0] === 'warn' ? `${s.n}: busy (429). Add a key, or it will be skipped for now.` : `${s.n} answered in 240 ms`);
+}
+function addSourceSheet() {
+  const ov = sheet('Add a custom source', `${seg('cstype', [['opds','OPDS catalog'],['sru','Library (SRU)'],['url','Web address']], 'opds', true)}
+    <div style="display:grid;gap:12px;margin-top:12px"><label class="fld"><span>Name</span><input type="text" id="csn" placeholder="My city library"></label><label class="fld"><span>Address</span><input type="url" id="csu" placeholder="https://example.org/opds or …?q={query}"></label></div>
+    <p class="xs muted">Use {isbn}, {title}, {author} or {query} in a web address. FluidLibrary reads OPDS, SRU (MARC or Dublin Core) and JSON-LD book data.</p>`, {center: true, foot: '<button class="btn pri" data-csadd>Add source</button>'});
+  ov.querySelector('[data-csadd]').onclick = () => { const n = $('#csn', ov).value.trim() || 'Custom source'; const s = {id: 'custom-' + uid(), n, kind: 'custom', region: 'Worldwide', gives: 'dc', key: false}; S.prefs.customSrc = (S.prefs.customSrc || []).concat(s); S.prefs.srcOn.push(s.id); save('prefs'); closeOv(ov); render(true); toast(`${n} added and turned on`); };
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-skf],[data-smove],[data-sinfo],[data-act4]'); if (!t) return;
+  const d = t.dataset;
+  if (d.skf) { S.srcKind = d.skf; $$('[data-skf]').forEach(c => c.classList.toggle('on', c === t)); return srcFilter(); }
+  if (d.smove) { const [id, dir] = d.smove.split(':'), L = S.prefs.srcOn, i = L.indexOf(id), j = i + +dir; if (j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; save('prefs'); return render(true); }
+  if (d.sinfo) return srcInfo(d.sinfo);
+  if (d.act4 === 'addsrc') return addSourceSheet();
+  if (d.act4 === 'voices') return voicesSheet();
+  if (d.act4 === 'bms') return bmSheet();
+  if (d.act4 === 'reflowall') return go('prefs-reading');
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset && t.dataset.sonT) { const id = t.dataset.sonT; S.prefs.srcOn = t.checked ? S.prefs.srcOn.concat(id) : S.prefs.srcOn.filter(x => x !== id); save('prefs'); render(true); toast(t.checked ? `${srcById(id).n} turned on` : `${srcById(id).n} turned off`); }
+  if (t.id === 'srcreg') srcFilter();
+});
+document.addEventListener('input', e => { if (e.target.id === 'srcq') srcFilter(); });
+
+/* built-in voices: natural voices that run on the device, on every platform */
+const VOICES = [['ava','Ava','English (US)','warm, mid',62],['theo','Theo','English (US)','calm, low',62],['mira','Mira','English (UK)','bright',58],['ollie','Ollie','English (UK)','storyteller',60],['lucia','Lucía','Spanish (Spain)','warm',61],['mateo','Mateo','Spanish (Mexico)','calm',61],['camille','Camille','French','soft',63],['jonas','Jonas','German','clear',62],['giulia','Giulia','Italian','bright',60],['ana','Ana','Portuguese (Brazil)','warm',61],['sanne','Sanne','Dutch','clear',59],['haruki','Haruki','Japanese','calm',75],['mei','Mei','Chinese (Mandarin)','clear',78],['jiwoo','Ji-woo','Korean','soft',70],['olga','Olga','Russian','clear',63],['aisha','Aisha','Arabic','warm',66],['priya','Priya','Hindi','warm',64]];
+if (!S.prefs.voicesIn) S.prefs.voicesIn = ['ava'];
+const voiceName = () => { const v = VOICES.find(x => x[0] === S.prefs.voiceId) || VOICES[0]; return S.prefs.voiceId === 'system' ? 'Your device\'s voice' : `${v[1]} · ${v[2]}`; };
+function voicesSheet() {
+  const draw = () => `<p class="sm muted" style="margin-top:4px">Natural voices built into FluidLibrary. They run on this device, on Windows, Linux, Android and the web app alike, and work offline once downloaded.</p>
+    ${group('On this device', VOICES.filter(v => S.prefs.voicesIn.includes(v[0])).map(v => `<div class="row"><button class="ib" data-vplay="${v[0]}" aria-label="Hear ${v[1]}">${ico('play', 18)}</button><span class="grow"><b>${v[1]}</b><small>${v[2]} · ${v[3]} · ${v[4]} MB</small></span>${(S.prefs.voiceId || 'ava') === v[0] ? '<span class="pill acc">In use</span>' : `<button class="btn sm" data-vuse="${v[0]}">Use</button>`}<button class="ib" data-vdel="${v[0]}" aria-label="Remove ${v[1]}">${ico('trash', 18)}</button></div>`).join(''))}
+    ${group('More voices', `<input type="search" placeholder="Search by language" data-vq style="margin:8px 0">` + VOICES.filter(v => !S.prefs.voicesIn.includes(v[0])).map(v => `<div class="row vrow" data-vl="${esc((v[1] + ' ' + v[2]).toLowerCase())}"><button class="ib" data-vplay="${v[0]}" aria-label="Hear ${v[1]}">${ico('play', 18)}</button><span class="grow"><b>${v[1]}</b><small>${v[2]} · ${v[3]} · ${v[4]} MB</small></span><button class="btn sm" data-vget="${v[0]}">${ico('dl', 16)}Download</button></div>`).join(''))}
+    ${group('Other voices', `<div class="row"><span class="grow">Your device's own voices<small>Also available, if your system has them</small></span><button class="btn sm ghost" data-vuse="system">Use</button></div>`)}`;
+  const ov = sheet('Voices', `<div id="vbody">${draw()}</div>`);
+  ov.addEventListener('click', e => {
+    const b = e.target.closest('[data-vplay],[data-vget],[data-vuse],[data-vdel]'); if (!b) return; const d = b.dataset;
+    if (d.vplay) return toast('“The lantern arrived on a Tuesday…” (sample)');
+    if (d.vget) { b.disabled = true; b.innerHTML = '<span class="spin"></span>Downloading'; setTimeout(() => { S.prefs.voicesIn.push(d.vget); save('prefs'); $('#vbody', ov).innerHTML = draw(); toast('Voice ready, works offline'); }, 900); return; }
+    if (d.vuse) { S.prefs.voiceId = d.vuse; save('prefs'); $('#vbody', ov).innerHTML = draw(); if (R.el) refreshPanel(); return toast('Voice changed'); }
+    if (d.vdel) { S.prefs.voicesIn = S.prefs.voicesIn.filter(x => x !== d.vdel); if (S.prefs.voiceId === d.vdel) S.prefs.voiceId = S.prefs.voicesIn[0] || 'system'; save('prefs'); $('#vbody', ov).innerHTML = draw(); }
+  });
+  ov.addEventListener('input', e => { if (e.target.matches('[data-vq]')) { const q = e.target.value.toLowerCase(); $$('.vrow', ov).forEach(r => r.hidden = !r.dataset.vl.includes(q)); } });
+}
+
+/* sounds: ambience and your own music while you read */
+const SOUNDS = [['rain','Rain on the window','cloud'],['cafe','Café','users'],['fire','Fireplace','flame'],['forest','Forest','spark'],['ocean','Ocean waves','map'],['train','Night train','timer'],['library','Quiet library','lib'],['piano','Soft piano','sound']];
+if (!R.snd) R.snd = {on: {}, vol: {rain: 60, cafe: 40, fire: 50, forest: 50, ocean: 50, train: 45, library: 30, piano: 50}, music: null, duck: true, mood: false};
+function soundsHTML() {
+  const s = R.snd, playing = Object.keys(s.on).filter(k => s.on[k]);
+  return `<div class="card" style="text-align:center;margin-top:6px"><div class="big" style="font-size:20px">${playing.length || s.music ? 'Playing' : 'Nothing playing'}</div><p class="muted sm">${playing.length ? playing.map(k => SOUNDS.find(x => x[0] === k)[1]).join(' + ') : 'Mix any sounds below, or play your own music.'}${s.music ? ` · ${esc(s.music)}` : ''}</p>${playing.length || s.music ? '<button class="btn sm" data-snd="stop">Stop all</button>' : ''}</div>
+    <h4>Ambience</h4><div class="sndgrid">${SOUNDS.map(([k, n, i]) => `<div class="snd ${s.on[k] ? 'on' : ''}"><button data-snd="${k}" aria-pressed="${!!s.on[k]}">${ico(i, 22)}<span>${n}</span></button>${s.on[k] ? `<input type="range" min="0" max="100" value="${s.vol[k]}" data-sndv="${k}" aria-label="${n} volume">` : ''}</div>`).join('')}</div>
+    <h4>Your music</h4><div class="row"><span class="grow">${s.music ? esc(s.music) : 'Play a folder or playlist'}<small>MP3, FLAC, OGG and M4A from this device</small></span><button class="btn sm" data-snd="music">${s.music ? 'Change' : 'Choose'}</button></div>
+    ${sw('x.duck', s.duck, 'Lower the sounds while reading aloud')}${sw('x.mood', s.mood, 'Match the book\'s mood', 'Rain for mysteries, a fire for cozy reads')}
+    <h4>Stop after</h4>${seg('sndtimer', [[0,'Never'],[15,'15 min'],[30,'30 min'],['ch','End of chapter']], s.timer || 0, true)}`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-snd]'); if (!b || !R.el) return; const k = b.dataset.snd, s = R.snd;
+  if (k === 'stop') { s.on = {}; s.music = null; }
+  else if (k === 'music') { s.music = 'Evening playlist · 14 songs'; toast('Opens your file picker (sample)'); }
+  else s.on[k] = !s.on[k];
+  refreshPanel(); sndBadge();
+});
+document.addEventListener('input', e => { const v = e.target.dataset && e.target.dataset.sndv; if (v) R.snd.vol[v] = +e.target.value; });
+function sndBadge() { const b = $('[data-q="sounds"]', R.el); if (b) b.classList.toggle('playing', Object.values(R.snd.on).some(Boolean) || !!R.snd.music); }
+
+/* smart reflow for PDFs */
+const REFLOW = [['outline','Chapters from the PDF\'s bookmarks','Its table of contents decides where chapters start'],['headings','Find headings by type size','For PDFs without bookmarks: big or bold lines become headings'],['newpage','Start each chapter on a new page','Like a printed book'],['heads','Remove running headers and footers','The book title or chapter name repeated at the top or bottom of every page'],['pagenums','Remove page numbers',''],['join','Join paragraphs split across pages','And words broken with a hyphen at the end of a line'],['tocpages','Skip the printed contents pages','The app has its own table of contents'],['notes','Move footnotes to the end of the chapter','Each note keeps a link back'],['figures','Keep pictures, tables and equations as images','Cut from the original page so nothing is lost'],['marks','Show where the original pages begin','A small page number in the margin']];
+if (!S.prefs.reflow) S.prefs.reflow = {outline: true, headings: true, newpage: true, heads: true, pagenums: true, join: true, tocpages: true, notes: true, figures: true, marks: false};
+const reflowHTML = (scope) => `<h4>Smart reflow</h4><p class="muted xs" style="margin:0 0 6px">How the PDF's pages become flowing text. ${scope === 'book' ? 'Changes here apply to this book.' : 'Defaults for every PDF; each book can change them.'}</p>
+  ${REFLOW.map(([k, l, sub]) => sw('prefs.reflow.' + k, S.prefs.reflow[k], l, sub)).join('')}
+  ${scope === 'book' ? `<button class="btn sm ghost" data-act4="reflowall" style="margin-top:8px">Defaults for all PDFs</button>` : ''}`;
+
+/* bookmarks: one tap away while reading */
+function bmSheet() {
+  const bms = S.bms.filter(m => m.book === R.b.id);
+  const ov = sheet('Bookmarks', bms.length ? bms.map(m => `<button class="bmitem" data-bmjump="${m.id}" style="width:100%">${bmSvg(design(m.design), 40, 120)}<span style="flex:1;min-width:0;text-align:left"><b>${esc(m.where)}</b>${m.note ? `<br><span class="sm muted">${esc(m.note)}</span>` : ''}<br><span class="xs muted">${esc(m.at)}</span></span>${ico('chevr', 18)}</button>`).join('') + `<button class="btn sm" data-r="bm" style="margin-top:10px">${ico('plus', 16)}Bookmark this page</button>` : `<p class="muted">No bookmarks in this book yet. Tap the bookmark at the top to add one.</p>`);
+  ov.addEventListener('click', e => { const b = e.target.closest('[data-bmjump]'); if (!b) return; const m = S.bms.find(x => x.id === b.dataset.bmjump); closeOv(ov); if (S.r.layout !== 'scroll') { setPage(Math.min(R.pages - 1, m.page % R.pages)); drawInk(); } toast('Jumped to ' + m.where); });
+}
+// Bookmark ticks on the position slider: tap one to jump.
+function bmTicks() {
+  const sc = $('.scrub', R.el); if (!sc || R.b.fmt === 'CBZ') return; $$('.bmtick', sc).forEach(x => x.remove());
+  const r = $('#rscrub', R.el); if (!r) return;
+  S.bms.filter(m => m.book === R.b.id).forEach(m => { const f = R.pages > 1 ? (m.page % R.pages) / (R.pages - 1) : 0; r.insertAdjacentHTML('afterend', `<button class="bmtick" data-bmjump2="${m.id}" style="left:calc(${r.offsetLeft}px + ${f} * ${r.offsetWidth}px)" aria-label="Go to bookmark: ${esc(m.where)}" title="${esc(m.where)}"></button>`); });
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-bmjump2]'); if (!b || !R.el) return; const m = S.bms.find(x => x.id === b.dataset.bmjump2); setPage(Math.min(R.pages - 1, m.page % R.pages)); drawInk(); toast(m.where); });
+
+/* categories editor (Settings › Library) */
+function catsSheet() {
+  const draw = () => allCats().map(c => { const n = books.filter(b => b.genre === c).length; return `<div class="row"><span class="grow">${esc(c)}<small>${n} book${n === 1 ? '' : 's'}</small></span>${c !== 'Uncategorized' ? `<button class="btn sm ghost" data-catren="${esc(c)}">Rename</button><button class="ib" data-catdel="${esc(c)}" aria-label="Delete ${esc(c)}">${ico('trash', 18)}</button>` : ''}</div>`; }).join('');
+  const ov = sheet('Categories', `<div id="catl">${draw()}</div>`, {foot: '<button class="btn pri" data-catadd>New category</button>'});
+  ov.addEventListener('click', e => {
+    const d = e.target.closest('[data-catren],[data-catdel],[data-catadd]'); if (!d) return;
+    if (d.dataset.catdel) { const c = d.dataset.catdel; S.prefs.cats = (S.prefs.cats || []).filter(x => x !== c); books.forEach(b => { if (b.genre === c) b.genre = 'Uncategorized'; }); save('prefs'); toast(`“${c}” deleted. Its books are now Uncategorized.`); }
+    if (d.dataset.catren) { const c = d.dataset.catren; books.forEach(b => { if (b.genre === c) b.genre = c + ' (renamed)'; }); toast('In the app you type the new name here'); }
+    if (d.dataset.catadd !== undefined) { S.prefs.cats = (S.prefs.cats || []).concat('New category ' + ((S.prefs.cats || []).length + 1)); save('prefs'); }
+    $('#catl', ov).innerHTML = draw();
+  });
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-act4="cats"]')) catsSheet(); });
+
+/* about this book, without leaving the reader */
+function aboutSheet() {
+  const b = R.b;
+  sheet('About this book', `<div style="display:flex;gap:14px;align-items:flex-start"><div style="width:84px;flex:none">${cover(b)}</div><div style="min-width:0"><b style="font-size:17px">${esc(b.t)}</b><div class="muted sm">by ${esc(b.a)}${b.year ? ' · ' + b.year : ''}</div><div class="muted xs" style="margin-top:4px">${esc(b.fmt)} · ${b.pages} pages · ${esc(b.genre)}</div></div></div>
+    <p class="blurb" style="margin-top:14px">${b.blurb ? esc(b.blurb) : '<span class="muted">No description yet.</span>'}</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn sm" data-act="fetchmeta" data-id="${b.id}">Look up online</button><button class="btn sm ghost" data-edit="${b.id}">Edit details</button></div>`);
+}
+/* ---------- mockup strip + start (last, so every part is loaded) ---------- */
 $('#mkWrap').onclick = () => wrapped();
 $('#mkKeys').onclick = () => keysSheet();
 $('#mkReset').onclick = () => { store.clear(); location.hash = ''; location.reload(); };

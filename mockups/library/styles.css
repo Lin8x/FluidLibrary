@@ -143,7 +143,7 @@ label.fld{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--ink2)}
 .ltool{position:sticky;top:0;z-index:6;display:flex;gap:8px;align-items:center;padding:10px clamp(14px,3cqw,32px);background:var(--glass);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);flex-wrap:wrap}
 .ltool .grow{flex:1}
 .dd{position:relative}
-.menu{position:absolute;z-index:60;min-width:240px;background:var(--bg);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:6px;max-height:min(440px,70cqh);overflow:auto}
+.menu{position:absolute;z-index:150;min-width:240px;background:var(--bg);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:6px;max-height:min(440px,70cqh);overflow:auto}
 .menu h5{margin:8px 10px 4px;font-size:11px;color:var(--ink2);font-weight:650}
 .menu button{display:flex;width:100%;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;font-size:14px;text-align:left}
 .menu button:hover{background:var(--bg2)}
@@ -678,3 +678,16 @@ mark{background:rgba(255,200,0,.5);color:inherit;border-radius:3px}
 .lockcard b{display:block;color:var(--ink);font-size:13.5px}.lockcard small{display:block;font-size:12px}.lockcard .grow{flex:1 1 12em}
 .ocrbar{height:8px;border-radius:8px;background:var(--bg2);overflow:hidden;margin-top:14px}.ocrbar i{display:block;height:100%;background:var(--acc);transition:width .1s}
 .qb.dim{opacity:.5}
+
+/* ---------- round 4 ---------- */
+.srow .shandle{color:var(--ink2);cursor:grab}
+.srow[hidden],.sgrp[hidden]{display:none}
+.sgrp{border-bottom:1px solid var(--line);padding:6px 0}.sgrp summary{cursor:pointer;padding:8px 0;list-style:none;display:flex;gap:8px;align-items:center}.sgrp summary::-webkit-details-marker{display:none}
+.sndgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.snd{border:1.5px solid var(--line);border-radius:12px;padding:8px;display:grid;gap:6px}.snd.on{border-color:var(--acc);background:var(--accs)}
+.snd button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;font-size:13px;font-weight:600;color:inherit}.snd.on button{color:var(--acc)}
+.qb.playing:not(.on){color:var(--acc)}.qb.playing::after{content:'';position:absolute;top:4px;right:28%;width:7px;height:7px;border-radius:50%;background:currentColor}
+.qb{position:relative}
+.bmtick{position:absolute;top:50%;width:10px;height:16px;margin:-8px 0 0 -5px;background:var(--acc);clip-path:polygon(0 0,100% 0,100% 100%,50% 75%,0 100%);z-index:3}
+.scrub{position:relative}
+.favon{color:var(--acc)}

@@ -131,7 +131,7 @@ label.fld{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--ink2)}
 .ltool{position:sticky;top:0;z-index:6;display:flex;gap:8px;align-items:center;padding:10px clamp(14px,3cqw,32px);background:var(--glass);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);flex-wrap:wrap}
 .ltool .grow{flex:1}
 .dd{position:relative}
-.menu{position:absolute;z-index:60;min-width:240px;background:var(--bg);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:6px;max-height:min(440px,70cqh);overflow:auto}
+.menu{position:absolute;z-index:150;min-width:240px;background:var(--bg);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:6px;max-height:min(440px,70cqh);overflow:auto}
 .menu h5{margin:8px 10px 4px;font-size:11px;color:var(--ink2);font-weight:650}
 .menu button{display:flex;width:100%;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;font-size:14px;text-align:left}
 .menu button:hover{background:var(--bg2)}

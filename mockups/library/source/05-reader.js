@@ -108,10 +108,11 @@ function buildReader() {
       <button class="ib" data-r="search" aria-label="Search in book">${ico('search')}</button><button class="ib" data-r="bm" aria-label="${marked ? 'Remove bookmark' : 'Bookmark this page'}" aria-pressed="${marked}" style="${marked ? 'color:var(--acc)' : ''}">${marked ? `<svg class="i" viewBox="0 0 24 24" style="fill:currentColor">${P.bm}</svg>` : ico('bm')}</button><button class="ib" data-r="more" aria-label="More">${ico('more')}</button></div>
     <div class="rbody" id="rbody">${bodyHTML()}</div>
     <div class="rbot">${R.tts ? playerHTML() : ''}<div class="scrub"><span id="rpg">${comic ? 'Page ' + (R.cpage + 1) + ' of 24' : isOrig() ? 'Page ' + ((R.opage || 0) + 1) + ' of ' + origPages().length + ' · original' : ''}</span><input type="range" id="rscrub" min="0" max="100" value="0" aria-label="Position in book"><span id="rleft"></span></div>
-      <div class="qs">${[['display','Display','aa'],['mode','Read mode','layers'],['listen','Listen','head'],['notes','Notes','notes'],['pen','Pen','pen'],['full','Focus','expand']].map(([k, l, i]) => `<button class="qb ${(k === 'pen' && R.pen) || (R.panel && R.ptab === k) ? 'on' : ''} ${k === 'listen' && !hasText(b) ? 'dim' : ''}" data-q="${k}" aria-label="${l}">${ico(i, 20)}${l}</button>`).join('')}</div></div>
+      <div class="qs">${[['display','Display','aa'],['mode','Read mode','layers'],['listen','Listen','head'],['sounds','Sounds','sound'],['notes','Notes','notes'],['pen','Pen','pen'],['full','Focus','expand']].map(([k, l, i]) => `<button class="qb ${(k === 'pen' && R.pen) || (R.panel && R.ptab === k) ? 'on' : ''} ${k === 'listen' && !hasText(b) ? 'dim' : ''}" data-q="${k}" aria-label="${l}">${ico(i, 20)}${l}</button>`).join('')}</div></div>
     ${R.panel ? panelHTML() : ''}`;
   if (!comic && !R.side && !isOrig()) requestAnimationFrame(() => { layoutPages(); applyHl(); });
   if (!comic && R.side) setupSide();
+  setTimeout(() => { if (R.el) { bmTicks(); sndBadge(); } }, 120);
   requestAnimationFrame(() => drawInk());
   bindReader();
 }
@@ -391,7 +392,7 @@ function inkPages() {
 
 /* panel */
 function panelHTML() {
-  const tabs = [['display','Display'],['mode','Read mode'],['listen','Listen'],['notes','Notes']];
+  const tabs = [['display','Display'],['mode','Read mode'],['listen','Listen'],['sounds','Sounds'],['notes','Notes']];
   return `<aside class="rpanel" aria-label="Reading options"><header><h2>${tabs.find(t => t[0] === R.ptab)[1]}</h2><button class="ib" data-q="close" aria-label="Close panel">${ico('x')}</button></header>
     <div class="ptabs">${tabs.map(([k, l]) => `<button class="chip ${R.ptab === k ? 'on' : ''}" data-ptab="${k}">${l}</button>`).join('')}</div><div class="body" id="pbody">${panelBody()}</div></aside>`;
 }
@@ -416,7 +417,7 @@ function panelBody() {
     <h4>Zoom</h4>${seg('ozoom', [[1,'100%'],[1.25,'125%'],[1.5,'150%'],[2,'200%']], R.ozoom, true)}
     ${sw('r.oinv', !!S.r.oinv, 'Night pages', 'Inverts the page colors for reading in the dark')}
     ${hasText(R.b) ? '<p class="muted xs">Fonts, text size and spacing apply in Reflowed text.</p>' : noText('Changing fonts and text size')}`;
-  if (R.ptab === 'display') return gbar + viewSeg() + `<h4>Page color</h4><div class="themesw">${RTHEMES.map(([k, bg, fg, n]) => `<button style="background:${bg};color:${fg}" data-rt="${k}" class="${(S.prefs.eink ? 'eink' : r.theme) === k ? 'on' : ''}" aria-label="${n}" title="${n}">Aa</button>`).join('')}</div>${r.theme === 'custom' && !S.prefs.eink ? `<div class="row" style="border:0;padding:8px 0 0"><span class="grow sm">Page and text</span><div class="colors"><input type="color" value="${S.prefs.col.page}" data-col="page" aria-label="Page color"><input type="color" value="${S.prefs.col.pageInk}" data-col="pageInk" aria-label="Text color"></div></div>` : ''}
+  if (R.ptab === 'display') return gbar + viewSeg() + (R.b.fmt === 'PDF' && R.view !== 'orig' ? reflowHTML('book') : '') + `<h4>Page color</h4><div class="themesw">${RTHEMES.map(([k, bg, fg, n]) => `<button style="background:${bg};color:${fg}" data-rt="${k}" class="${(S.prefs.eink ? 'eink' : r.theme) === k ? 'on' : ''}" aria-label="${n}" title="${n}">Aa</button>`).join('')}</div>${r.theme === 'custom' && !S.prefs.eink ? `<div class="row" style="border:0;padding:8px 0 0"><span class="grow sm">Page and text</span><div class="colors"><input type="color" value="${S.prefs.col.page}" data-col="page" aria-label="Page color"><input type="color" value="${S.prefs.col.pageInk}" data-col="pageInk" aria-label="Text color"></div></div>` : ''}
     <h4>Font</h4><select data-rs="font" aria-label="Font">${FONTS.map(([v, l]) => `<option value="${v}" ${r.font === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
     <div style="display:flex;gap:6px;margin-top:8px"><button class="btn sm" data-fs="-1" aria-label="Smaller text">A−</button><button class="btn sm" data-fs="1" aria-label="Bigger text">A+</button><label class="btn sm ghost"><input type="checkbox" data-rb="bold" ${r.bold ? 'checked' : ''}>Bolder</label></div>
     <h4>Spacing</h4>${slider('fs', 'Text size', 13, 32, 1, 'px')}${slider('lh', 'Line height', 1.2, 2.2, .1)}${slider('mx', 'Margins', 1, 18, 1, '%')}${slider('ps', 'Paragraphs', 0, 2, .1, 'em')}${slider('ti', 'Indent', 0, 3, .2, 'em')}${slider('ls', 'Letter spacing', 0, .12, .01, 'em')}
@@ -441,12 +442,13 @@ function panelBody() {
   }
   if (R.ptab === 'listen' && !hasText(R.b)) return noText('Listening');
   if (R.ptab === 'listen' && isOrig()) return `<div class="lockcard">${ico('head', 20)}<span class="grow"><b>Listening reads the text version</b><small>Switch to Reflowed text to follow along word by word.</small></span><button class="btn sm pri" data-act="totext">Switch</button></div>`;
+  if (R.ptab === 'sounds') return soundsHTML();
   if (R.ptab === 'listen') {
     const t = R.tts;
     return `<div class="card" style="text-align:center;margin-top:6px"><div class="big" style="font-size:22px">${t && t.on ? 'Reading aloud' : t ? 'Paused' : 'Ready to read aloud'}</div><p class="muted sm">${t ? 'The marked sentence on the page is ' + (t.on ? 'being read now' : 'where it picks up') : 'Chapter 2 · starts at the top of this page'}</p>
       <div style="display:flex;justify-content:center;gap:8px"><button class="ib" data-tts="back" aria-label="Previous sentence">${ico('undo')}</button><button class="btn pri lg" data-tts="toggle">${ico(t && t.on ? 'pause' : 'play', 18)}${t && t.on ? 'Pause' : 'Play'}</button><button class="ib" data-tts="fwd" aria-label="Next sentence">${ico('redo')}</button></div></div>
       <h4>Speed</h4>${seg('ttsspeed', [[.75,'0.75×'],[1,'1×'],[1.25,'1.25×'],[1.5,'1.5×'],[2,'2×']], S.prefs.ttsSpeed, true)}
-      <h4>Voice</h4><select data-voice aria-label="Voice">${['Ava (natural, offline)','Theo (natural, offline)','Mira (natural, offline)','System voice'].map(v => `<option ${S.prefs.voice === v ? 'selected' : ''}>${v}</option>`).join('')}</select>
+      <h4>Voice</h4><div class="row" style="padding:6px 0"><span class="grow">${esc(voiceName())}<small>Built in · natural · works offline</small></span><button class="btn sm" data-act4="voices">Voices</button></div>
       <h4>Sleep timer</h4>${seg('sleep', [[0,'Off'],[15,'15 min'],[30,'30 min'],['ch','End of chapter']], t ? t.sleep || 0 : 0, true)}
       ${sw('x.follow', true, 'Highlight words as they are read', 'Turns pages for you')}
       <h4>Audiobook</h4>${R.b.audio ? `<div class="row"><span class="grow">The Lantern Cartographer (audiobook)<small>Paired · 11 h 20 min · synced to this page</small></span><button class="btn sm" data-act="audiobook">Switch</button></div>` : `<div class="row"><span class="grow">No audiobook paired<small>Add an M4B or MP3 folder and FluidLibrary lines it up with the text</small></span><button class="btn sm ghost">Pair</button></div>`}`;
@@ -552,6 +554,7 @@ function tele() {
 
 /* toc + search */
 function tocSheet() {
+  if (S.bms.some(m => m.book === R.b.id)) setTimeout(() => { const h = $('#layer > .ov:last-child header h2'); if (h) h.insertAdjacentHTML('afterend', `<button class="btn sm" data-act4="bms" style="margin-left:auto;margin-right:8px">${ico('bm', 16)}Bookmarks</button>`); }, 0);
   const chs = ['Chapter One: The Bell Tower', 'Chapter Two: The Moving Streets', 'Chapter Three: The Ledger of Low Water', 'Chapter Four: Brine and Vellum', 'Chapter Five: The Low Archive', 'Chapter Six: Forty Years', 'Chapter Seven: The Turning Tide'];
   sheet('Contents', chs.map((c, i) => `<button class="row" style="width:100%;text-align:left" data-ch="${i}"><span class="grow">${c}<small>${i < 1 ? 'Read' : i === 1 ? 'You are here · 6 min left' : (i * 9 + 14) + ' min'}</small></span>${i === 1 ? '<span class="pill acc">Now</span>' : ''}</button>`).join(''));
 }

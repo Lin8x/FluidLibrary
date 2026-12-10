@@ -17,7 +17,7 @@ views.book = id => {
     body: `<div class="bk">
     <div><div class="cvbox">${cover(b)}</div>
       <div class="acts"><button class="btn pri lg" data-read="${b.id}">${ico('book', 18)}${b.prog > 0 && b.prog < 1 ? 'Continue' : b.prog === 1 ? 'Read again' : 'Start reading'}</button>${b.audio ? `<button class="btn lg" data-listen="${b.id}" aria-label="Listen">${ico('head', 18)}<span class="hide-sm">Listen</span></button>` : ''}</div>
-      <div class="acts" style="margin-top:8px"><button class="btn sm ghost" data-share="${b.id}">${ico('share', 16)}Share</button><button class="btn sm ghost" data-edit="${b.id}">${ico('edit', 16)}Edit details</button><button class="btn sm ghost" data-act="bookdesign" data-id="${b.id}">${ico('bm', 16)}Bookmark style</button></div></div>
+      <div class="acts" style="margin-top:8px"><button class="btn sm ghost" data-share="${b.id}">${ico('share', 16)}Share</button><button class="btn sm ghost" data-edit="${b.id}">${ico('edit', 16)}Edit details</button><button class="btn sm ghost" data-act="bookdesign" data-id="${b.id}">${ico('bm', 16)}Bookmark style</button><button class="btn sm ghost ${b.fav ? 'favon' : ''}" data-act="fav" data-id="${b.id}" aria-pressed="${!!b.fav}">${b.fav ? `<svg class="i" viewBox="0 0 24 24" width="16" height="16" style="fill:currentColor">${P.star}</svg>Remove from favorites` : `${ico('star', 16)}Add to favorites`}</button></div></div>
     <div>
       <div class="head">${b.series ? `<a class="pill acc" href="#series" style="text-decoration:none">${esc(b.series[0])} · book ${b.series[1]} of ${ser.length}</a>` : `<span class="pill">${esc(b.genre)}</span>`}
       <h1 style="margin-top:10px">${esc(b.t)}</h1><div class="by">by <a data-author="${esc(b.a)}">${esc(b.a)}</a></div>
@@ -119,7 +119,7 @@ function editSheet(id) {
     <div style="display:grid;grid-template-columns:1fr 90px;gap:10px"><label class="fld"><span>Series</span><input type="text" id="e-s" value="${esc(b.series ? b.series[0] : '')}" placeholder="Not in a series"></label><label class="fld"><span>Number</span><input type="number" id="e-n" value="${b.series ? b.series[1] : ''}"></label></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><label class="fld"><span>Publisher</span><input type="text" value="${esc(b.pub)}"></label><label class="fld"><span>Year</span><input type="number" value="${b.year}"></label></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><label class="fld"><span>ISBN</span><input type="text" value="${b.isbn}"></label><label class="fld"><span>Language</span><input type="text" value="${b.lang}"></label></div>
-    <label class="fld"><span>Category</span><input type="text" id="e-g" value="${esc(b.genre)}"></label>
+    <label class="fld"><span>Category</span>${catSelect('id="e-g"', b.genre)}</label>
     <label class="fld"><span>Tags, separated by commas</span><input type="text" id="e-tags" value="${esc(b.tags.join(', '))}"></label>
     <label class="fld"><span>Blurb</span><textarea id="e-bl" rows="6">${esc(b.blurb)}</textarea></label>
     <div class="row" style="border:0">${ico('globe')}<span class="grow">Fill in blanks from Open Library<small>You'll see every change first. Anything you wrote stays unless you tick it.</small></span><button class="btn sm" data-act="fetchmeta" data-id="${b.id}">Look up</button></div></div>`,

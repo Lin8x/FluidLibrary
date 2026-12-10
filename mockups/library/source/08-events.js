@@ -152,7 +152,7 @@ function reviewImport(prev, smp) {
     $('#impb', ov).innerHTML = `<div class="imprev"><div class="ic">${cover(b)}${b._hiCover ? '<span class="pill hi">HD cover</span>' : ''}</div><div class="grow" style="display:grid;gap:8px">
       <label class="fl"><span>Title ${srcTag('t')}</span><input type="text" value="${esc(b.t)}" data-imp="t"></label><label class="fl"><span>Author ${srcTag('a')}</span><input type="text" value="${esc(b.a)}" data-imp="a"></label>
       <div class="pills">${b.series ? `<span class="pill">${esc(b.series[0])} #${b.series[1]}</span>` : ''}<span class="pill">${b.fmt}</span><span class="pill">${b.pages} pages</span><span class="pill">${b.year}</span><span class="pill" style="color:var(--ok)">${ico('check', 14)}No DRM</span></div></div></div>
-      <div class="metacard ${online ? 'ok' : ''}">${ico('globe', 20)}<span class="grow"><b>${b._checked ? 'Checked on ' + META_SRC[b._checked] : 'Details from the file, plus a quick ISBN match'}</b><small>${b._checked ? 'You picked which details to use. Look again any time.' : 'Search online to fill gaps, fix a wrong title or get a better cover. You pick what changes.'}</small></span><button class="btn sm ${b._checked ? 'ghost' : 'pri'}" data-impmeta>${ico('search', 16)}${b._checked ? 'Search again' : 'Check online'}</button></div>
+      <div class="metacard ${online ? 'ok' : ''}">${ico('globe', 20)}<span class="grow"><b>${b._checked ? 'Checked on ' + (b._checked === 'isbn' ? 'ISBN lookup' : srcById(b._checked).n) : 'Details from the file, plus a quick ISBN match'}</b><small>${b._checked ? 'You picked which details to use. Look again any time.' : 'Search online to fill gaps, fix a wrong title or get a better cover. You pick what changes.'}</small></span><button class="btn sm ${b._checked ? 'ghost' : 'pri'}" data-impmeta>${ico('search', 16)}${b._checked ? 'Search again' : 'Check online'}</button></div>
       <label class="fl"><span>Description ${srcTag('blurb')}</span><textarea rows="4" data-imp="blurb">${esc(b.blurb)}</textarea></label>
       <details class="impmore"><summary>More details <small class="muted">series, publisher, year, ISBN, language, tags</small></summary>
         <div class="impgrid">
@@ -165,7 +165,7 @@ function reviewImport(prev, smp) {
           <label class="fl"><span>Language</span><select data-imp="lang">${LANGS.map(l => `<option ${l === b.lang ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
           <label class="fl full"><span>Tags <small class="muted">separate with commas</small></span><input type="text" value="${esc(b.tags.filter(t => t !== 'new').join(', '))}" data-imp="tagstr"></label>
         </div></details>
-      <div class="row"><span class="grow">Category</span><select data-imp="genre" style="width:auto">${[...new Set(books.map(x => x.genre).concat(b.genre))].map(g => `<option ${g === b.genre ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select></div>
+      <div class="row"><span class="grow">Category</span>${catSelect('data-imp="genre" style="width:auto"', b.genre)}</div>
       <div class="row"><span class="grow">Put it on</span><select data-imp="status" style="width:auto">${[['unread','Not started'],['reading','Currently reading'],['wish','Wishlist'],['finished','Finished']].map(([v, l]) => `<option value="${v}" ${b._status === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <p class="xs muted">The file is copied into your library folder and stays on this device. A search only sends the title, author or ISBN.</p>`;
   };
@@ -177,7 +177,7 @@ function reviewImport(prev, smp) {
     sync(); const v = b._status;
     if (v === 'reading') b.prog = .01; if (v === 'finished') { b.prog = 1; b.last = new Date(); } if (v === 'wish') b.wish = true;
     b.tags = [b.genre.toLowerCase(), 'new', ...b.tags.filter(t => t !== 'new' && t !== b.genre.toLowerCase())];
-    b.src = b._checked ? 'From the book file, checked on ' + META_SRC[b._checked] : 'From the book file';
+    b.src = b._checked ? 'From the book file, checked on ' + (b._checked === 'isbn' ? 'ISBN lookup' : srcById(b._checked).n) : 'From the book file';
     S.imported.push(b); if (S.demo === 'empty') S.demo = 'normal'; mk(); closeOv(ov);
     if (btn.dataset.impadd === 'read') { goThen('book-' + id, () => openReader(b)); toast(`“${b.t}” added. Enjoy!`); }
     else { go('book-' + id); toast(`“${b.t}” added to your library`, 'Show on shelf', () => { S.lib.layout = 'shelf'; S.lib.sv = 'all'; go('library'); }); }
@@ -185,8 +185,10 @@ function reviewImport(prev, smp) {
 }
 // Online lookup (simulated): search a source, pick the right match, then tick which details to use.
 function metaSearch(b, done) {
-  let src = S.prefs.metaSrc || 'openlibrary', q = b.t + ' ' + b.a, pick = null;
+  let src = S.prefs.srcOn[0] || 'open-library', q = b.t + ' ' + b.a, pick = null;
   const ov = sheet('Find details online', '<div id="msb"></div>', {center: true});
+  // While a match is open, the close button goes back to the results instead of closing everything.
+  ov.querySelector('[data-sclose]').onclick = () => { if (pick) { pick = null; search(); } else closeOv(ov); };
   ov.classList.add('metaov');
   const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = c => Math.max(0, Math.min(255, Math.round(c * k))); return '#' + [n >> 16, n >> 8 & 255, n & 255].map(f).map(x => x.toString(16).padStart(2, '0')).join(''); };
   const extra = {openlibrary: ' Includes a map of the harbor city and a short afterword from the author.', google: ' A story about maps, memory and the places we choose to stay.', isbn: ''};
@@ -199,17 +201,17 @@ function metaSearch(b, done) {
       Object.assign({}, best, {t: b.t + ': A Companion', a: b._realA || b.a, pub: 'Fan Atlas Press', year: b.year + 2, pages: 96, blurb: 'Notes, maps and essays about ' + b.t + '.', isbn: '979-8-' + (300000 + b.id) + '-11-2', c: ['#3d4354', '#646c82', '#ffffff'], hi: false, score: 42, why: 'Only the title is close'})];
   };
   const resHTML = () => `<div class="brtools"><label class="search">${ico('search', 18)}<input id="mq" type="search" value="${esc(src === 'isbn' ? b.isbn : q)}" aria-label="${src === 'isbn' ? 'ISBN' : 'Title and author'}" placeholder="${src === 'isbn' ? 'ISBN' : 'Title and author'}"></label><button class="btn sm" data-mgo>Search</button></div>
-    <div class="seg wide" role="group" aria-label="Where to look">${Object.entries(META_SRC).map(([k, l]) => `<button type="button" data-msrc="${k}" class="${src === k ? 'on' : ''}" aria-pressed="${src === k}">${l}</button>`).join('')}</div>
-    <div id="mres"><div class="msearching"><span class="spin"></span>Searching ${META_SRC[src]}…</div></div>
+    <div class="views" style="padding:8px 0" role="group" aria-label="Where to look">${[['isbn','By ISBN']].concat(S.prefs.srcOn.slice(0, 5).map(id => [id, srcById(id).n])).map(([k, l]) => `<button type="button" data-msrc="${k}" class="chip ${src === k ? 'on' : ''}" aria-pressed="${src === k}">${esc(l)}</button>`).join('')}<a class="chip" href="#prefs-sources" data-sclose4x>${ico('sliders', 14)}Sources</a></div>
+    <div id="mres"><div class="msearching"><span class="spin"></span>Searching ${esc(src === 'isbn' ? 'by ISBN' : srcById(src).n)}…</div></div>
     <p class="xs muted" style="margin-top:12px">Only what's in the search box is sent. Change the default source in Settings › Library &amp; import.</p>`;
-  const list = () => { const L = cands(); $('#mres', ov).innerHTML = `<p class="sm muted" style="margin:10px 0 6px">${L.length} result${L.length > 1 ? 's' : ''} on ${META_SRC[src]}</p>` + L.map((c, i) => `<button class="mcand" data-mpick="${i}">${cover(Object.assign({}, b, {t: c.t, a: c.a, c: c.c}), 'xs')}<span class="grow"><b>${esc(c.t)}</b><small>${esc(c.a)} · ${esc(c.pub)} · ${c.year} · ${c.pages} pages</small><small>${esc(c.why)}</small></span><span class="mscore ${c.score > 90 ? 'hi' : c.score > 70 ? 'mid' : ''}">${i === 0 ? 'Best match' : c.score + '% match'}</span></button>`).join(''); };
+  const list = () => { const L = cands(); $('#mres', ov).innerHTML = `<p class="sm muted" style="margin:10px 0 6px">${L.length} result${L.length > 1 ? 's' : ''} on ${(src === 'isbn' ? 'ISBN lookup' : srcById(src).n)}</p>` + L.map((c, i) => `<button class="mcand" data-mpick="${i}">${cover(Object.assign({}, b, {t: c.t, a: c.a, c: c.c}), 'xs')}<span class="grow"><b>${esc(c.t)}</b><small>${esc(c.a)} · ${esc(c.pub)} · ${c.year} · ${c.pages} pages</small><small>${esc(c.why)}</small></span><span class="mscore ${c.score > 90 ? 'hi' : c.score > 70 ? 'mid' : ''}">${i === 0 ? 'Best match' : c.score + '% match'}</span></button>`).join(''); };
   const search = () => { $('#msb', ov).innerHTML = resHTML(); setTimeout(() => ov.isConnected && $('#mres', ov) && list(), animOn() ? 650 : 150); };
   const FIELDS = [['t', 'Title'], ['a', 'Author'], ['series', 'Series'], ['c', 'Cover'], ['blurb', 'Description'], ['pub', 'Publisher'], ['year', 'Year'], ['pages', 'Pages'], ['isbn', 'ISBN'], ['lang', 'Language'], ['tags', 'Subjects']];
   const show = (k, v) => k === 'series' ? (v ? v[0] + ' #' + v[1] : 'None') : k === 'c' ? '' : k === 'tags' ? v.join(', ') : k === 'blurb' ? (String(v).length > 90 ? '…' + String(v).slice(-90) : v) : String(v);
   const compare = c => {
     pick = c;
     $('#msb', ov).innerHTML = `<button class="btn sm ghost" data-mback>${ico('chevl', 16)}Back to results</button>
-      <p class="sm muted" style="margin:10px 0 4px">Tick what to use from ${META_SRC[src]}. Anything you typed yourself starts unticked.</p>
+      <p class="sm muted" style="margin:10px 0 4px">Tick what to use from ${(src === 'isbn' ? 'ISBN lookup' : srcById(src).n)}. Anything you typed yourself starts unticked.</p>
       <div class="mcmp">${FIELDS.map(([k, l]) => {
         const now = k === 'c' ? null : b[k], nw = c[k], same = k === 'c' ? !c.hi : JSON.stringify(now) === JSON.stringify(nw), mine = b._src[k] === 'you';
         return `<label class="row mrow ${same ? 'same' : ''}"><input type="checkbox" data-mf="${k}" ${same || mine ? '' : 'checked'} ${same ? 'disabled' : ''}><span class="grow"><b>${l}</b>${mine ? ' <span class="pill warn">You typed this</span>' : ''}${same ? '<small>Same as now</small>' : k === 'c' ? `<span class="mcov">${cover(b, 'xs')}${ico('chevr', 16)}${cover(Object.assign({}, b, {c: c.c}), 'xs')}<small>Higher resolution cover, 1600 × 2400</small></span>` : `<small class="mnow">Now: ${esc(show(k, now))}</small><small class="mnew">New: ${esc(show(k, nw))}</small>`}</span></label>`;
@@ -221,13 +223,13 @@ function metaSearch(b, done) {
     if (t.closest('[data-msrc]')) { src = t.closest('[data-msrc]').dataset.msrc; return search(); }
     if (t.closest('[data-mgo]')) { const v = $('#mq', ov).value.trim(); if (src === 'isbn') b.isbn = v || b.isbn; else q = v || q; return search(); }
     if (t.closest('[data-mpick]')) return compare(cands()[+t.closest('[data-mpick]').dataset.mpick]);
-    if (t.closest('[data-mback]')) return search();
+    if (t.closest('[data-mback]')) { pick = null; return search(); }
     if (t.closest('[data-mnone]')) { closeOv(ov); b._checked = src; done(); return toast('Kept your details'); }
     if (t.closest('[data-mapply]')) {
       const ks = $$('[data-mf]', ov).filter(x => x.checked).map(x => x.dataset.mf);
-      ks.forEach(k => { if (k === 'c') { b.c = pick.c; b._hiCover = true; } else b[k] = Array.isArray(pick[k]) ? pick[k].slice() : pick[k]; b._src[k] = META_SRC[src]; });
+      ks.forEach(k => { if (k === 'c') { b.c = pick.c; b._hiCover = true; } else b[k] = Array.isArray(pick[k]) ? pick[k].slice() : pick[k]; b._src[k] = (src === 'isbn' ? 'ISBN lookup' : srcById(src).n); });
       b._checked = src; closeOv(ov); done();
-      toast(ks.length ? `Updated ${ks.length} detail${ks.length > 1 ? 's' : ''} from ${META_SRC[src]}` : 'Nothing changed');
+      toast(ks.length ? `Updated ${ks.length} detail${ks.length > 1 ? 's' : ''} from ${(src === 'isbn' ? 'ISBN lookup' : srcById(src).n)}` : 'Nothing changed');
     }
   });
   ov.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'mq') { e.preventDefault(); $('[data-mgo]', ov).click(); } });
@@ -262,6 +264,8 @@ function segChange(name, v, btn) {
     case 'tspeed': S.prefs.anim.speed = v; save('prefs'); mark(); return;
     case 'ttsspeed': S.prefs.ttsSpeed = +v; save('prefs'); mark(); if (R.el) updateTTSUI(); return;
     case 'meta': S.prefs.metaSrc = v; save('prefs'); return mark();
+    case 'slook': S.prefs.srcLook = v; save('prefs'); return mark();
+    case 'sndtimer': R.snd.timer = v; return mark();
     case 'channel': S.prefs.channel = v; save('prefs'); toast(v === 'beta' ? 'You\'ll get beta updates (GitHub pre-releases)' : 'Back on the stable channel'); return mark();
     case 'lockkind': S.prefs.lockKind = v; save('prefs'); return render(true);
     case 'ralign': S.r.align = v; save('r'); return rr();
@@ -340,7 +344,7 @@ function readerClick(t, d, e) {
     if (r === 'toc') { tocSheet(); return true; }
     if (r === 'search') { if (!hasText(R.b)) { const o = sheet('Search in this book', noText('Search'), {center: true}); return true; } searchSheet(); return true; }
     if (r === 'bm') { const ex = S.bms.find(m => m.book === R.b.id && m.page === R.page); if (ex) { S.bms = S.bms.filter(m => m !== ex); save('bms'); toast('Bookmark removed'); } else { const m = {id: uid(), book: R.b.id, page: R.page, where: R.b.fmt === 'CBZ' ? `Page ${R.cpage + 1}` : `Chapter 2 · page ${R.page + 1} of ${R.pages}`, note: '', design: S.defDesign, at: 'Today'}; S.bms.push(m); save('bms'); toast(`Bookmarked page ${R.page + 1}`, 'Add a note', () => prompt2(m)); } posUI(R.pages > 1 ? R.page / (R.pages - 1) : 0); refreshPanel(); return true; }
-    if (r === 'more') { menu(t, mItems([['details','Book details','info'],['share','Share','share'],['side','Side by side','layers'],['recap','Recap so far','spark'],['eink','E-ink mode','sun'],['shortcuts','Keyboard shortcuts','key']]), v => { if (v === 'details') { const id = R.b.id; closeReader(true); go('book-' + id); } if (v === 'share') shareSheet(R.b.id); if (v === 'side') { if (R.side) { R.side = null; buildReader(); } else sidePicker(); } if (v === 'recap') recapSheet(); if (v === 'eink') { S.prefs.eink = !S.prefs.eink; save('prefs'); buildReader(); } if (v === 'shortcuts') keysSheet(); }); return true; }
+    if (r === 'more') { menu(t, mItems([['bms','Bookmarks','bm'],['about','About this book','info'],['details','Book page','book'],['share','Share','share'],['side','Side by side','layers'],['recap','Recap so far','spark'],['eink','E-ink mode','sun'],['shortcuts','Keyboard shortcuts','key']]), v => { if (v === 'bms') bmSheet(); if (v === 'about') aboutSheet(); if (v === 'details') { const id = R.b.id; closeReader(true); go('book-' + id); } if (v === 'share') shareSheet(R.b.id); if (v === 'side') { if (R.side) { R.side = null; buildReader(); } else sidePicker(); } if (v === 'recap') recapSheet(); if (v === 'eink') { S.prefs.eink = !S.prefs.eink; save('prefs'); buildReader(); } if (v === 'shortcuts') keysSheet(); }); return true; }
     if (r === 'prev' || r === 'next') { if (t.classList.contains('tapnav')) { if (S.r.tap === 'off') return true; if (S.r.tap === 'next') { turn(1); return true; } } turn(r === 'next' ? 1 : -1); return true; }
     if (r === 'cl' || r === 'cr') { const rtl = R.cdir === 'rtl'; turn((r === 'cr') !== rtl ? 1 : -1); return true; }
   }
@@ -420,6 +424,7 @@ function act(a, t) {
   const id = t.dataset.id ? +t.dataset.id : null;
   const A = {
     palette, goal: goalSheet, reminders: remSheet, wrapped, howshare: howShare, import: importSheet, fakepick: fakePick, filters: filtersSheet, keys: keysSheet,
+    fav: () => { const b = byId(id); b.fav = !b.fav; render(true); toast(b.fav ? 'Added to favorites' : 'Removed from favorites'); },
     acceptshare: () => toast('“Paper Moths” added with Juno\'s notes', 'Open', () => go('book-12')),
     retry: () => { S.demo = 'normal'; mk(); render(); toast('Synced. 3 changes sent, 1 received.'); },
     cancelimport: () => { S.demo = 'normal'; mk(); render(); toast('Import stopped. 4 books were added.'); },
@@ -573,10 +578,3 @@ document.addEventListener('drop', e => { const d = e.target.closest && e.target.
 let rzT; addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (R.el && $('#flow', R.el)) { R.anchor = anchorWord(); layoutPages(); } else if (R.el) drawInk(); }, 120); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && R.autoH) { /* auto-scroll pauses itself while hidden */ } });
 
-/* ---------- mockup strip + start ---------- */
-$('#mkWrap').onclick = () => wrapped();
-$('#mkKeys').onclick = () => keysSheet();
-$('#mkReset').onclick = () => { store.clear(); location.hash = ''; location.reload(); };
-app().innerHTML = shellHTML();
-applyLibOpen(); mk(); applyLook(); route();
-addEventListener('hashchange', route);
