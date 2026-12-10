@@ -48,3 +48,10 @@ runs:
       run: |
         (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018" >/dev/null
         echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+        # Maven Central rate-limits shared CI addresses (HTTP 429). Try Google's mirror of it first.
+        mkdir -p ~/.gradle/init.d
+        cat > ~/.gradle/init.d/mirror.gradle <<'GRADLE'
+        def first = { h -> def m = h.maven { name = "MavenCentralMirror"; url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }; h.remove(m); h.addFirst(m) }
+        beforeSettings { s -> first(s.pluginManagement.repositories) }
+        allprojects { buildscript { first(repositories) }; first(repositories) }
+        GRADLE
