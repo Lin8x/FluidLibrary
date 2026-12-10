@@ -52,6 +52,6 @@ runs:
         mkdir -p ~/.gradle/init.d
         cat > ~/.gradle/init.d/mirror.gradle <<'GRADLE'
         def first = { h -> def m = h.maven { name = "MavenCentralMirror"; url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }; h.remove(m); h.addFirst(m) }
-        beforeSettings { s -> first(s.pluginManagement.repositories) }
+        beforeSettings { s -> def r = s.pluginManagement.repositories; if (r.isEmpty()) r.gradlePluginPortal(); first(r) }
         allprojects { buildscript { first(repositories) }; first(repositories) }
         GRADLE
