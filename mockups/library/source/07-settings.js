@@ -13,6 +13,8 @@ const SECT = [
   ['About'],
   ['about','About & updates','info'],
 ];
+// Extra settings subpages added by later parts: [id, title, icon, parent, parent title, phone title, filter]
+const XSUBP = {};
 const group = (title, inner) => `<div class="group">${title ? `<h3>${title}</h3>` : ''}${inner}</div>`;
 const selRow = (label, path, opts, sub = '') => `<div class="row"><span class="grow">${label}${sub ? `<small>${sub}</small>` : ''}</span><select data-set="${path}">${opts.map(o => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}" ${String(getPath(path)) === String(v) ? 'selected' : ''}>${esc(l)}</option>`; }).join('')}</select></div>`;
 const btnRow = (label, sub, btn, act, cls = '') => `<div class="row"><span class="grow">${label}${sub ? `<small>${sub}</small>` : ''}</span><button class="btn sm ${cls}" data-act="${act}">${btn}</button></div>`;
@@ -123,10 +125,10 @@ views.prefs = sec => {
   const q = (S.setQ || '').toLowerCase();
   const items = SECT.filter(s => s.length === 1 || !q || s[1].toLowerCase().includes(q) || SETS[s[0]]().toLowerCase().replace(/<[^>]+>/g, ' ').includes(q));
   const cur = sec || (phone() ? null : 'general');
-  const SUBP = {bookr: ['bookr', 'Books with their own settings', 'book', 'reading', 'Reading defaults', 'Per-book settings'], sources: ['sources', 'Metadata sources', 'globe', 'library', 'Library & import', 'Sources']};
+  const SUBP = Object.assign({bookr: ['bookr', 'Books with their own settings', 'book', 'reading', 'Reading defaults', 'Per-book settings'], sources: ['sources', 'Metadata sources', 'globe', 'library', 'Library & import', 'Sources']}, XSUBP);
   const nav = `<nav class="setnav" aria-label="Settings sections"><label class="search">${ico('search', 18)}<input id="setq" type="search" placeholder="Search settings" value="${esc(S.setQ || '')}" aria-label="Search settings"></label>${items.map(s => s.length === 1 ? `<h5>${s[0]}</h5>` : `<button data-go="prefs-${s[0]}" class="${cur === s[0] || (SUBP[cur] && s[0] === SUBP[cur][3]) ? 'on' : ''}">${ico(s[2], 19)}${s[1]}</button>`).join('')}</nav>`;
   const st = SUBP[cur] || SECT.find(s => s[0] === cur);
-  return {title: phone() && st ? (SUBP[cur] ? SUBP[cur][5] : st[1]) : 'Settings', back: phone() && sec ? (SUBP[sec] ? 'prefs-' + SUBP[sec][3] : 'prefs') : null, search: false, after: cur === 'bookr' ? brFilter : cur === 'sources' ? srcFilter : null,
+  return {title: phone() && st ? (SUBP[cur] ? SUBP[cur][5] : st[1]) : 'Settings', back: phone() && sec ? (SUBP[sec] ? 'prefs-' + SUBP[sec][3] : 'prefs') : null, search: false, after: cur === 'bookr' ? brFilter : cur === 'sources' ? srcFilter : (SUBP[cur] && SUBP[cur][6]) || null,
     body: `<div class="set ${sec ? 'sub' : ''}">${nav}<div class="setbody">${st ? `${SUBP[cur] ? `<button class="btn sm ghost hide-sm brback" data-go="prefs-${SUBP[cur][3]}">${ico('chevl', 16)}${SUBP[cur][4]}</button>` : ''}<h2 class="hide-sm">${st[1]}</h2>${SETS[cur]()}` : ''}</div></div>`};
 };
 function pinSheet() {
