@@ -497,7 +497,7 @@ document.addEventListener('input', e => {
   if (d.colhl) { S.prefs.col.hl[d.colhl] = t.value; save('prefs'); applyLook(); return; }
   if (d.g) { const ov = t.closest('.ov'); ov._g[d.g] = +t.value; t.parentElement.querySelector('output').textContent = t.value + (d.g === 'amount' ? ' ' + (ov._g.type === 'minutes' ? 'min' : ov._g.type) : ''); return; }
   if (d.rem && t.type === 'range') { const ov = t.closest('.ov'); ov._r[d.rem] = +t.value; t.parentElement.querySelector('output').textContent = t.value; return; }
-  if (d.psize) { penCfg.size = +t.value; return; }
+  if (d.psize !== undefined) { penCfg.size = +t.value; return; }
   if (t.id === 'rscrub') { if (S.r.layout === 'scroll') { const f = $('#flow', R.el); f.scrollTop = t.value / 100 * (f.scrollHeight - f.clientHeight); } else if (R.b.fmt !== 'CBZ') { setPage(Math.round(t.value / 100 * (R.pages - 1))); drawInk(); } return; }
   if (d.set && t.type === 'range') { setPath(d.set, +t.value); const o = t.parentElement.querySelector('output'); if (o) o.textContent = t.value + (d.set === 'prefs.textSize' ? '%' : 'px'); applyLook(); return; }
 });
