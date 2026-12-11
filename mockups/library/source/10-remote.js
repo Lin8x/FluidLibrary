@@ -328,7 +328,7 @@ function linkFlow() {
 
 /* ---------- first run ---------- */
 function firstRun() {
-  const ov = sheet('Welcome to FluidLibrary', `<div class="radone"><span class="spin" style="width:34px;height:34px"></span><h3>Creating your personal key…</h3><p class="sm muted">It's your identity in FluidLibrary. It signs every device you link, and it's sealed by this device's security chip.</p></div>`, {center: true});
+  const ov = sheet('Welcome to FluidLibrary', `<div class="radone"><span class="spin" style="width:34px;height:34px"></span><h3>Setting up FluidLibrary…</h3><p class="sm">${ico('check', 14)} Made your library folder at <b>${esc(LF_DEF[S.plat])}</b><br><span class="spin" style="width:12px;height:12px;display:inline-block;vertical-align:-1px"></span> Creating your personal key</p><p class="sm muted">The key is your identity in FluidLibrary. It signs every device you link, and it's sealed by this device's security chip.</p></div>`, {center: true});
   setTimeout(() => { closeOv(ov); wordsSheet(true, () => {
     const o2 = sheet('Want to use FluidLibrary away from home?', `<div class="radone">${ico('globe', 40)}<p class="sm">Read on your phone at a café, or open the web app at work, without a VPN. It takes about 15 minutes, and you can do it any time in Settings › Linked devices.</p><div style="display:flex;gap:8px;justify-content:center"><button class="btn pri" data-fr="now">Set up now</button><button class="btn ghost" data-fr="later">Later</button></div></div>`, {center: true});
     o2.addEventListener('click', e => { const t = e.target.closest('[data-fr]'); if (!t) return; closeOv(o2); if (t.dataset.fr === 'now') raGuide(null, 0, false); else toast('You can set it up any time in Settings › Linked devices'); }); }); }, 1400);

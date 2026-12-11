@@ -2819,7 +2819,7 @@ function linkFlow() {
 
 /* ---------- first run ---------- */
 function firstRun() {
-  const ov = sheet('Welcome to FluidLibrary', `<div class="radone"><span class="spin" style="width:34px;height:34px"></span><h3>Creating your personal key…</h3><p class="sm muted">It's your identity in FluidLibrary. It signs every device you link, and it's sealed by this device's security chip.</p></div>`, {center: true});
+  const ov = sheet('Welcome to FluidLibrary', `<div class="radone"><span class="spin" style="width:34px;height:34px"></span><h3>Setting up FluidLibrary…</h3><p class="sm">${ico('check', 14)} Made your library folder at <b>${esc(LF_DEF[S.plat])}</b><br><span class="spin" style="width:12px;height:12px;display:inline-block;vertical-align:-1px"></span> Creating your personal key</p><p class="sm muted">The key is your identity in FluidLibrary. It signs every device you link, and it's sealed by this device's security chip.</p></div>`, {center: true});
   setTimeout(() => { closeOv(ov); wordsSheet(true, () => {
     const o2 = sheet('Want to use FluidLibrary away from home?', `<div class="radone">${ico('globe', 40)}<p class="sm">Read on your phone at a café, or open the web app at work, without a VPN. It takes about 15 minutes, and you can do it any time in Settings › Linked devices.</p><div style="display:flex;gap:8px;justify-content:center"><button class="btn pri" data-fr="now">Set up now</button><button class="btn ghost" data-fr="later">Later</button></div></div>`, {center: true});
     o2.addEventListener('click', e => { const t = e.target.closest('[data-fr]'); if (!t) return; closeOv(o2); if (t.dataset.fr === 'now') raGuide(null, 0, false); else toast('You can set it up any time in Settings › Linked devices'); }); }); }, 1400);
@@ -2865,7 +2865,13 @@ $('#mkFirst') && ($('#mkFirst').onclick = () => firstRun());
 // with its details, shelves, progress and notes. A fresh install, or a new device pointed at the folder,
 // rebuilds the whole library from those files.
 S.prefs.lf = Object.assign({path: null, layout: 'author', notes: true, seal: true, opf: true}, S.prefs.lf || {});
-const LF_DEF = {desktop: '~/Books/FluidLibrary', web: '/data/library', tablet: 'Phone storage/Books/FluidLibrary', phone: 'Phone storage/Books/FluidLibrary'};
+// The app's own folder, made on first run in each system's standard place for app data:
+// Linux $XDG_DATA_HOME (~/.local/share), Windows %LOCALAPPDATA%, the server's data volume, and on
+// Android the shared Documents folder, because Android deletes an app's private folders when it's removed.
+const APPDIR = {desktop: '~/.local/share/FluidLibrary', web: '/data', tablet: 'Phone storage/Documents/FluidLibrary', phone: 'Phone storage/Documents/FluidLibrary'};
+const APPDIR_WIN = '%LOCALAPPDATA%\\FluidLibrary';
+const LF_DEF = {desktop: APPDIR.desktop + '/Library', web: '/data/library', tablet: APPDIR.tablet + '/Library', phone: APPDIR.phone + '/Library'};
+const lfBackups = () => APPDIR[S.plat] + (S.plat === 'web' ? '/backups' : '/Backups');
 const libRoot = () => S.prefs.lf.path || LF_DEF[S.plat];
 const safeName = s => String(s).replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim();
 function bookDir(b) {
@@ -2898,7 +2904,7 @@ function infoJSON(b) {
 const lfGroup = () => {
   const p = S.prefs.lf, srv = S.plat === 'web';
   return group('Library folder', `<div class="devrow"><span class="ic">${ico('folder')}</span><span style="flex:1;min-width:0"><b class="ell">${esc(libRoot())}</b><span class="muted sm">${srv ? 'On your server · ' : ''}${books.length} books · ${libSize()} · every book has an info file</span></span><button class="btn sm" data-act6="lfchange">Change</button>${S.plat === 'desktop' ? `<button class="btn sm ghost" data-act6="lfopen">Open</button>` : ''}</div>` +
-    `<p class="xs muted" style="margin:2px 0 10px">Each book is copied here into its own folder, with an info file next to it that holds its details. If you reinstall the app, lose its data or set up a new device, point it at this folder and your whole library comes back.</p>` +
+    `<p class="xs muted" style="margin:2px 0 10px">${S.prefs.lf.path ? 'You moved it here.' : `Made for you when FluidLibrary was installed, in your system's usual place for app data${S.plat === 'desktop' ? ` (${APPDIR_WIN}\\Library on Windows)` : S.plat === 'web' ? '' : ', which is kept if the app is removed'}.`} Each book is copied here into its own folder, with an info file next to it that holds its details. If you reinstall the app, lose its data or set up a new device, point it at this folder and your whole library comes back.</p>` +
     selRow('Folders', 'prefs.lf.layout', [['author', 'Author / Title'], ['cat', 'Category / Author / Title'], ['flat', 'One folder per book']], 'Renaming a book or author moves its folder too') +
     sw('prefs.lf.notes', p.notes, 'Keep progress, notes and highlights in the info files', 'Off: only the book details are kept there') +
     (p.notes ? sw('prefs.lf.seal', p.seal, 'Lock notes and highlights', 'Sealed with your personal key. Your recovery words open them on a new install. Titles and authors stay readable.') : '') +
@@ -2924,8 +2930,8 @@ function lfChange() {
     <pre class="rapre">FL_LIBRARY_DIR=/books</pre><pre class="rapre"># compose.yaml, under the fluidlibrary service\nvolumes:\n  - /srv/books:/books</pre>
     <p class="xs muted">If the new folder already has a FluidLibrary library in it, the server adds its books to yours instead of replacing anything.</p>`, {center: true});
   const mob = S.plat === 'phone' || S.plat === 'tablet';
-  const opts = mob ? [['Phone storage/Books/FluidLibrary', 'Phone storage', 'Default'], ['SD card/Books/FluidLibrary', 'SD card · 41 GB free', ''], ['SD card/Ebooks', 'SD card/Ebooks · has a FluidLibrary library with 12 books', 'found']]
-    : [['~/Books/FluidLibrary', 'Your Books folder', 'Default'], ['/mnt/nas/Books', 'NAS share · has a FluidLibrary library with 12 books', 'found'], ['/media/usb/FluidLibrary', 'USB drive · 112 GB free', '']];
+  const opts = mob ? [[LF_DEF.phone, 'Phone storage · the standard place', 'Default'], ['SD card/Books/FluidLibrary', 'SD card · 41 GB free', ''], ['SD card/Ebooks', 'SD card/Ebooks · has a FluidLibrary library with 12 books', 'found']]
+    : [[LF_DEF.desktop, 'The standard place for app data', 'Default'], ['~/Books/FluidLibrary', 'Your Books folder', ''], ['/mnt/nas/Books', 'NAS share · has a FluidLibrary library with 12 books', 'found'], ['/media/usb/FluidLibrary', 'USB drive · 112 GB free', '']];
   let pick = libRoot(), how = 'move';
   const ov = sheet('Move the library folder', '', {center: true, foot: '<button class="btn pri" data-lf="go">Move</button>'});
   const draw = () => {
@@ -2933,8 +2939,8 @@ function lfChange() {
     $('.body', ov).innerHTML = `<div class="slist">${opts.map(([p, s, tag]) => `<label class="syncrow" style="cursor:pointer"><input type="radio" name="lfp" value="${esc(p)}" ${p === pick ? 'checked' : ''}><span class="grow" style="min-width:0"><b class="ell">${esc(p)}</b><small class="ell">${esc(s)}</small></span>${p === libRoot() ? '<span class="pill">Now</span>' : tag === 'found' ? '<span class="pill acc">Library found</span>' : ''}</label>`).join('')}
       <div class="row"><button class="btn sm ghost" data-lf="other">${ico('folder', 16)}Pick another folder…</button></div></div>
       ${same ? '' : found ? `<div class="row"><span class="grow">That folder already has books<small>Nothing in either library is deleted or replaced</small></span>${seg('lfhow', [['merge', 'Add mine to it'], ['use', 'Switch to that one']], how === 'move' ? (how = 'merge') : how)}</div>`
-        : `<div class="row"><span class="grow">Your books<small>Every file is checked after it's copied, before anything is removed</small></span>${seg('lfhow', [['move', 'Move them'], ['copy', 'Copy, keep the old folder']], how)}</div>`}`;
-    const b = $('[data-lf="go"]', ov); b.disabled = same; b.textContent = same ? 'Already here' : how === 'use' ? 'Switch' : how === 'copy' ? 'Copy' : how === 'merge' ? 'Add my books' : 'Move';
+        : `<div class="lockcard" style="margin-top:6px">${ico('folder', 20)}<span class="grow"><b>Everything moves for you</b><small>Books, info files, covers and drawings. First a backup of the whole folder goes to ${esc(lfBackups())}, and every file is checked at the new place before the old copy is removed.</small></span></div>`}`;
+    const b = $('[data-lf="go"]', ov); b.disabled = same; b.textContent = same ? 'Already here' : how === 'use' ? 'Switch' : how === 'merge' ? 'Add my books' : 'Move everything';
   };
   draw();
   ov.addEventListener('change', e => { if (e.target.name === 'lfp') { pick = e.target.value; how = 'move'; draw(); } });
@@ -2944,10 +2950,10 @@ function lfChange() {
     if (t.dataset.lf === 'other') { if (!opts.find(x => x[0].endsWith('/Reading'))) opts.push([mob ? 'Phone storage/Reading' : '~/Reading', 'Picked just now · empty folder', '']); pick = opts[opts.length - 1][0]; how = 'move'; return draw(); }
     const n = books.length;
     $('.foot', ov).innerHTML = '';
-    $('.body', ov).innerHTML = `<div class="radone"><span class="spin" style="width:30px;height:30px"></span><h3 id="lfmsg">${how === 'use' ? 'Reading the info files there…' : `Copying 0 of ${n} books…`}</h3><div class="rabar" style="width:min(320px,80%)"><i id="lfbar" style="width:0"></i></div><p class="sm muted">You can keep reading while this runs.</p></div>`;
-    let i = 0; const tm = setInterval(() => { i++; const bar = $('#lfbar', ov); if (!bar) return clearInterval(tm); bar.style.width = (i / n * 100) + '%'; if (how !== 'use') $('#lfmsg', ov).textContent = i < n ? `Copying ${i} of ${n} books…` : 'Checking every file…';
+    $('.body', ov).innerHTML = `<div class="radone"><span class="spin" style="width:30px;height:30px"></span><h3 id="lfmsg">${how === 'use' ? 'Reading the info files there…' : 'Backing up the folder…'}</h3><div class="rabar" style="width:min(320px,80%)"><i id="lfbar" style="width:0"></i></div><p class="sm muted">You can keep reading while this runs.</p></div>`;
+    let i = 0; const tm = setInterval(() => { i++; const bar = $('#lfbar', ov); if (!bar) return clearInterval(tm); bar.style.width = (i / n * 100) + '%'; if (how !== 'use') $('#lfmsg', ov).textContent = i < n / 3 ? 'Backing up the folder…' : i < n ? `Moving ${i} of ${n} books…` : 'Checking every file…';
       if (i >= n + 2) { clearInterval(tm); S.prefs.lf.path = pick === LF_DEF[S.plat] ? null : pick; save('prefs'); closeOv(ov); render(true);
-        toast(how === 'use' ? 'Switched. Your library now shows the 12 books in that folder.' : how === 'merge' ? `Added your ${n} books. That folder now has ${n + 12}.` : how === 'copy' ? `Copied ${n} books. The old folder is still there.` : `Moved ${n} books. Every file checked, then the old copies were removed.`); } }, 90);
+        toast(how === 'use' ? 'Switched. Your library now shows the 12 books in that folder.' : how === 'merge' ? `Added your ${n} books. That folder now has ${n + 12}, and a backup of both is in ${lfBackups()}.` : `Moved everything. A backup of the old folder is in ${lfBackups()}.`); } }, 90);
   });
 }
 
