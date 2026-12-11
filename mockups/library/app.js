@@ -711,23 +711,59 @@ const hasText = b => !b.scan || !!S.ocr[b.id];
 const origAble = b => b.fmt === 'PDF' || !!b.scan;
 const isOrig = () => !!R.b && R.b.fmt !== 'CBZ' && R.view === 'orig';
 function origPages() {
-  const ps = CH.filter(p => !Array.isArray(p)), out = []; let cur = [], n = 0;
-  ps.forEach(p => { const w = p.split(/\s+/).length; if (cur.length && n + w > 300) { out.push(cur); cur = []; n = 0; } cur.push(p); n += w; });
+  // A printed book: a page holds about 300 words, and every chapter starts on a fresh page.
+  const out = []; let cur = [], n = 0;
+  CH.forEach(p => {
+    if (Array.isArray(p)) { if (cur.length) out.push(cur); cur = [p]; n = 90; return; }
+    const w = p.split(/\s+/).length; if (cur.length && n + w > 215) { out.push(cur); cur = []; n = 0; } cur.push(p); n += w;
+  });
   if (cur.length) out.push(cur); return out;
 }
 function origHTML() {
   const pages = origPages(), n = pages.length, i = R.opage = Math.min(R.opage || 0, n - 1), scan = !hasText(R.b);
-  const title = (CH.find(Array.isArray) || [, ''])[1];
   return `${scan ? `<div class="obanner">${ico('eye', 18)}<span class="grow"><b>Scanned pages, no text yet</b><small>Listening, search, highlights, the dictionary and text settings need text. Page turns, zoom, the pen and bookmarks all work.</small></span><button class="btn sm pri" data-act="ocr">Recognize text</button></div>` : ''}
-    <div class="obody ${R.ofit === 'width' ? 'fitw' : ''} ${scan ? 'hasban' : ''}" style="--oz:${R.ozoom || 1}"><div class="opage ${R.b.scan ? 'scan' : ''} ${S.r.oinv ? 'inv' : ''}" role="img" aria-label="Page ${i + 1} of ${n}${scan ? ', a scanned image without text' : ''}"><div class="oin">${i === 0 ? `<h2>${esc(title)}</h2>` : ''}${pages[i].map(t => `<p>${esc(t)}</p>`).join('')}</div><span class="opn">${i + 23}</span></div></div>
+    <div class="obody ${R.ofit === 'width' ? 'fitw' : ''} ${scan ? 'hasban' : ''}" style="--oz:${R.ozoom || 1}"><div class="opage ${R.b.scan ? 'scan' : ''} ${S.r.oinv ? 'inv' : ''}" role="img" aria-label="Page ${i + 1} of ${n}${scan ? ', a scanned image without text' : ''}"><div class="oin">${pages[i].map(t => Array.isArray(t) ? `<h2 class="ochap">${esc(t[1])}</h2>` : `<p>${esc(t)}</p>`).join('')}</div><span class="opn">${i + 23}</span></div></div>
     ${showArrows() ? `<button class="edgebtn l" data-r="prev" aria-label="Previous page">${ico('chevl')}</button><button class="edgebtn r" data-r="next" aria-label="Next page">${ico('chevr')}</button>` : ''}${R.pen ? penHTML() : ''}`;
 }
 function origTurn(dir) {
   const n = origPages().length, np = (R.opage || 0) + dir;
   if (np < 0 || np >= n) { toast(dir > 0 ? 'That\'s the end of this sample' : 'This is the first page'); return; }
+  const was = $('.opage', R.el), old = was && was.cloneNode(true), r = was && was.getBoundingClientRect();
   R.opage = np; buildReader();
-  if (animOn()) { const o = $('.opage', R.el); o && o.animate([{transform: `translateX(${dir * 40}px)`, opacity: .3}, {transform: 'none', opacity: 1}], {duration: turnSpeed() * 800, easing: 'cubic-bezier(.2,.8,.2,1)'}); }
+  origAnim(dir, old, r, null);
 }
+// Original pages turn with the same style as text pages: curl, slide, swipe up, fade or instant.
+async function origAnim(dir, old, r, ready) {
+  const box = $('.obody', R.el);
+  const style = !animOn() ? 'none' : S.prefs.anim.turn, dur = turnSpeed() * 1000;
+  if (style === 'none' || !old || !box || !r) { await ready; return; }
+  const br = box.getBoundingClientRect();
+  old.style.cssText += `;position:absolute;margin:0;left:${r.left - br.left + box.scrollLeft}px;top:${r.top - br.top + box.scrollTop}px;width:${r.width}px;height:${r.height}px;z-index:2;pointer-events:none`;
+  box.appendChild(old);
+  await ready;
+  const pg = $('.opage', R.el); if (!pg || !old.isConnected) { old.remove(); return; }
+  const ease = 'cubic-bezier(.25,.8,.25,1)', done = () => old.remove();
+  if (style === 'slide') {
+    old.animate([{transform: 'none'}, {transform: `translateX(${-dir * (r.width + 40)}px)`}], {duration: dur, easing: ease, fill: 'forwards'}).onfinish = done;
+    pg.animate([{transform: `translateX(${dir * (r.width + 40)}px)`}, {transform: 'none'}], {duration: dur, easing: ease});
+  } else if (style === 'fade') {
+    old.animate([{opacity: 1}, {opacity: 0}], {duration: dur * .8, easing: 'ease-out', fill: 'forwards'}).onfinish = done;
+    pg.animate([{opacity: 0}, {opacity: 1}], {duration: dur * .8, easing: 'ease-out'});
+  } else if (style === 'vertical') {
+    old.animate([{transform: 'none', opacity: 1}, {transform: `translateY(${-dir * 60}px)`, opacity: 0}], {duration: dur * .7, easing: ease, fill: 'forwards'}).onfinish = done;
+    pg.animate([{transform: `translateY(${dir * 60}px)`, opacity: 0}, {transform: 'none', opacity: 1}], {duration: dur, easing: ease});
+  } else {
+    // curl: going forward the old page lifts away from the spine; going back the new page swings in over it
+    box.style.perspective = '2200px';
+    const leaf = dir > 0 ? old : pg;
+    if (dir < 0) { old.style.zIndex = 0; pg.style.zIndex = 3; }
+    leaf.style.transformOrigin = 'left center'; leaf.style.backfaceVisibility = 'hidden';
+    const kf = [{transform: 'rotateY(0deg)'}, {transform: 'rotateY(-88deg) skewY(-2deg)', offset: .5, filter: 'brightness(.82)'}, {transform: 'rotateY(-180deg)'}];
+    const a = leaf.animate(dir > 0 ? kf : kf.slice().reverse(), {duration: dur * 1.2, easing: 'cubic-bezier(.33,.08,.2,1)', fill: dir > 0 ? 'forwards' : 'none'});
+    a.onfinish = () => { done(); pg.style.zIndex = ''; leaf.style.transformOrigin = ''; leaf.style.backfaceVisibility = ''; box.style.perspective = ''; };
+  }
+}
+
 function setView(v) {
   if (v === 'text' && !hasText(R.b)) { ocrSheet(); return; }
   const n = origPages().length;
@@ -759,14 +795,19 @@ function ocrSheet() {
   };
 }
 function textHTML() {
-  let si = 0, wi = 0;
+  let si = 0, wi = 0, k = 0;
+  const pdf = R.b && R.b.fmt === 'PDF', rf = S.prefs.reflow || {}, title = R.b ? R.b.t.toUpperCase() : '';
+  // What a raw PDF extraction leaves behind when a cleanup switch is off: running heads, page numbers, page marks.
+  const junk = () => { if (!pdf) return ''; const pn = 23 + Math.floor(k / 3); if (k++ % 3 !== 2) return '';
+    return (rf.marks ? `<span class="pmark" aria-hidden="true">p. ${pn}</span>` : '') + (!rf.heads ? `<p class="rawpdf">${esc(title)}</p>` : '') + (!rf.pagenums ? `<p class="rawpdf">${pn}</p>` : ''); };
   return CH.map(p => {
-    if (Array.isArray(p)) return `<h2>${esc(p[1])}</h2>`;
+    if (Array.isArray(p)) return `<h2 class="chstart">${esc(p[1])}</h2>`;
+    const extra = junk();
     const sents = p.match(/[^.!?]+[.!?]+["”]?\s*|[^.!?]+$/g) || [p];
     return '<p>' + sents.map(s => `<span class="s" data-s="${si++}">` + s.trim().split(/\s+/).map(w => {
       const inner = S.r.bionic ? `<b>${esc(w.slice(0, Math.ceil(w.length / 2)))}</b>${esc(w.slice(Math.ceil(w.length / 2)))}` : esc(w);
       return `<span class="w" data-i="${wi++}">${inner}</span>`;
-    }).join(' ') + '</span>').join(' ') + '</p>';
+    }).join(' ') + '</span>').join(' ') + '</p>' + extra;
   }).join('');
 }
 // Each book reads with the defaults plus its own changes, unless "use defaults for every book" is on.
@@ -824,7 +865,7 @@ function bodyHTML() {
   if (R.side) return sideHTML();
   if (isOrig()) return origHTML();
   const scroll = r.layout === 'scroll';
-  return `<div class="pagearea" id="pa"><div class="flow ${scroll ? 'scroll' : ''} ${r.bionic ? 'bionic' : ''}" id="flow" style="${r.bold ? 'font-weight:600' : ''}">${textHTML()}</div>${R.focus === 'guide' ? '<div class="guide" id="guide" style="top:35%"></div>' : ''}</div>
+  return `<div class="pagearea" id="pa"><div class="flow ${scroll ? 'scroll' : ''} ${r.bionic ? 'bionic' : ''} ${R.b.fmt !== 'PDF' || (S.prefs.reflow || {}).newpage !== false ? 'chbreak' : ''}" id="flow" style="${r.bold ? 'font-weight:600' : ''}">${textHTML()}</div>${R.focus === 'guide' ? '<div class="guide" id="guide" style="top:35%"></div>' : ''}</div>
     ${showArrows() ? `<button class="edgebtn l" data-r="prev" aria-label="Previous page">${ico('chevl')}</button><button class="edgebtn r" data-r="next" aria-label="Next page">${ico('chevr')}</button>` : ''}${R.pen ? penHTML() : ''}`;
 }
 
@@ -835,6 +876,10 @@ function layoutPages() {
   const pa = $('#pa', R.el), fl = $('#flow', R.el); if (!pa || !fl) return;
   if (S.r.layout === 'scroll') {
     fl.style.columnWidth = ''; fl.style.width = ''; fl.style.transform = '';
+    // In scroll mode a new chapter still starts at the top of a fresh screen, like a new page.
+    const hs = fl.classList.contains('chbreak') ? $$('h2.chstart', fl).slice(1) : [];
+    hs.forEach(h => h.style.marginTop = '');
+    hs.forEach(h => { const H = fl.clientHeight, top = h.offsetTop, gap = H - (top % H); h.style.marginTop = `calc(${gap > H * .15 ? gap : gap + H}px + 1em)`; h.classList.add('newscreen'); });
     if (R.anchor != null) { const w = $(`.w[data-i="${R.anchor}"]`, fl); if (w) fl.scrollTop = w.offsetTop - 20; }
     const upd = () => { const p = fl.scrollTop / Math.max(1, fl.scrollHeight - fl.clientHeight); posUI(p); };
     fl.onscroll = upd; upd(); drawInk(); return;
@@ -871,7 +916,7 @@ function posUI(frac) {
 function turn(dir) {
   if (R.b.fmt === 'CBZ') return comicTurn(dir);
   if (isOrig()) return origTurn(dir);
-  if (S.r.layout === 'scroll') { const fl = $('#flow', R.el); fl.scrollBy({top: dir * fl.clientHeight * .9, behavior: animOn() ? 'smooth' : 'auto'}); return; }
+  if (S.r.layout === 'scroll') { const fl = $('#flow', R.el), H = fl.clientHeight, ch = dir > 0 && $$('h2.newscreen', fl).map(h => h.offsetTop - 24).find(t => t > fl.scrollTop + 8 && t <= fl.scrollTop + H); if (ch) { fl.scrollTo({top: ch, behavior: animOn() ? 'smooth' : 'auto'}); return; } fl.scrollBy({top: dir * H * .9, behavior: animOn() ? 'smooth' : 'auto'}); return; }
   const np = R.page + dir;
   if (np < 0 || np >= R.pages) { toast(dir > 0 ? 'That\'s the end of this sample chapter' : 'This is the start of the chapter'); return; }
   const style = !animOn() ? 'none' : S.prefs.anim.turn, dur = turnSpeed() * 1000;
@@ -1126,7 +1171,7 @@ function panelBody() {
     ${r.layout === 'scroll' ? slider('mw', 'Line length', 480, 1000, 20, 'px') : ''}
     <h4>Alignment</h4>${seg('ralign', [['justify','Justified'],['left','Left']], r.align, true)}
     <div class="rown">${S.prefs.forceR ? `<b>Every book uses your defaults</b><span>Per-book settings are switched off, so changes here change your defaults.</span>` : S.bookR[R.b.id] ? `<b>This book has its own settings</b><span>${esc(rSummary(S.bookR[R.b.id]))}</span>` : `<b>This book uses your defaults</b><span>Change anything here and it's kept for this book only.</span>`}<div>${!S.prefs.forceR && S.bookR[R.b.id] ? `<button class="btn sm" data-act="rdefault">Make these my defaults</button><button class="btn sm" data-act="rbookreset">Reset this book</button>` : ''}<button class="btn sm" data-act="rglobal">${ico('gear', 16)}Settings for all books</button></div></div>`;
-  if (R.ptab === 'mode' && isOrig()) return gbar + viewSeg() + `<h4>Page turn</h4><div class="opt">${['slide','fade','none'].map(v => opt('turn', v, {slide:'Slide', fade:'Fade', none:'Instant'}[v], S.prefs.anim.turn)).join('')}</div>${tapNavHTML()}
+  if (R.ptab === 'mode' && isOrig()) return gbar + viewSeg() + `<h4>Page turn</h4><div class="opt">${['curl','slide','vertical','fade','none'].map(v => opt('turn', v, {curl:'Page curl', slide:'Slide', vertical:'Swipe up', fade:'Fade', none:'Instant'}[v], S.prefs.anim.turn)).join('')}</div>${tapNavHTML()}
     ${hasText(R.b) ? '<p class="muted xs">Focus modes, auto-scroll and side by side work in Reflowed text.</p>' : noText('Focus modes and side by side')}`;
   if (R.ptab === 'mode') {
     if (comic) return gbar + `<h4>Reading direction</h4><div class="opt">${opt('cdir', 'rtl', 'Right to left (manga)', R.cdir, 'slide')}${opt('cdir', 'ltr', 'Left to right', R.cdir, 'slide')}${opt('cdir', 'webtoon', 'Vertical scroll', R.cdir, 'vertical')}</div>

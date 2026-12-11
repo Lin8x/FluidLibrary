@@ -691,3 +691,14 @@ mark{background:rgba(255,200,0,.5);color:inherit;border-radius:3px}
 .bmtick{position:absolute;top:50%;width:10px;height:16px;margin:-8px 0 0 -5px;background:var(--acc);clip-path:polygon(0 0,100% 0,100% 100%,50% 75%,0 100%);z-index:3}
 .scrub{position:relative}
 .favon{color:var(--acc)}
+
+/* round 4c: original pages always fit the screen; chapters start on a new page */
+.obody{container-type:size}
+.opage{height:calc(min(100cqh, 100cqw * 1.414) * var(--oz,1))}
+.obody.fitw .opage{height:auto;width:calc(min(100cqw,760px) * var(--oz,1))}
+.opage .ochap{margin-top:22%}
+.flow.chbreak h2.chstart:not(:first-child){break-before:column;margin-top:22%}
+.flow.chbreak.scroll h2.chstart.newscreen{position:relative;padding-top:1.4em}
+.flow.chbreak.scroll h2.chstart.newscreen::before{content:'';position:absolute;left:30%;right:30%;top:0;border-top:1px solid color-mix(in srgb,currentColor 22%,transparent)}
+.flow .rawpdf{font-family:Inter,system-ui,sans-serif;font-size:.62em;letter-spacing:.08em;opacity:.55;text-indent:0;text-align:center;margin:.4em 0}
+.flow .pmark{float:right;font-family:Inter,system-ui,sans-serif;font-size:.6em;opacity:.5;margin-left:.6em}

@@ -239,9 +239,45 @@ function origTurn(dir) {
   const np = (R.opage || 0) + dir;
   if (np < 0) return toast('This is the first page');
   if (np >= R.npages) { if (R.b.status !== 'finished') toast('That was the last page', 'Mark as finished', () => markFinished(R.b.id)); else toast('That was the last page'); return; }
+  const was = $('.opage', R.el), old = was && was.cloneNode(true);
+  // a cloned canvas is blank, so carry the old page's pixels over
+  if (old) { const c0 = $('canvas', was), c1 = $('canvas', old); if (c0 && c1) { c1.width = c0.width; c1.height = c0.height; c1.style.cssText = c0.style.cssText; c1.getContext('2d').drawImage(c0, 0, 0); } }
+  const r = was && was.getBoundingClientRect();
   R.opage = np; buildReader(); savePos();
-  if (animOn()) { const o = $('.opage', R.el); o && o.animate([{transform: `translateX(${dir * 40}px)`, opacity: .3}, {transform: 'none', opacity: 1}], {duration: turnSpeed() * 800, easing: 'cubic-bezier(.2,.8,.2,1)'}); }
+  origAnim(dir, old, r, R.drawing);
 }
+// Original pages turn with the same style as text pages: curl, slide, swipe up, fade or instant.
+async function origAnim(dir, old, r, ready) {
+  const box = $('.obody', R.el);
+  const style = !animOn() ? 'none' : S.prefs.anim.turn, dur = turnSpeed() * 1000;
+  if (style === 'none' || !old || !box || !r) { await ready; return; }
+  const br = box.getBoundingClientRect();
+  old.style.cssText += `;position:absolute;margin:0;left:${r.left - br.left + box.scrollLeft}px;top:${r.top - br.top + box.scrollTop}px;width:${r.width}px;height:${r.height}px;z-index:2;pointer-events:none`;
+  box.appendChild(old);
+  await ready;
+  const pg = $('.opage', R.el); if (!pg || !old.isConnected) { old.remove(); return; }
+  const ease = 'cubic-bezier(.25,.8,.25,1)', done = () => old.remove();
+  if (style === 'slide') {
+    old.animate([{transform: 'none'}, {transform: `translateX(${-dir * (r.width + 40)}px)`}], {duration: dur, easing: ease, fill: 'forwards'}).onfinish = done;
+    pg.animate([{transform: `translateX(${dir * (r.width + 40)}px)`}, {transform: 'none'}], {duration: dur, easing: ease});
+  } else if (style === 'fade') {
+    old.animate([{opacity: 1}, {opacity: 0}], {duration: dur * .8, easing: 'ease-out', fill: 'forwards'}).onfinish = done;
+    pg.animate([{opacity: 0}, {opacity: 1}], {duration: dur * .8, easing: 'ease-out'});
+  } else if (style === 'vertical') {
+    old.animate([{transform: 'none', opacity: 1}, {transform: `translateY(${-dir * 60}px)`, opacity: 0}], {duration: dur * .7, easing: ease, fill: 'forwards'}).onfinish = done;
+    pg.animate([{transform: `translateY(${dir * 60}px)`, opacity: 0}, {transform: 'none', opacity: 1}], {duration: dur, easing: ease});
+  } else {
+    // curl: going forward the old page lifts away from the spine; going back the new page swings in over it
+    box.style.perspective = '2200px';
+    const leaf = dir > 0 ? old : pg;
+    if (dir < 0) { old.style.zIndex = 0; pg.style.zIndex = 3; }
+    leaf.style.transformOrigin = 'left center'; leaf.style.backfaceVisibility = 'hidden';
+    const kf = [{transform: 'rotateY(0deg)'}, {transform: 'rotateY(-88deg) skewY(-2deg)', offset: .5, filter: 'brightness(.82)'}, {transform: 'rotateY(-180deg)'}];
+    const a = leaf.animate(dir > 0 ? kf : kf.slice().reverse(), {duration: dur * 1.2, easing: 'cubic-bezier(.33,.08,.2,1)', fill: dir > 0 ? 'forwards' : 'none'});
+    a.onfinish = () => { done(); pg.style.zIndex = ''; leaf.style.transformOrigin = ''; leaf.style.backfaceVisibility = ''; box.style.perspective = ''; };
+  }
+}
+
 async function setView(v) {
   if (v === 'text' && !hasText(R.b)) return toast("This PDF is scanned pages with no text layer, so it can't be shown as text.");
   stopTTS();
