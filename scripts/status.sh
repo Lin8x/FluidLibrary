@@ -39,16 +39,12 @@ const env = process.env;
 const asJson = env.STATUS_JSON === "1";
 
 // Every file a complete release carries (release.yml builds these; the .asc files are signed
-// with the release key). Keep in step with release.yml if packaging changes.
+// with the release key). Keep in step with release.yml if packaging changes. No macOS or iOS builds.
 const EXPECTED_ASSETS = [
   "FluidLibrary.apk",
-  "FluidLibrary.ipa",
-  "FluidLibrary-iOS-Xcode.zip",
   "FluidLibrary-windows-x64-setup.exe", "FluidLibrary-windows-x64-setup.exe.sig",
   "FluidLibrary-windows-x64.msi",
   "FluidLibrary-windows-x64-portable.zip",
-  "FluidLibrary-macos-universal.dmg",
-  "FluidLibrary-macos-universal.app.tar.gz", "FluidLibrary-macos-universal.app.tar.gz.sig",
   "FluidLibrary-linux-x86_64.AppImage", "FluidLibrary-linux-x86_64.AppImage.sig",
   "FluidLibrary-linux-aarch64.AppImage", "FluidLibrary-linux-aarch64.AppImage.sig",
   "FluidLibrary-linux-x86_64.tar.gz", "FluidLibrary-linux-aarch64.tar.gz",

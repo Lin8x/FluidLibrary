@@ -35,7 +35,8 @@ check() {  # prints the jobs; returns 0 live, 1 failed with no release, 2 still 
   else
     echo "   (the release workflow for $tag hasn't started yet)"
   fi
-  if [ -n "$release" ] && node -e 'const r = JSON.parse(require("fs").readFileSync(0, "utf8")); process.exit(r.draft ? 1 : 0)' <<< "$release"; then
+  # gh prints GitHub's "Not Found" reply on stdout too, so only a reply with this tag is a release
+  if [ -n "$release" ] && node -e 'const r = JSON.parse(require("fs").readFileSync(0, "utf8")); process.exit(r.tag_name === process.argv[1] && !r.draft ? 0 : 1)' "$tag" <<< "$release" 2>/dev/null; then
     local n; n="$(node -e 'console.log((JSON.parse(require("fs").readFileSync(0, "utf8")).assets || []).length)' <<< "$release")"
     say "$tag is live with $n files: https://github.com/$repo/releases/tag/$tag"
     return 0
