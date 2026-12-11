@@ -147,9 +147,9 @@ function qrSvg(seed) {
 function shareSheet(id) {
   const b = byId(id), n = S.hl.filter(h => h.book === b.id).length;
   const ov = sheet('Share “' + b.t + '”', `<div style="display:flex;gap:14px;align-items:center;margin:8px 0 4px"><div style="width:56px">${cover(b)}</div><div><b>${esc(b.t)}</b><div class="muted sm">${b.fmt} · ${b.size} · ${b.drm ? 'DRM protected' : 'DRM-free'}</div></div></div>
-    ${b.drm ? `<div class="banner warn" style="margin-top:10px">${ico('lock')}<div class="grow sm">This book has DRM, so the file can't be passed on. Your friend gets your notes, highlights and bookmarks, which attach to their own copy when they have one.</div></div>` : ''}
+    ${b.drm ? `<div class="banner warn" style="margin-top:10px">${ico('lock')}<div class="grow sm">This book has DRM. You can still send the file: it goes as it is, with its DRM still on, so your friend needs an app and account that can open it. Your notes, highlights and bookmarks also attach to their own copy if they have one.</div></div>` : ''}
     <div class="group" style="margin-top:10px"><h3>What to include</h3>
-      ${sw('x.file', !b.drm, 'The book file', b.drm ? 'Not possible for DRM books' : b.size + ', DRM-free', b.drm)}
+      ${sw('x.file', !b.drm, 'The book file', b.drm ? b.size + ', sent with its DRM, your choice' : b.size + ', DRM-free')}
       ${sw('x.meta', true, 'Details, cover and blurb', 'Including edits you made')}${sw('x.rate', true, 'Your rating and tags')}
       ${sw('x.hl', true, 'Highlights and notes', n + ' items')}${sw('x.ink', true, 'Drawings in the margins')}${sw('x.bm', true, 'Your bookmark design', design(S.defDesign).name)}${sw('x.pos', false, 'Where you are in the book', 'Off by default')}</div>
     <div class="group"><h3>Send to</h3>${friends.map(f => `<div class="devrow"><span class="ic">${ico('user')}</span><span class="grow" style="flex:1"><b>${esc(f.n)}</b><br><span class="muted sm">${esc(f.d)}</span></span><button class="btn sm pri" data-sendto="${esc(f.n)}">Send</button></div>`).join('')}</div>
@@ -162,7 +162,7 @@ function howShare() {
     <div class="steps">
       <div><span><b>Choose what goes with it.</b> The file, its details and blurb, your rating and tags, highlights and notes, drawings, and your bookmark design. Each one has its own switch.</span></div>
       <div><span><b>Send it the way you like.</b> To friends you've linked (on the same network, over Tailscale, or through your own FluidLibrary server), as a QR code, or as a one-time link. There's no FluidLibrary cloud in the middle.</span></div>
-      <div><span><b>Only DRM-free books go in full.</b> For DRM books and store purchases, only your notes and bookmarks are sent. They attach to your friend's own copy, matched by ISBN or title.</span></div>
+      <div><span><b>Any book can go in full.</b> DRM books are sent as they are, with the DRM still on, and only if you turn on the book file. Your notes and bookmarks attach to your friend's own copy, matched by ISBN or title.</span></div>
       <div><span><b>Private by design.</b> Everything is encrypted end to end, the link works once and expires in 24 hours, and you can see and revoke what you've shared in Settings › Sharing.</span></div>
       <div><span><b>Their copy is theirs.</b> Your friend's highlights stay separate from yours. Shared notes show with your name, and they can hide them.</span></div></div>`, {center: true});
 }
