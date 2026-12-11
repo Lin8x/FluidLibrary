@@ -434,10 +434,10 @@ function panelBody() {
   if (R.ptab === 'listen' && isOrig()) return `<div class="lockcard">${ico('head', 20)}<span class="grow"><b>Listening reads the text version</b><small>Switch to Reflowed text to follow along word by word.</small></span><button class="btn sm pri" data-act="totext">Switch</button></div>`;
   if (R.ptab === 'listen') {
     const t = R.tts;
-    return `<div class="card" style="text-align:center;margin-top:6px"><div class="big" style="font-size:22px">${t && t.on ? 'Reading aloud' : t ? 'Paused' : 'Ready to read aloud'}</div><p class="muted sm">${!ttsOK() ? 'This device has no read-aloud voices.' : t ? 'The marked sentence on the page is ' + (t.on ? 'being read now' : 'where it picks up') : 'Starts at the top of this page'}</p>
+    return `<div class="card" style="text-align:center;margin-top:6px"><div class="big" style="font-size:22px">${t && t.on ? 'Reading aloud' : t ? 'Paused' : 'Ready to read aloud'}</div><p class="muted sm">${!ttsOK() ? (NTTS ? 'This phone has no text-to-speech app yet. Tap Get voices below.' : 'This device has no read-aloud voices.') : t ? 'The marked sentence on the page is ' + (t.on ? 'being read now' : 'where it picks up') : 'Starts at the top of this page'}</p>
       <div style="display:flex;justify-content:center;gap:8px"><button class="ib" data-tts="back" aria-label="Previous sentence">${ico('undo')}</button><button class="btn pri lg" data-tts="toggle">${ico(t && t.on ? 'pause' : 'play', 18)}${t && t.on ? 'Pause' : 'Play'}</button><button class="ib" data-tts="fwd" aria-label="Next sentence">${ico('redo')}</button></div></div>
       <h4>Speed</h4>${seg('ttsspeed', [[.75,'0.75×'],[1,'1×'],[1.25,'1.25×'],[1.5,'1.5×'],[2,'2×']], S.prefs.ttsSpeed, true)}
-      <h4>Voice</h4><select data-voice aria-label="Voice"><option value="">System default</option>${ttsVoices().map(v => `<option value="${esc(v.name)}" ${S.prefs.voice === v.name ? 'selected' : ''}>${esc(v.name)} (${esc(v.lang)})${v.localService ? '' : ' · online'}</option>`).join('')}</select>
+      <h4>Voice</h4><select data-voice aria-label="Voice"><option value="">System default</option>${voiceOpts()}</select>${NTTS ? '<button class="btn sm" data-tts="get" style="margin-top:6px">Get more voices</button>' : ''}
       <h4>Sleep timer</h4>${seg('sleep', [[0,'Off'],[15,'15 min'],[30,'30 min'],['ch','End of chapter']], t ? t.sleep || 0 : 0, true)}
       <p class="muted xs">Uses your device's own voices${S.plat === 'desktop' ? '' : ' (natural voices can be added in your system settings)'}. The page follows along.</p>`;
   }
@@ -474,7 +474,7 @@ function flashZones() {
 // Marks the sentence and word being read (or where it will pick up when paused) and keeps it on screen.
 function playerHTML() {
   const t = R.tts;
-  return `<div style="display:flex;align-items:center;gap:6px;padding:4px 0;font-size:13px;flex-wrap:wrap;justify-content:center"><button class="ib" data-tts="back" aria-label="Previous sentence">${ico('undo', 18)}</button><button class="btn sm pri" data-tts="toggle">${ico(t.on ? 'pause' : 'play', 16)}${t.on ? 'Pause' : 'Play'}</button><button class="ib" data-tts="fwd" aria-label="Next sentence">${ico('redo', 18)}</button><span class="pill">${S.prefs.ttsSpeed}×</span><span class="pill">${esc(S.prefs.voice.split(' ')[0])}</span>${t.sleep ? `<span class="pill">${ico('moon', 12)}${t.sleep === 'ch' ? 'End of chapter' : t.sleep + ' min'}</span>` : ''}<button class="btn sm ghost" data-tts="stop">Stop</button></div>`;
+  return `<div style="display:flex;align-items:center;gap:6px;padding:4px 0;font-size:13px;flex-wrap:wrap;justify-content:center"><button class="ib" data-tts="back" aria-label="Previous sentence">${ico('undo', 18)}</button><button class="btn sm pri" data-tts="toggle">${ico(t.on ? 'pause' : 'play', 16)}${t.on ? 'Pause' : 'Play'}</button><button class="ib" data-tts="fwd" aria-label="Next sentence">${ico('redo', 18)}</button><span class="pill">${S.prefs.ttsSpeed}×</span><span class="pill">${esc(curVoiceName())}</span>${t.sleep ? `<span class="pill">${ico('moon', 12)}${t.sleep === 'ch' ? 'End of chapter' : t.sleep + ' min'}</span>` : ''}<button class="btn sm ghost" data-tts="stop">Stop</button></div>`;
 }
 
 /* focus overlays */

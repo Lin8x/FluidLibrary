@@ -169,6 +169,7 @@ document.addEventListener('click', e => {
   if (d.rdel) { const ov = t.closest('.ov'); ov._r.times.splice(+d.rdel, 1); return ov._draw(); }
   if (d.copy || d.copytext) { const txt = d.copytext || $('#' + d.copy).textContent; (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copied'), () => toast('Copying is blocked in this preview; select the text instead')); return; }
   if (d.pal) return;
+  if (d.ttsget !== undefined) return ttsGet();
   if (t.closest('.reader') && readerClick(t, d, e)) return;
   if (t.closest('.reader')) { const ln = t.closest('a[data-href],a[data-ext]'); if (ln) { e.preventDefault(); return followLink(ln); } }
   if (d.act) { e.preventDefault(); return act(d.act, t); }
@@ -240,6 +241,7 @@ function readerClick(t, d, e) {
     if (d.hs === 'del') { S.hl = S.hl.filter(x => x !== h); save('hl'); applyHl(); closeSelbar(); refreshPanel(); toast('Highlight removed', 'Undo', () => { S.hl.push(h); save('hl'); applyHl(); refreshPanel(); }); }
     refreshPanel(); return true;
   }
+  if (d.tts === 'get') { ttsGet(); return true; }
   if (d.tts) {
     if ((d.tts === 'back' || d.tts === 'fwd') && !R.tts) R.tts = {on: false, s: firstSentence(), w: 0, sleep: 0};
     if (d.tts === 'toggle') { if (!R.tts || !R.tts.on) { startTTS(); } else { R.tts.on = false; clearTimeout(R.tts.h); R.tts.w = Math.max(0, R.tts.w - 1); showTTSPos(true); } }

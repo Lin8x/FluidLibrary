@@ -337,23 +337,51 @@ function jumpTo(i) {
   drawInk(); savePos();
 }
 
-/* read aloud (the system's speech voices) */
-const ttsOK = () => 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
-function ttsVoices() { return ttsOK() ? speechSynthesis.getVoices().filter(v => !R.b || !R.b.lang || v.lang.slice(0, 2) === String(R.b.lang).slice(0, 2) || true) : []; }
+/* read aloud (the system's speech voices). Android's WebView has no speechSynthesis, so there
+   it goes through the phone's own text-to-speech engine (flnative's tts_* commands). */
+const NTTS = API.isTauri && API.isAndroid;
+const NV = {loaded: false, ready: false, engine: '', list: []};
+function ntLoad() {
+  if (!NTTS) return Promise.resolve();
+  return API.invoke('plugin:flnative|tts_voices').then(r => { Object.assign(NV, {loaded: true, ready: !!r.ready, engine: r.engine || '', list: r.voices || []}); }, () => { Object.assign(NV, {loaded: true, ready: false}); })
+    .then(() => { if (R.el && R.panel && R.ptab === 'listen') refreshPanel(); if (!R.el && S.view === 'settings') render(true); });
+}
+const ttsOK = () => NTTS ? !NV.loaded || NV.ready : 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
+function ttsVoices() { return NTTS ? NV.list : ttsOK() ? speechSynthesis.getVoices() : []; }
+/* Android voice ids look like "en-us-x-iol-local", so they're shown as "English (United States) 2". */
+function voiceLabel(v) {
+  if (!v.label) return v.name + ' (' + v.lang + ')';
+  const same = NV.list.filter(x => x.label === v.label);
+  return v.label + (same.length > 1 ? ' ' + (same.indexOf(v) + 1) : '');
+}
+function voiceOpts() { return ttsVoices().map(v => `<option value="${esc(v.name)}" ${S.prefs.voice === v.name ? 'selected' : ''}>${esc(voiceLabel(v))}${v.localService ? '' : ' · online'}</option>`).join(''); }
+function curVoiceName() { const v = ttsVoices().find(x => x.name === S.prefs.voice); return v ? voiceLabel(v).split(' (')[0] : 'Default voice'; }
+function ttsGet() {
+  if (!NTTS) return toast(S.plat === 'desktop' ? 'On Linux, install speech-dispatcher with espeak-ng or piper; on Windows, Settings › Time & language › Speech' : 'Add voices in your system settings');
+  API.invoke('plugin:flnative|tts_get_voices').then(() => { NV.back = true; }, e => toast(String(e)));
+}
+function ttsFail(e) {
+  e = String(e);
+  if (/no-engine/.test(e)) return toast('This phone has no text-to-speech app yet', 'Get voices', ttsGet);
+  if (/voice-not-downloaded/.test(e)) return toast("That voice isn't downloaded yet", 'Get voices', ttsGet);
+  if (/offline/.test(e)) return toast('That voice needs the internet. Pick an offline voice in Listen.');
+  toast('Reading aloud stopped: ' + e);
+}
+if (NTTS) { ntLoad(); document.addEventListener('visibilitychange', () => { if (!document.hidden && NV.back) { NV.back = false; ntLoad(); } }); }
 function sentSpans(i) { return $$(`.s[data-s="${i}"]`, R.el); }
 function firstSentence() {
   const a = anchorWord(); const w = a != null && $(`.w[data-i="${a}"]`, R.el); const s = w && w.closest('.s');
   return s ? +s.dataset.s : 0;
 }
 function startTTS() {
-  if (!ttsOK()) { toast("This device has no read-aloud voices. On Linux, install speech-dispatcher; on Android, a text-to-speech engine."); return; }
+  if (!ttsOK()) { if (NTTS) ttsFail('no-engine'); else toast("This device has no read-aloud voices. On Linux, install speech-dispatcher with espeak-ng or piper."); return; }
   R.tts = R.tts || {on: false, s: firstSentence(), w: 0, sleep: 0};
   R.tts.on = true; if (R.tts.sleep && R.tts.sleep !== 'ch' && !R.tts.until) R.tts.until = Date.now() + R.tts.sleep * 60000;
   ttsSpeak();
 }
 function stopTTS() {
   if (R.tts) { R.tts.on = false; R.tts.gen = (R.tts.gen || 0) + 1; }
-  if (ttsOK()) speechSynthesis.cancel();
+  if (NTTS) API.invoke('plugin:flnative|tts_stop').catch(() => {}); else if (ttsOK()) speechSynthesis.cancel();
   if (R.el) $$('.speak,.speakw,.speakp', R.el).forEach(x => x.classList.remove('speak', 'speakw', 'speakp'));
 }
 function showTTSPos(jump) {
@@ -379,6 +407,14 @@ function ttsSpeak() {
   }
   const ws = sp.flatMap(s => $$('.w', s)), words = ws.map(w => w.textContent);
   const text = words.join(' '); const starts = []; let k = 0; words.forEach(w => { starts.push(k); k += w.length + 1; });
+  if (NTTS) {
+    const gen = t.gen = (t.gen || 0) + 1;
+    t.w = 0; showTTSPos(false); touchSess();
+    API.invoke('plugin:flnative|tts_speak', {text, rate: S.prefs.ttsSpeed || 1, lang: R.b.lang || null, voice: S.prefs.voice || null})
+      .then(r => { if (gen !== t.gen || !t.on || !r || !r.done) return; t.s++; t.w = 0; ttsSpeak(); savePos(); },
+            e => { if (gen !== t.gen) return; t.on = false; updateTTSUI(); ttsFail(e); });
+    return;
+  }
   const u = new SpeechSynthesisUtterance(text);
   u.rate = S.prefs.ttsSpeed || 1; if (R.b.lang) u.lang = R.b.lang;
   const v = ttsVoices().find(x => x.name === S.prefs.voice); if (v) u.voice = v;
@@ -390,7 +426,7 @@ function ttsSpeak() {
   speechSynthesis.cancel(); speechSynthesis.speak(u);
 }
 function ttsStep() { ttsSpeak(); }
-if (ttsOK()) speechSynthesis.onvoiceschanged = () => { if (R.el && R.panel && R.ptab === 'listen') refreshPanel(); };
+if (!NTTS && ttsOK()) speechSynthesis.onvoiceschanged = () => { if (R.el && R.panel && R.ptab === 'listen') refreshPanel(); };
 
 /* focus modes over the current chapter */
 function words() { return $$('.w', R.el).map(w => w.textContent); }

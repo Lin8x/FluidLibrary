@@ -7,6 +7,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -19,6 +21,7 @@ import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
+import app.tauri.plugin.JSArray
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import java.io.File
@@ -32,6 +35,7 @@ import javax.crypto.spec.GCMParameterSpec
 @InvokeArg class PathArgs { lateinit var path: String }
 @InvokeArg class ValueArgs { lateinit var value: String }
 @InvokeArg class SecureArgs { var on: Boolean = true }
+@InvokeArg class SpeakArgs { lateinit var text: String; var rate: Float = 1f; var lang: String? = null; var voice: String? = null }
 
 @TauriPlugin
 class NativePlugin(private val activity: Activity) : Plugin(activity) {
@@ -136,5 +140,93 @@ class NativePlugin(private val activity: Activity) : Plugin(activity) {
     fun keystoreClear(invoke: Invoke) {
         prefs.edit().remove("token").apply()
         invoke.resolve(JSObject())
+    }
+
+    // ---------- read aloud ----------
+    // Android's WebView has no speechSynthesis, so read-aloud goes through the phone's own
+    // text-to-speech engine (Google's, Samsung's, RHVoice, eSpeak...). The engine starts once.
+    private var tts: TextToSpeech? = null
+    private var ttsState = 0 // 0 starting, 1 ready, 2 failed
+    private val ttsWaiting = mutableListOf<() -> Unit>()
+    private val speaking = java.util.concurrent.ConcurrentHashMap<String, Invoke>()
+    private var utt = 0
+
+    private fun withTts(f: () -> Unit) {
+        synchronized(ttsWaiting) {
+            if (ttsState != 0) { f(); return }
+            ttsWaiting.add(f)
+            if (tts != null) return
+        }
+        tts = TextToSpeech(activity.applicationContext) { status ->
+            val waiting = synchronized(ttsWaiting) {
+                ttsState = if (status == TextToSpeech.SUCCESS) 1 else 2
+                ttsWaiting.toList().also { ttsWaiting.clear() }
+            }
+            if (ttsState == 1) tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(id: String) {}
+                override fun onDone(id: String) { speaking.remove(id)?.resolve(JSObject().put("done", true)) }
+                override fun onStop(id: String, interrupted: Boolean) { speaking.remove(id)?.resolve(JSObject().put("done", false)) }
+                @Deprecated("old API") override fun onError(id: String) { speaking.remove(id)?.reject("error") }
+                override fun onError(id: String, code: Int) { speaking.remove(id)?.reject(if (code == TextToSpeech.ERROR_NOT_INSTALLED_YET) "voice-not-downloaded" else if (code == TextToSpeech.ERROR_NETWORK || code == TextToSpeech.ERROR_NETWORK_TIMEOUT) "offline" else "error $code") }
+            })
+            waiting.forEach { it() }
+        }
+    }
+
+    /** The voices the phone's engine has, and whether any engine is installed at all. */
+    @Command
+    fun ttsVoices(invoke: Invoke) {
+        withTts {
+            val t = tts
+            val list = JSArray()
+            if (ttsState == 1 && t != null) {
+                val voices = try { t.voices?.toList() ?: emptyList() } catch (e: Exception) { emptyList() }
+                for (v in voices.sortedWith(compareBy({ it.locale.displayName }, { it.isNetworkConnectionRequired }, { it.name }))) {
+                    if (v.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) == true) continue
+                    list.put(JSObject().put("name", v.name).put("lang", v.locale.toLanguageTag())
+                        .put("label", v.locale.displayName).put("localService", !v.isNetworkConnectionRequired))
+                }
+            }
+            invoke.resolve(JSObject().put("ready", ttsState == 1).put("engine", t?.defaultEngine ?: "").put("voices", list))
+        }
+    }
+
+    /** Speak one piece of text; resolves when it has been read ({done:false} when stopped). */
+    @Command
+    fun ttsSpeak(invoke: Invoke) {
+        val a = invoke.parseArgs(SpeakArgs::class.java)
+        withTts {
+            val t = tts
+            if (ttsState != 1 || t == null) { invoke.reject("no-engine"); return@withTts }
+            val v = a.voice?.let { n -> try { t.voices?.firstOrNull { it.name == n } } catch (e: Exception) { null } }
+            if (v != null) t.voice = v
+            else if (!a.lang.isNullOrEmpty()) t.language = java.util.Locale.forLanguageTag(a.lang!!)
+            t.setSpeechRate(a.rate)
+            val id = "fl" + (++utt)
+            speaking[id] = invoke
+            if (t.speak(a.text, TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) speaking.remove(id)?.reject("error")
+        }
+    }
+
+    @Command
+    fun ttsStop(invoke: Invoke) {
+        tts?.stop()
+        speaking.keys.toList().forEach { speaking.remove(it)?.resolve(JSObject().put("done", false)) }
+        invoke.resolve(JSObject())
+    }
+
+    /** Open the engine's "download voices" screen; with no engine, the store page for Google's. */
+    @Command
+    fun ttsGetVoices(invoke: Invoke) {
+        val tries = listOf(
+            Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA).apply { tts?.defaultEngine?.let { setPackage(it) } },
+            Intent("com.android.settings.TTS_SETTINGS"),
+            Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.google.android.tts")),
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.tts")))
+        val engines = try { tts?.engines?.size ?: 0 } catch (e: Exception) { 0 }
+        for (i in (if (engines == 0 && ttsState != 0) tries.drop(2) else tries)) {
+            try { activity.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); invoke.resolve(JSObject().put("value", "ok")); return } catch (e: Exception) {}
+        }
+        invoke.reject("Open your phone's Settings, then search for Text-to-speech.")
     }
 }

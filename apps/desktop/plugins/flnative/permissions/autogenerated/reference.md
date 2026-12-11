@@ -11,6 +11,10 @@ Everything FluidLibrary's own window needs.
 - `allow-keystore-clear`
 - `allow-app-cert-sha256`
 - `allow-set-secure`
+- `allow-tts-voices`
+- `allow-tts-speak`
+- `allow-tts-stop`
+- `allow-tts-get-voices`
 
 ## Permission Table
 
@@ -199,6 +203,110 @@ Enables the set_secure command without any pre-configured scope.
 <td>
 
 Denies the set_secure command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`flnative:allow-tts-get-voices`
+
+</td>
+<td>
+
+Enables the tts_get_voices command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`flnative:deny-tts-get-voices`
+
+</td>
+<td>
+
+Denies the tts_get_voices command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`flnative:allow-tts-speak`
+
+</td>
+<td>
+
+Enables the tts_speak command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`flnative:deny-tts-speak`
+
+</td>
+<td>
+
+Denies the tts_speak command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`flnative:allow-tts-stop`
+
+</td>
+<td>
+
+Enables the tts_stop command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`flnative:deny-tts-stop`
+
+</td>
+<td>
+
+Denies the tts_stop command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`flnative:allow-tts-voices`
+
+</td>
+<td>
+
+Enables the tts_voices command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`flnative:deny-tts-voices`
+
+</td>
+<td>
+
+Denies the tts_voices command without any pre-configured scope.
 
 </td>
 </tr>
