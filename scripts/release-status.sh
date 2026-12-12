@@ -49,13 +49,13 @@ check() {  # prints the jobs; returns 0 live, 1 failed with no release, 2 still 
 }
 
 if [ $wait = 0 ]; then
-  check; rc=$?
+  check && rc=0 || rc=$?
   [ $rc = 2 ] && say "$tag is still building: https://github.com/$repo/actions/workflows/release.yml"
   exit $(( rc == 1 ))
 fi
 say "Watching the $tag release build (Ctrl-C stops watching; the build keeps going)"
 for _ in $(seq 180); do
-  out="$(check)"; rc=$?
+  out="$(check)" && rc=0 || rc=$?
   [ $rc != 2 ] && { printf '%s\n' "$out"; exit $(( rc == 1 )); }
   sleep 30
 done
