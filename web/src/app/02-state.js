@@ -25,7 +25,7 @@ const S = {
     {id:'d3', name:'Bakery', preset:'waves', c1:'#c98a3a', c2:'#fff3e0', text:'Rise', font:'Bebas Neue', hole:false, qr:false, size:'15x6', tassel:'#3b2410'},
   ]),
   defDesign: store.get('defDesign', 'd1'),
-  draft: null, imported: [], ink: {}, rDef: null, ocr: {}, bview: store.get('bview', {}), shelves: [], sync: {on: false},
+  draft: null, imported: [], ink: {}, rDef: null, ocr: {}, shelves: [], sync: {on: false},
   bookR: {},
 };
 // 'empty' until the first book is added (the views show a welcome then).
@@ -33,7 +33,7 @@ Object.defineProperty(S, 'demo', {get: () => books.length ? 'normal' : 'empty', 
 const mk = () => {};
 // While a book is open, reading settings are saved for that book only (only what differs from the defaults).
 const save = (...keys) => keys.forEach(k => {
-  if (k === 'r' && S.rDef && R.el && R.b) { const d = {}; Object.keys(S.r).forEach(x => { if (JSON.stringify(S.r[x]) !== JSON.stringify(S.rDef[x])) d[x] = S.r[x]; }); if (Object.keys(d).length) S.bookR[R.b.id] = d; else delete S.bookR[R.b.id]; store.set('bookR2', S.bookR); return; }
+  if (k === 'r' && S.rDef && R.el && R.b) { const d = {}; Object.keys(S.r).forEach(x => { if (JSON.stringify(S.r[x]) !== JSON.stringify(S.rDef[x])) d[x] = S.r[x]; }); if (Object.keys(d).length) S.bookR[R.b.id] = d; else delete S.bookR[R.b.id]; return persistBookR(); }
   if (k === 'rd') { store.set('r', S.rDef || S.r); return; }
   if (k === 'hl' || k === 'bms') return persistList(k === 'hl' ? 'hl' : 'bm', S[k]);
   if (k === 'ink') return persistInk();
@@ -63,6 +63,15 @@ function loadData() {
   API.call('list', {kind: 'ink'}).forEach(e => { S.ink[e.key] = e.strokes || []; saved.ink.set(e.key, JSON.stringify(e.strokes || [])); });
   S.bookR = {}; saved.rset = new Map();
   books.forEach(b => { if (b.rset) S.bookR[b.id] = b.rset; saved.rset.set(b.id, JSON.stringify(b.rset || null)); });
+  // Earlier versions kept per-book settings and the text/original view only in the browser's storage: move them into each book.
+  const oldR = store.get('bookR2', null), oldV = store.get('bview', null);
+  if (oldR || oldV) {
+    books.forEach(b => {
+      if (oldR && oldR[b.id] && !S.bookR[b.id]) S.bookR[b.id] = oldR[b.id];
+      if (oldV && oldV[b.id] && !b.view) { b.view = oldV[b.id]; API.call('put', {kind: 'book', id: b.id, patch: {view: b.view}}); }
+    });
+    persistBookR(); try { localStorage.removeItem(KEY + 'bookR2'); localStorage.removeItem(KEY + 'bview'); } catch {}
+  }
   S.shelves = API.call('list', {kind: 'shelf'}).sort((a, b) => (a.order || 0) - (b.order || 0) || String(a.name).localeCompare(b.name));
 }
 function detectPlat() {
@@ -77,7 +86,7 @@ const RLABEL = {layout: {auto: 'Auto', single: 'One page', spread: 'Two pages', 
 // Every setting a book changes, as short labels (used for the pills on the per-book settings page).
 function rParts(o) {
   const CM = {page: 'Whole page', width: 'Fit width', panel: 'Panel by panel'}, CD = {rtl: 'Right to left', ltr: 'Left to right', webtoon: 'Vertical scroll'};
-  return Object.entries(o).map(([k, v]) => k === 'layout' ? RLABEL.layout[v] : k === 'focus' ? RLABEL.focus[v] : k === 'theme' ? (RTHEMES.find(t => t[0] === v) || [, , , v])[3] + ' page' : k === 'fs' ? v + 'px text' : k === 'font' ? v : k === 'cdir' ? CD[v] : k === 'cmode' ? CM[v] : k === 'lh' ? 'Line height ' + v : k === 'mx' ? 'Margins ' + v + '%' : k === 'align' ? (v === 'justify' ? 'Justified' : 'Left aligned') : k === 'oinv' ? (v ? 'Night pages' : '') : k + ': ' + v).filter(Boolean);
+  return Object.entries(o).map(([k, v]) => k === 'layout' ? RLABEL.layout[v] : k === 'focus' ? RLABEL.focus[v] : k === 'theme' ? (RTHEMES.find(t => t[0] === v) || [, , , v])[3] + ' page' : k === 'fs' ? v + 'px text' : k === 'font' ? v : k === 'cdir' ? CD[v] : k === 'cmode' ? CM[v] : k === 'lh' ? 'Line height ' + v : k === 'mx' ? 'Margins ' + v + '%' : k === 'align' ? (v === 'justify' ? 'Justified' : 'Left aligned') : k === 'oinv' ? (v ? 'Night pages' : '') : k === 'ttsSpeed' ? 'Reads aloud at ' + v + '×' : k === 'voice' ? (v ? 'Voice: ' + voiceName(v) : '') : k + ': ' + v).filter(Boolean);
 }
 function rSummary(o) { const parts = []; if (o.layout) parts.push(RLABEL.layout[o.layout]); if (o.focus && o.focus !== 'none') parts.push(RLABEL.focus[o.focus]); if (o.theme) parts.push((RTHEMES.find(t => t[0] === o.theme) || [, , , o.theme])[3] + ' page'); if (o.fs) parts.push(o.fs + 'px text'); if (o.font) parts.push(o.font); if (o.cdir) parts.push(o.cdir === 'rtl' ? 'Right to left' : o.cdir === 'ltr' ? 'Left to right' : 'Vertical scroll'); const n = Object.keys(o).length - parts.length; if (n > 0) parts.push(n + ' more'); return parts.join(' · '); }
 const design = id => S.designs.find(d => d.id === id) || S.designs[0];

@@ -3,9 +3,20 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY = 'fl2-';
+// Reading defaults ('r') are also kept in the library data itself (a 'setting' entry), so they
+// sync and survive a reinstall; the core copy wins when both exist.
+const CORE_KEYS = new Set(['r']);
+let coreSet = null;
+const coreSettings = () => coreSet || (coreSet = (() => { try { return API.call('settings') || {}; } catch { return {}; } })());
 const store = {
-  get(k, d) { try { const v = localStorage.getItem(KEY + k); return v ? JSON.parse(v) : d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch {} },
+  get(k, d) {
+    if (CORE_KEYS.has(k)) { const c = coreSettings()[k]; if (c != null) return c; }
+    try { const v = localStorage.getItem(KEY + k); return v ? JSON.parse(v) : d; } catch { return d; }
+  },
+  set(k, v) {
+    try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch {}
+    if (CORE_KEYS.has(k) && JSON.stringify(coreSettings()[k]) !== JSON.stringify(v)) { try { API.call('put', {kind: 'setting', id: k, patch: {value: v}}); coreSet[k] = clone(v); } catch {} }
+  },
   clear() { try { Object.keys(localStorage).filter(k => k.startsWith(KEY)).forEach(k => localStorage.removeItem(k)); } catch {} },
 };
 const sysReduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -89,7 +100,7 @@ function mapBook(e) {
     added: new Date(e.added || Date.now()), last: e.last ? new Date(e.last) : null, tags: e.tags || [], path: e.name || '',
     words: e.words || 0, src: e.src || 'From the book file', status, wish: status === 'wish', fav: !!e.fav,
     finished: e.finished ? new Date(e.finished) : null, locator: e.locator || null, hash: e.hash, chapters: e.chapters || [],
-    toc: e.toc || [], rtl: !!e.rtl, fixed: !!e.fixed, hasTextLayer: e.has_text !== false, shelves: e.shelves || [], rset: e.rset || null,
+    toc: e.toc || [], rtl: !!e.rtl, fixed: !!e.fixed, hasTextLayer: e.has_text !== false, shelves: e.shelves || [], rset: e.rset || null, view: e.view || null,
     scan: e.format === 'PDF' && e.has_text === false, isNew: !!e.added && Date.now() - e.added < 86400000 * 2 && !e.last,
   };
 }

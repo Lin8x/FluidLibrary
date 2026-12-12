@@ -283,7 +283,7 @@ async function setView(v) {
   stopTTS();
   if (v === 'orig' && R.view !== 'orig') R.opage = Math.min(R.npages - 1, R.ch * 10 + Math.round((R.pages > 1 ? R.page / (R.pages - 1) : 0) * 9));
   if (v === 'text' && R.view === 'orig') { R.view = 'text'; await loadChapter(Math.floor(R.opage / 10)); R.anchor = null; R.page = 0; }
-  R.view = v; S.bview[R.b.id] = v; store.set('bview', S.bview); buildReader(); savePos();
+  R.view = v; R.b.view = v; API.call('put', {kind: 'book', id: R.b.id, patch: {view: v}}); buildReader(); savePos();
   toast(v === 'orig' ? 'Showing the original pages' : 'Showing reflowed text');
 }
 
@@ -354,8 +354,12 @@ function voiceLabel(v) {
   const same = NV.list.filter(x => x.label === v.label);
   return v.label + (same.length > 1 ? ' ' + (same.indexOf(v) + 1) : '');
 }
-function voiceOpts() { return ttsVoices().map(v => `<option value="${esc(v.name)}" ${S.prefs.voice === v.name ? 'selected' : ''}>${esc(voiceLabel(v))}${v.localService ? '' : ' · online'}</option>`).join(''); }
-function curVoiceName() { const v = ttsVoices().find(x => x.name === S.prefs.voice); return v ? voiceLabel(v).split(' (')[0] : 'Default voice'; }
+// While a book is open, speed and voice are that book's (kept with its other reading settings).
+const ttsRate = () => (R.el && S.r.ttsSpeed) || S.prefs.ttsSpeed || 1;
+const ttsVoiceSel = () => R.el && S.r.voice != null ? S.r.voice : S.prefs.voice;
+function voiceName(n) { const v = ttsVoices().find(x => x.name === n); return v ? voiceLabel(v).split(' (')[0] : n; }
+function voiceOpts(sel = ttsVoiceSel()) { return ttsVoices().map(v => `<option value="${esc(v.name)}" ${sel === v.name ? 'selected' : ''}>${esc(voiceLabel(v))}${v.localService ? '' : ' · online'}</option>`).join(''); }
+function curVoiceName() { const v = ttsVoices().find(x => x.name === ttsVoiceSel()); return v ? voiceLabel(v).split(' (')[0] : 'Default voice'; }
 function ttsGet() {
   if (!NTTS) return toast(S.plat === 'desktop' ? 'On Linux, install speech-dispatcher with espeak-ng or piper; on Windows, Settings › Time & language › Speech' : 'Add voices in your system settings');
   API.invoke('plugin:flnative|tts_get_voices').then(() => { NV.back = true; }, e => toast(String(e)));
@@ -410,14 +414,14 @@ function ttsSpeak() {
   if (NTTS) {
     const gen = t.gen = (t.gen || 0) + 1;
     t.w = 0; showTTSPos(false); touchSess();
-    API.invoke('plugin:flnative|tts_speak', {text, rate: S.prefs.ttsSpeed || 1, lang: R.b.lang || null, voice: S.prefs.voice || null})
+    API.invoke('plugin:flnative|tts_speak', {text, rate: ttsRate(), lang: R.b.lang || null, voice: ttsVoiceSel() || null})
       .then(r => { if (gen !== t.gen || !t.on || !r || !r.done) return; t.s++; t.w = 0; ttsSpeak(); savePos(); },
             e => { if (gen !== t.gen) return; t.on = false; updateTTSUI(); ttsFail(e); });
     return;
   }
   const u = new SpeechSynthesisUtterance(text);
-  u.rate = S.prefs.ttsSpeed || 1; if (R.b.lang) u.lang = R.b.lang;
-  const v = ttsVoices().find(x => x.name === S.prefs.voice); if (v) u.voice = v;
+  u.rate = ttsRate(); if (R.b.lang) u.lang = R.b.lang;
+  const v = ttsVoices().find(x => x.name === ttsVoiceSel()); if (v) u.voice = v;
   const gen = t.gen = (t.gen || 0) + 1;
   t.w = 0; showTTSPos(false); touchSess();
   u.onboundary = e => { if (gen !== t.gen || e.name === 'sentence') return; let i = starts.findIndex((s, j) => e.charIndex >= s && (j === starts.length - 1 || e.charIndex < starts[j + 1])); if (i < 0) i = 0; t.w = i; $$('.speakw', R.el).forEach(x => x.classList.remove('speakw')); if (ws[i]) { ws[i].classList.add('speakw'); if (S.r.layout !== 'scroll' && R.W) { const pg = Math.floor(ws[i].offsetLeft / step()); if (pg > R.page) turn(1); } } };

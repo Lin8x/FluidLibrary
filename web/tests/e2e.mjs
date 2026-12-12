@@ -68,6 +68,13 @@ try {
     await page.keyboard.press("ArrowRight");
     await sleep(400);
   }
+  // A per-book reading setting (bigger text) must be kept in the library data, not just browser storage.
+  const fsOf = () => page.$eval(".reader", (el) => parseFloat(el.style.getPropertyValue("--fs") || getComputedStyle(el).getPropertyValue("--fs")));
+  const fs0 = await fsOf();
+  for (let i = 0; i < 3; i++) await page.keyboard.press("+");
+  await sleep(300);
+  const fs1 = await fsOf();
+  if (!(fs1 > fs0)) fail("text size didn't change: " + fs0 + " → " + fs1);
   const where = await page.textContent("#rpg");
   if (!/Page \d+ of \d+/.test(where ?? "")) fail("no page count: " + where);
   await page.click('[data-r="close"]');
@@ -77,6 +84,14 @@ try {
   await page.waitForSelector(".cont, .mini", { timeout: 15000 });
   const pct = await page.textContent(".cont");
   if (!/\d+%/.test(pct ?? "")) fail("progress not saved: " + pct);
+  await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("fl2-") && k !== "fl2-r").forEach((k) => localStorage.removeItem(k)));
+  await page.reload();
+  await page.waitForSelector(".cont", { timeout: 15000 });
+  await page.click(".cont [data-read]");
+  await page.waitForSelector("#flow .w", { timeout: 15000 });
+  await sleep(500);
+  const fs2 = await fsOf();
+  if (fs2 !== fs1) fail("per-book text size not kept after reload: " + fs1 + " → " + fs2);
   if (!process.exitCode) console.log("e2e passed");
 } catch (e) {
   fail(e.stack || e);
