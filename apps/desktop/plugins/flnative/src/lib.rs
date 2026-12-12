@@ -70,11 +70,25 @@ async fn tts_voices<R: Runtime>(_app: tauri::AppHandle<R>) -> Result<serde_json:
     Ok(serde_json::json!({ "ready": false, "engine": "", "voices": [] }))
 }
 #[tauri::command]
-async fn tts_speak<R: Runtime>(_app: tauri::AppHandle<R>, text: String, rate: f32, lang: Option<String>, voice: Option<String>) -> Result<serde_json::Value, String> {
+async fn tts_speak<R: Runtime>(
+    _app: tauri::AppHandle<R>,
+    text: String,
+    rate: f32,
+    lang: Option<String>,
+    voice: Option<String>,
+) -> Result<serde_json::Value, String> {
     #[cfg(target_os = "android")]
-    return _app.native().0.run_mobile_plugin_async("ttsSpeak", serde_json::json!({ "text": text, "rate": rate, "lang": lang, "voice": voice })).await.map_err(|e| e.to_string());
+    return _app
+        .native()
+        .0
+        .run_mobile_plugin_async("ttsSpeak", serde_json::json!({ "text": text, "rate": rate, "lang": lang, "voice": voice }))
+        .await
+        .map_err(|e| e.to_string());
     #[cfg(not(target_os = "android"))]
-    { let _ = (text, rate, lang, voice); Err("no-engine".into()) }
+    {
+        let _ = (text, rate, lang, voice);
+        Err("no-engine".into())
+    }
 }
 #[tauri::command]
 async fn tts_stop<R: Runtime>(_app: tauri::AppHandle<R>) -> Result<(), String> {
@@ -131,7 +145,19 @@ fn set_secure<R: Runtime>(app: tauri::AppHandle<R>, on: bool) -> Result<(), Stri
 
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("flnative")
-        .invoke_handler(tauri::generate_handler![install_source, install_apk, keystore_put, keystore_get, keystore_clear, app_cert_sha256, set_secure, tts_voices, tts_speak, tts_stop, tts_get_voices])
+        .invoke_handler(tauri::generate_handler![
+            install_source,
+            install_apk,
+            keystore_put,
+            keystore_get,
+            keystore_clear,
+            app_cert_sha256,
+            set_secure,
+            tts_voices,
+            tts_speak,
+            tts_stop,
+            tts_get_voices
+        ])
         .setup(|app, _api| {
             #[cfg(target_os = "android")]
             let h = _api.register_android_plugin("io.github.lin8x.fluidlibrary.flnative", "NativePlugin")?;
