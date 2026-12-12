@@ -67,13 +67,69 @@ function SETTINGS_ACTS(t) {
     exportall: () => { const hs = new Set(S.hl.map(h => h.book)); if (!hs.size) return toast('No highlights yet'); const md = [...hs].filter(byId).map(id => API.call('export_notes', {book: id})).join('\n\n---\n\n'); API.download('FluidLibrary notes.md', md, 'text/markdown'); },
     exportcsv: () => { const rows = [['Title', 'Authors', 'Series', 'Number', 'Status', 'Progress', 'Rating', 'Format', 'Year', 'Publisher', 'ISBN', 'Category', 'Tags', 'Added']].concat(allBooks().map(b => [b.t, b.a, b.series ? b.series[0] : '', b.series ? b.series[1] : '', b.status, Math.round(b.prog * 100) + '%', b.rating || '', b.fmt, b.year, b.pub, b.isbn, b.genre, b.tags.join('; '), b.added.toISOString().slice(0, 10)])); API.download('FluidLibrary library.csv', rows.map(r => r.map(csvCell).join(',')).join('\n'), 'text/csv'); },
     eraseall: () => { const ov = sheet('Erase everything on this device?', `<p>This removes all ${allBooks().length} books, their files, notes, highlights and settings from this device. It can't be undone.${S.sync.on ? ' Your other devices keep their copy.' : ''}</p><label class="fld"><span>Type ERASE to confirm</span><input type="text" id="erc" autocomplete="off"></label>`, {center: true, foot: '<button class="btn ghost" data-eno>Cancel</button><button class="btn danger" data-eyes>Erase</button>'}); ov.querySelector('[data-eno]').onclick = () => closeOv(ov); ov.querySelector('[data-eyes]').onclick = async () => { if ($('#erc', ov).value.trim() !== 'ERASE') return toast('Type ERASE to confirm'); for (const b of allBooks()) await API.storage.saveBook(b.hash, undefined); if (S.sync.on) API.sync.leave(); API.call('erase'); await API.flush(); store.clear(); location.hash = ''; location.reload(); }; },
-    checkupd: async () => { if (API.updates.ui.updateReady) return API.updates.install(); toast('Checking…'); try { const i = await API.updates.check(); toast(i.available ? `Version ${i.version || 'new'} is available` : "You have the latest version", i.available ? 'Install' : '', () => API.updates.install(p => toast(`Downloading… ${Math.round(p)}%`))); } catch (e) { toast("Couldn't check for updates: " + (e.message || e)); } },
+    checkupd: () => { if (API.updates.ui.updateReady) return API.updates.install(); if (UPD.info) return updPrompt(UPD.info); updCheck(true); },
     notes: () => API.openExternal('https://github.com/Lin8x/FluidLibrary/releases'),
     verify: () => API.openExternal('https://github.com/Lin8x/FluidLibrary/blob/main/docs/verify.md'),
     licenses: () => API.openExternal('https://github.com/Lin8x/FluidLibrary'),
     dysfont: () => { S.rd.font = 'Atkinson Hyperlegible'; save('rd'); toast('Reader font set to Atkinson Hyperlegible'); },
   };
 }
+
+/* ---------- updates ----------
+   Like FluidMessages: check once a day while the app is open, ask once per new version in one
+   clear "Update available" sheet, download with a progress bar, verify, then install. Store and
+   package-manager installs are pointed at their store or command instead. */
+const UPD = {busy: false, status: '', info: null};
+const STORES = {play: 'Google Play', fdroid: 'F-Droid', obtainium: 'Obtainium'};
+function updSet(msg, loud) { UPD.status = msg; const el = $('#updst'); if (el) el.firstChild.textContent = msg; else if (loud) toast(msg); }
+async function updCheck(manual) {
+  if (UPD.busy || (!API.isTauri && !manual)) return;
+  if (!manual) {
+    const every = S.prefs.autoCheck === 'weekly' ? 7 * 864e5 : S.prefs.autoCheck === 'manual' ? Infinity : 864e5;
+    if (Date.now() - (S.prefs.updLast || 0) < every) return;
+  }
+  UPD.busy = true; if (manual) updSet('Checking for updates…', true);
+  let i; try { i = await API.updates.check(); } catch (e) { i = {error: String(e.message || e)}; }
+  UPD.busy = false; S.prefs.updLast = Date.now(); save('prefs');
+  if (!API.isTauri) return updSet(i.available ? 'A new version is ready' : 'You have the latest version', manual);
+  if (i.error) return updSet("Couldn't check for updates. Try again when you're online.", manual);
+  if (!i.available) { UPD.info = null; return updSet('You have the latest version · checked ' + new Date().toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}), manual); }
+  UPD.info = i; updSet(`Version ${i.version} is available`, false);
+  if (manual || S.prefs.updPrompted !== i.version) updPrompt(i);
+}
+function updPrompt(i) {
+  S.prefs.updPrompted = i.version; save('prefs');
+  const store = STORES[i.method], cmd = !store && i.command;
+  const notes = (i.notes || '').replace(/\r/g, '').trim().slice(0, 1200);
+  const ov = sheet('Update available', `<p>FluidLibrary ${esc(i.version)} is available. You have ${esc(i.current)}.</p>
+    ${store ? `<p class="muted sm">You installed FluidLibrary from ${store}, so the update comes from there.</p>`
+      : cmd ? `<p class="muted sm">You installed FluidLibrary with a package manager, so it updates with:</p><pre>${esc(cmd)}</pre>`
+      : `<p class="muted sm">It's checked against the official release key before anything changes, and your library is backed up first.${API.isAndroid ? ' Android will ask you to confirm the install.' : ' The app restarts when it\'s done.'}</p>`}
+    ${notes ? `<details><summary class="sm">What's new</summary><pre style="white-space:pre-wrap;max-height:240px;overflow:auto">${esc(notes)}</pre></details>` : ''}
+    <div id="updprog" hidden><div class="bar"><i style="width:0%"></i></div><p class="muted sm" id="updpt">Downloading…</p></div>`,
+    {center: true, foot: `<button class="btn ghost" data-ulater>Later</button><button class="btn pri" data-ugo>${store ? 'Open ' + store : cmd ? 'Update now' : 'Download update'}</button>`});
+  ov.querySelector('[data-ulater]').onclick = () => closeOv(ov);
+  ov.querySelector('[data-ugo]').onclick = async e => {
+    if (store) { closeOv(ov); return API.updates.install().catch(err => toast(String(err.message || err))); }
+    const go = e.currentTarget; go.disabled = true; ov.querySelector('[data-ulater]').textContent = 'Hide';
+    const prog = $('#updprog', ov), bar = $('#updprog i', ov), pt = $('#updpt', ov); prog.hidden = false;
+    if (cmd) pt.textContent = 'Running the update…';
+    updSet('Downloading version ' + i.version + '…', false);
+    try {
+      await API.updates.install(p => { bar.style.width = Math.round(p) + '%'; pt.textContent = p >= 100 ? 'Checking the download…' : `Downloading… ${Math.round(p)}%`; });
+      bar.style.width = '100%'; pt.textContent = API.isAndroid ? 'Verified. Confirm the install in the window Android shows.' : 'Done';
+      updSet('Update verified and ready to install', false);
+      go.disabled = false; go.textContent = API.isAndroid ? 'Install' : 'Close'; go.onclick = () => API.isAndroid ? API.updates.install().catch(err => toast(String(err.message || err))) : closeOv(ov);
+    } catch (err) {
+      const m = String(err.message || err);
+      go.disabled = false; go.textContent = 'Try again';
+      if (/Allow FluidLibrary to install/.test(m)) { pt.textContent = 'Allow FluidLibrary to install apps on the screen Android opened, then come back. The install continues on its own.'; UPD.resume = () => go.click(); }
+      else { pt.textContent = "Couldn't update: " + m; updSet("Couldn't update: " + m, false); }
+    }
+  };
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (UPD.resume) { const f = UPD.resume; UPD.resume = null; setTimeout(f, 400); } else updCheck(false); });
+setInterval(() => updCheck(false), 3600e3);
 
 /* ---------- start ---------- */
 app().innerHTML = shellHTML();
@@ -82,5 +138,8 @@ applyLibOpen(); applyLook(); syncState(); route();
 addEventListener('hashchange', route);
 API.sync.start(afterSync);
 API.updates.registerServiceWorker();
+setTimeout(() => updCheck(false), 8000);
+API.updates.savePrefs({channel: S.prefs.channel});
+API.updates.ui.onReady = () => toast('A new version of FluidLibrary is ready', 'Reload', () => API.updates.install());
 // Files opened with the app (PWA file handler).
 if ('launchQueue' in window) window.launchQueue.setConsumer(async p => { if (p.files && p.files.length) importFiles(await Promise.all(p.files.map(h => h.getFile()))); });

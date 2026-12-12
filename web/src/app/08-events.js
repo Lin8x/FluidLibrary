@@ -113,7 +113,7 @@ function segChange(name, v, btn) {
     case 'tspeed': S.prefs.anim.speed = v; save('prefs'); mark(); return;
     case 'ttsspeed': S.prefs.ttsSpeed = +v; save('prefs'); mark(); if (R.el) updateTTSUI(); return;
     case 'meta': S.prefs.metaSrc = v; save('prefs'); return mark();
-    case 'channel': S.prefs.channel = v; save('prefs'); toast(v === 'beta' ? 'You\'ll get beta updates (GitHub pre-releases)' : 'Back on the stable channel'); return mark();
+    case 'channel': S.prefs.channel = v; save('prefs'); API.updates.savePrefs({channel: v}); UPD.info = null; toast(v === 'beta' ? 'You\'ll get beta updates (GitHub pre-releases)' : 'Back on the stable channel'); return mark();
     case 'lockkind': S.prefs.lockKind = v; save('prefs'); return render(true);
     case 'ralign': S.r.align = v; save('r'); return rr();
     case 'rview': return setView(v);

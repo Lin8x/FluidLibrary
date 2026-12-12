@@ -455,6 +455,13 @@ mod android {
         let rel = latest(channel).await?;
         let version = rel["tag_name"].as_str().unwrap_or("").trim_start_matches('v').to_string();
         let file = "FluidLibrary.apk";
+        let dir = app.path().app_cache_dir().map_err(|e| e.to_string())?.join("updates");
+        let path = dir.join(file);
+        let marker = dir.join("verified-version");
+        // Already downloaded and verified (say, Android asked to allow installs first): just hand it over again.
+        if path.exists() && std::fs::read_to_string(&marker).ok().as_deref() == Some(version.as_str()) {
+            return app.native().install_apk(path.to_string_lossy().to_string()).map(|_| ());
+        }
         let url = format!("https://github.com/{REPO}/releases/download/v{version}/{file}");
         let mut res = crate::client().get(&url).send().await.map_err(|e| e.to_string())?;
         let len = res.content_length().unwrap_or(0);
@@ -469,10 +476,9 @@ mod android {
             return Err("This build has no release key, so it can't verify updates. Install updates from GitHub.".into());
         }
         backup_data(app, &version)?;
-        let dir = app.path().app_cache_dir().map_err(|e| e.to_string())?.join("updates");
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-        let path = dir.join(file);
         std::fs::write(&path, &bytes).map_err(|e| e.to_string())?;
+        std::fs::write(&marker, &version).map_err(|e| e.to_string())?;
         app.native().install_apk(path.to_string_lossy().to_string()).map(|_| ())
     }
 }

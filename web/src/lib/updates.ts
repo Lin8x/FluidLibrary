@@ -7,7 +7,7 @@
 //   F-Droid / Obtainium / Play installs hand off to that store.
 import { isTauri, kind } from "./platform";
 /** Set once a new web version is downloaded and waiting. */
-export const ui = { updateReady: false };
+export const ui: { updateReady: boolean; onReady?: () => void } = { updateReady: false };
 
 export interface UpdateInfo {
   available: boolean;
@@ -55,6 +55,7 @@ export function registerServiceWorker(): void {
         if (w.state === "installed" && navigator.serviceWorker.controller) {
           waiting = w;
           ui.updateReady = true;
+          ui.onReady?.();
         }
       });
     };
