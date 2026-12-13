@@ -89,7 +89,7 @@ async function updCheck(manual) {
     if (Date.now() - (S.prefs.updLast || 0) < every) return;
   }
   UPD.busy = true; if (manual) updSet('Checking for updates…', true);
-  let i; try { i = await API.updates.check(); } catch (e) { i = {error: String(e.message || e)}; }
+  let i; try { i = (await API.updates.check()) || {error: "no answer"}; } catch (e) { i = {error: String(e.message || e)}; }
   UPD.busy = false; S.prefs.updLast = Date.now(); save('prefs');
   if (!API.isTauri) return updSet(i.available ? 'A new version is ready' : 'You have the latest version', manual);
   if (i.error) return updSet("Couldn't check for updates. Try again when you're online.", manual);

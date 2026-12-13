@@ -66,10 +66,42 @@ const b64 = {
     return btoa(s);
   },
   dec: (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)),
+  decInto(s: string, out: Uint8Array, at: number): void {
+    const bin = atob(s);
+    for (let i = 0; i < bin.length; i++) out[at + i] = bin.charCodeAt(i);
+  },
 };
+
+// Books can be hundreds of MB: move them in pieces so there's never more than one extra piece
+// in memory (one big IPC message, or a 260 MB base64 string on Android, crashes the webview).
+const PIECE = isAndroid ? 3 * 1024 * 1024 : 16 * 1024 * 1024; // a multiple of 3, so base64 pieces join cleanly
+async function tauriSaveBig(name: string, data: Uint8Array): Promise<void> {
+  await invoke("file_begin", { name });
+  for (let i = 0; i < data.length; i += PIECE) {
+    const part = data.subarray(i, Math.min(i + PIECE, data.length));
+    if (isAndroid) await invoke("file_append_b64", { name, data: b64.enc(part) });
+    else await invoke("file_append", part.slice(), { headers: { "x-name": name } });
+  }
+  await invoke("file_commit", { name });
+}
+async function tauriLoadBig(name: string): Promise<Uint8Array | undefined> {
+  const size = await invoke<number>("file_size", { name });
+  if (!size) return undefined;
+  const out = new Uint8Array(size);
+  for (let off = 0; off < size; off += PIECE) {
+    const len = Math.min(PIECE, size - off);
+    if (isAndroid) b64.decInto(await invoke<string>("file_read_b64", { name, offset: off, len }), out, off);
+    else {
+      const b = await invoke<ArrayBuffer | number[]>("file_read", { name, offset: off, len });
+      out.set(b instanceof ArrayBuffer ? new Uint8Array(b) : Uint8Array.from(b as number[]), off);
+    }
+  }
+  return out;
+}
 
 async function tauriLoad(name: string): Promise<Uint8Array | undefined> {
   if (!okName(name)) throw new Error("not allowed");
+  if (name.startsWith("books/")) return tauriLoadBig(name);
   if (isAndroid) {
     const s = await invoke<string>("load_file_b64", { name });
     return s ? b64.dec(s) : undefined;
@@ -81,6 +113,7 @@ async function tauriLoad(name: string): Promise<Uint8Array | undefined> {
 async function tauriSave(name: string, data: Uint8Array | undefined): Promise<void> {
   if (!okName(name)) throw new Error("not allowed");
   if (!data) return invoke("delete_file", { name });
+  if (name.startsWith("books/") || data.length > PIECE) return tauriSaveBig(name, data);
   if (isAndroid) return invoke("save_file_b64", { name, data: b64.enc(data) });
   return invoke("save_file", data, { headers: { "x-name": name } });
 }

@@ -89,6 +89,90 @@ fn load_file_b64(app: AppHandle, name: String) -> Result<String, String> {
     }
 }
 
+// ---------- big files in pieces ----------
+// A book can be hundreds of megabytes. Sending it in one IPC message (worse: as one base64
+// string on Android) needs several copies of it in memory at once and crashes the webview.
+// These move it in pieces instead: begin, append..., commit (atomic rename), and ranged reads.
+
+fn part_path(app: &AppHandle, name: &str) -> Result<PathBuf, String> {
+    if !allowed(name) {
+        return Err("not allowed".into());
+    }
+    Ok(data_dir(app)?.join(format!("{name}.part")))
+}
+
+fn append_part(app: &AppHandle, name: &str, b: &[u8]) -> Result<(), String> {
+    use std::io::Write;
+    let mut f = std::fs::OpenOptions::new().append(true).open(part_path(app, name)?).map_err(|e| e.to_string())?;
+    f.write_all(b).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn file_begin(app: AppHandle, name: String) -> Result<(), String> {
+    std::fs::File::create(part_path(&app, &name)?).map(|_| ()).map_err(|e| e.to_string())
+}
+
+/// One piece as the raw request body (desktop); the name is in the `x-name` header.
+#[tauri::command]
+fn file_append(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<(), String> {
+    let name = request.headers().get("x-name").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+    match request.body() {
+        tauri::ipc::InvokeBody::Raw(b) => append_part(&app, &name, b),
+        tauri::ipc::InvokeBody::Json(_) => Err("expected raw bytes".into()),
+    }
+}
+
+/// One piece as base64 (Android, whose IPC has no raw bodies).
+#[tauri::command]
+fn file_append_b64(app: AppHandle, name: String, data: String) -> Result<(), String> {
+    use base64::Engine;
+    let b = base64::engine::general_purpose::STANDARD.decode(data.as_bytes()).map_err(|_| "invalid base64".to_string())?;
+    append_part(&app, &name, &b)
+}
+
+#[tauri::command]
+fn file_commit(app: AppHandle, name: String) -> Result<(), String> {
+    let part = part_path(&app, &name)?;
+    std::fs::File::open(&part).and_then(|f| f.sync_all()).map_err(|e| e.to_string())?;
+    std::fs::rename(&part, data_dir(&app)?.join(&name)).map_err(|e| e.to_string())
+}
+
+/// Size in bytes, or 0 when the file isn't there.
+#[tauri::command]
+fn file_size(app: AppHandle, name: String) -> Result<u64, String> {
+    if !allowed(&name) {
+        return Err("not allowed".into());
+    }
+    match std::fs::metadata(data_dir(&app)?.join(&name)) {
+        Ok(m) => Ok(m.len()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(0),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+fn read_range(app: &AppHandle, name: &str, offset: u64, len: u64) -> Result<Vec<u8>, String> {
+    use std::io::{Read, Seek, SeekFrom};
+    if !allowed(name) {
+        return Err("not allowed".into());
+    }
+    let mut f = std::fs::File::open(data_dir(app)?.join(name)).map_err(|e| e.to_string())?;
+    f.seek(SeekFrom::Start(offset)).map_err(|e| e.to_string())?;
+    let mut b = Vec::with_capacity(len.min(64 << 20) as usize);
+    f.take(len.min(64 << 20)).read_to_end(&mut b).map_err(|e| e.to_string())?;
+    Ok(b)
+}
+
+#[tauri::command]
+fn file_read(app: AppHandle, name: String, offset: u64, len: u64) -> Result<tauri::ipc::Response, String> {
+    read_range(&app, &name, offset, len).map(tauri::ipc::Response::new)
+}
+
+#[tauri::command]
+fn file_read_b64(app: AppHandle, name: String, offset: u64, len: u64) -> Result<String, String> {
+    use base64::Engine;
+    read_range(&app, &name, offset, len).map(|b| base64::engine::general_purpose::STANDARD.encode(b))
+}
+
 #[tauri::command]
 fn delete_file(app: AppHandle, name: String) -> Result<(), String> {
     if !allowed(&name) {
@@ -157,6 +241,13 @@ pub fn run() {
         save_file,
         save_file_b64,
         load_file_b64,
+        file_begin,
+        file_append,
+        file_append_b64,
+        file_commit,
+        file_size,
+        file_read,
+        file_read_b64,
         delete_file,
         http_request,
         update::install_info,

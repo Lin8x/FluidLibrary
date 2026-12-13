@@ -14,7 +14,7 @@ const docs = new Map<string, Promise<any>>();
 export async function openPdf(hash: string, bytes: () => Promise<Uint8Array>): Promise<any> {
   let d = docs.get(hash);
   if (!d) {
-    d = pdfjs().then(async (m) => m.getDocument({ data: (await bytes()).slice(), enableXfa: false } as any).promise);
+    d = pdfjs().then(async (m) => m.getDocument({ data: await bytes(), enableXfa: false } as any).promise);
     docs.set(hash, d);
     if (docs.size > 2) {
       const [k, v] = docs.entries().next().value!;

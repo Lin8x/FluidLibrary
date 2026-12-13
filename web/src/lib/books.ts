@@ -90,10 +90,19 @@ export function colorsFor(seed: string): [string, string, string] {
 }
 
 /** Read a file and work out what it is, without adding it yet. */
+async function sha256(bytes: Uint8Array): Promise<string> {
+  if (!globalThis.crypto?.subtle) return fileHash(bytes); // plain-http web app: no WebCrypto there
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes as BufferSource));
+  return Array.from(d, (x) => x.toString(16).padStart(2, "0")).join("");
+}
+
 export async function readFile(f: File): Promise<Imported> {
   const bytes = new Uint8Array(await f.arrayBuffer());
-  const hash = fileHash(bytes);
-  const kind = sniff(bytes, f.name);
+  // Hash and sniff a PDF outside WebAssembly: handing a big file to the core copies all of it
+  // into WASM memory, which never shrinks again (and a 200 MB PDF doesn't need the core).
+  const hash = await sha256(bytes);
+  const isPdf = bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46; // %PDF
+  const kind = isPdf ? "pdf" : sniff(bytes, f.name);
   const duplicate = call<string | null>("find_file", { hash });
   let meta: Imported["meta"];
   let coverBlob: Blob | null = null;
