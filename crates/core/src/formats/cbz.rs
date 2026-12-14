@@ -49,7 +49,7 @@ pub fn open(data: &[u8], name: &str) -> Result<(Vec<String>, BookInfo), String> 
     if pages.is_empty() {
         return Err("This comic has no pages".into());
     }
-    let mut info = BookInfo { format: "CBZ".into(), title: super::title_from_name(name), ..Default::default() };
+    let mut info = BookInfo { format: "CBZ".into(), title: super::title_from_name(name), incomplete: z.recovered, ..Default::default() };
     if let Some(ci) = z.entries().iter().find(|e| e.name.to_lowercase().ends_with("comicinfo.xml")).and_then(|e| z.read_entry(e).ok()) {
         let t = tokens(&crate::zip::decode_text(&ci));
         for (i, tok) in t.iter().enumerate() {

@@ -634,7 +634,7 @@ mark{background:rgba(255,200,0,.5);color:inherit;border-radius:3px}
 .srct{font-weight:500;font-size:11px;color:var(--ink2);margin-left:4px}.srct.on{color:var(--acc)}.srct.you{color:var(--warn,#b7791f)}
 .imprev .ic{position:relative}.imprev .pill.hi{position:absolute;left:6px;bottom:6px;font-size:10.5px;background:var(--acc);color:var(--acc-ink)}
 .metacard{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px;border-radius:12px;background:var(--bg2);margin:4px 0 12px;color:var(--ink2)}
-.metacard.ok{background:var(--accs);color:var(--acc)}.metacard b{display:block;color:var(--ink);font-size:13.5px}.metacard small{display:block;font-size:12px;color:var(--ink2)}.metacard .grow{flex:1 1 12em}
+.metacard.ok{background:var(--accs);color:var(--acc)}.metacard.warn{background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn)}.metacard b{display:block;color:var(--ink);font-size:13.5px}.metacard small{display:block;font-size:12px;color:var(--ink2)}.metacard .grow{flex:1 1 12em}
 .impmore{margin:0 0 10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .impmore summary{cursor:pointer;font-weight:600;font-size:13.5px}.impmore summary small{font-weight:400}
 .impgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:4px 10px;margin-top:10px}

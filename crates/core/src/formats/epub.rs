@@ -80,7 +80,7 @@ impl Epub {
         };
         let opf_path = opf_path.unwrap_or_default();
         let t = tokens(&opf);
-        let mut info = BookInfo { format: "EPUB".into(), ..Default::default() };
+        let mut info = BookInfo { format: "EPUB".into(), incomplete: z.recovered, ..Default::default() };
 
         // metadata
         let mut cover_id = None;
@@ -288,7 +288,7 @@ impl Epub {
             k.concat()
         };
         spine.sort_by_key(key);
-        let mut info = BookInfo { format: "EPUB".into(), ..Default::default() };
+        let mut info = BookInfo { format: "EPUB".into(), incomplete: true, ..Default::default() };
         for p in &spine {
             let words = z.read_string(p).map(|s| count_words(&s)).unwrap_or(0);
             info.chapters.push(ChapterRef { path: p.clone(), words });
@@ -359,6 +359,8 @@ pub mod tests {
         let (_, info) = super::Epub::open(&z).unwrap();
         let paths: Vec<_> = info.chapters.iter().map(|c| c.path.as_str()).collect();
         assert_eq!(paths, ["OEBPS/chapter2.xhtml", "OEBPS/chapter10.xhtml"]);
+        assert!(info.incomplete);
+        assert!(!super::Epub::open(&sample_epub()).unwrap().1.incomplete);
         assert!(super::Epub::open(&make_zip(&[("mimetype", b"application/epub+zip")])).err().unwrap().contains("incomplete"));
     }
 

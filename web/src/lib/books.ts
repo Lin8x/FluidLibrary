@@ -28,6 +28,8 @@ export interface Imported {
     rtl: boolean;
     fixed: boolean;
     hasText: boolean;
+    /** Damaged or cut-short file: parts of the book are missing. */
+    incomplete?: boolean;
   };
   cover: string | null;
   colors: [string, string, string];
@@ -149,6 +151,7 @@ export async function readFile(f: File): Promise<Imported> {
         rtl: info.rtl,
         fixed: info.fixed_layout,
         hasText: info.format !== "CBZ",
+        incomplete: !!info.incomplete,
       };
       if (info.cover) {
         try {
@@ -198,6 +201,7 @@ export async function addImported(imp: Imported, edits: Record<string, unknown> 
     rtl: m.rtl,
     fixed: m.fixed,
     has_text: m.hasText,
+    ...(m.incomplete ? { incomplete: true } : {}),
     format: imp.format,
     size: imp.size,
     name: imp.name,

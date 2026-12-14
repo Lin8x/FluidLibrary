@@ -33,6 +33,9 @@ pub struct BookInfo {
     pub fixed_layout: bool,
     /// Right-to-left page order (manga, Arabic, Hebrew).
     pub rtl: bool,
+    /// The file is damaged or cut short (usually a download that didn't finish): what's
+    /// readable was kept, but parts of the book are missing.
+    pub incomplete: bool,
 }
 
 #[derive(Clone, Debug, Default, Serialize)]

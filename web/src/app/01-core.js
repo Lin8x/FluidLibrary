@@ -100,7 +100,7 @@ function mapBook(e) {
     added: new Date(e.added || Date.now()), last: e.last ? new Date(e.last) : null, tags: e.tags || [], path: e.name || '',
     words: e.words || 0, src: e.src || 'From the book file', status, wish: status === 'wish', fav: !!e.fav,
     finished: e.finished ? new Date(e.finished) : null, locator: e.locator || null, hash: e.hash, chapters: e.chapters || [],
-    toc: e.toc || [], rtl: !!e.rtl, fixed: !!e.fixed, hasTextLayer: e.has_text !== false, shelves: e.shelves || [], rset: e.rset || null, view: e.view || null,
+    toc: e.toc || [], rtl: !!e.rtl, fixed: !!e.fixed, hasTextLayer: e.has_text !== false, shelves: e.shelves || [], rset: e.rset || null, view: e.view || null, incomplete: !!e.incomplete,
     scan: e.format === 'PDF' && e.has_text === false, isNew: !!e.added && Date.now() - e.added < 86400000 * 2 && !e.last,
   };
 }

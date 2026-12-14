@@ -7,6 +7,9 @@ pub struct Zip<'a> {
     data: &'a [u8],
     entries: Vec<Entry>,
     index: HashMap<String, usize>,
+    /// The central directory was missing or broken, so entries were recovered from the
+    /// local headers: the archive is probably cut short.
+    pub recovered: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -43,7 +46,7 @@ impl<'a> Zip<'a> {
                     return first.and_then(|_| Err("This file isn't a valid ZIP archive".to_string()));
                 }
                 let index = entries.iter().enumerate().map(|(i, e)| (e.name.clone(), i)).collect();
-                Ok(Zip { data, entries, index })
+                Ok(Zip { data, entries, index, recovered: true })
             }
         }
     }
@@ -116,7 +119,7 @@ impl<'a> Zip<'a> {
             p += 46 + nlen + xlen + clen;
         }
         let index = entries.iter().enumerate().map(|(i, e)| (e.name.clone(), i)).collect();
-        Ok(Zip { data, entries, index })
+        Ok(Zip { data, entries, index, recovered: false })
     }
 
     pub fn entries(&self) -> &[Entry] {
