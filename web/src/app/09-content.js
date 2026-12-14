@@ -36,6 +36,7 @@ function cleanInto(src, dst, path) {
     if (tag === 'img') { const s = n.getAttribute('src'); if (!s) continue; el.dataset.src = joinPath(path, s); el.alt = n.getAttribute('alt') || ''; }
     if (tag === 'td' || tag === 'th') ['colspan', 'rowspan'].forEach(a => n.getAttribute(a) && el.setAttribute(a, n.getAttribute(a)));
     const cls = (n.getAttribute('class') || '').toLowerCase();
+    if (cls === 'pdfpg' && n.getAttribute('data-pg')) { el.className = 'pdfpg'; el.dataset.pg = n.getAttribute('data-pg'); }
     if (/\b(center|centered|centre)\b/.test(cls) || (n.getAttribute('style') || '').includes('text-align: center')) el.classList.add('cc');
     cleanInto(n, el, path);
     dst.appendChild(el);
@@ -105,13 +106,46 @@ async function loadContent(b) {
 async function loadChapter(i) {
   R.ch = Math.max(0, Math.min(R.nch - 1, i));
   if (R.pdf) {
-    const from = R.ch * 10 + 1, to = Math.min(R.npages, from + 9); let html = '';
-    for (let p = from; p <= to; p++) { const paras = await API.pageText(R.pdf, p); html += `<div class="pdfpg" data-pg="${p}">${paras.map(t => `<p>${esc(t)}</p>`).join('')}</div>`; }
+    const from = R.ch * 10 + 1, to = Math.min(R.npages, from + 9);
+    const blocks = await API.reflow(R.pdf, from, to);
+    // Chapters from the PDF's own outline start on a new page, with their title as the heading.
+    const starts = new Map((R.info.toc || []).filter(x => x.page + 1 >= from && x.page + 1 <= to).map(x => [x.page + 1, x.title]));
+    let html = '', lastPg = 0;
+    blocks.forEach(b => {
+      const mark = b.page !== lastPg ? `<span class="pdfpg" data-pg="${b.page}"></span>` : '';
+      if (b.page !== lastPg && starts.has(b.page) && b.kind !== 'h') html += `<h2 class="chap">${esc(starts.get(b.page))}</h2>`;
+      const chap = b.kind === 'h' && ((starts.has(b.page) && b.page !== lastPg) || CHAPTER_RE.test(b.text));
+      html += b.kind === 'h' ? (chap ? `<h2>${mark}${esc(b.text)}</h2>` : `<h3>${mark}${esc(b.text)}</h3>`) : `<p>${mark}${esc(b.text)}</p>`;
+      lastPg = b.page;
+    });
     const r = prepChapter(`<html><body>${html || '<p>No text on these pages.</p>'}</body></html>`, '');
+    markChapters(r.root, []);
     finishChapter(r); return;
   }
   const c = JSON.parse(R.file.chapter(R.ch));
-  finishChapter(prepChapter(c.html, c.path));
+  const r = prepChapter(c.html, c.path);
+  markChapters(r.root, (R.info.toc || []).filter(x => x.chapter === R.ch && x.anchor && (x.depth || 0) === 0).map(x => x.anchor));
+  finishChapter(r);
+}
+// Headings that open a chapter start on a fresh page (but not the one already at the top).
+const CHAPTER_RE = /^(chapter|part|book|prologue|epilogue|introduction|preface|foreword|afterword|contents|acknowledg|appendix|stave|act)\b|^([0-9]{1,3}|[ivxlc]{1,7})\.?$/i;
+function markChapters(root, anchors) {
+  const cands = new Set($$('h1, h2', root));
+  $$('h3', root).forEach(h => { if (CHAPTER_RE.test(h.textContent.trim())) cands.add(h); });
+  anchors.forEach(a => { const el = root.querySelector('#c-' + CSS.escape(a)); if (el) cands.add(el.closest('h1,h2,h3,h4,h5,h6,p,div,section') || el); });
+  const words = $$('.w', root);
+  // the first word at or after an element, as an index into the chapter's words
+  const wordAt = el => { const w = el.querySelector('.w') || words.find(w => el.compareDocumentPosition(w) & Node.DOCUMENT_POSITION_FOLLOWING); return w ? +w.dataset.i : Infinity; };
+  const list = [...cands].sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
+  let last = 0; // where the current page-started section begins (the chapter starts on a fresh page)
+  for (const el of list) {
+    el.classList.remove('chap');
+    const at = wordAt(el);
+    // Only start a new page once the section before has real content: a title page's lines,
+    // or a chapter number followed by its title, stay together.
+    if (at === Infinity || at - last < 40) continue;
+    el.classList.add('chap'); last = at;
+  }
 }
 function finishChapter(r) {
   $$('img[data-src]', r.root).forEach(im => { const u = resUrl(im.dataset.src); if (u) im.src = u; else im.remove(); });
@@ -312,7 +346,7 @@ function tocSheet() {
     if (x.page != null && isOrig()) { R.opage = x.page; buildReader(); return savePos(); }
     await goChapter(x.chapter, 'start');
     if (x.anchor) { const el = $('#c-' + CSS.escape(x.anchor), R.el); const w = el && (el.matches('.w') ? el : $('.w', el) || el.nextElementSibling && $('.w', el.nextElementSibling)); if (w) jumpTo(+w.dataset.i); }
-    else if (x.page != null) { const pg = $(`.pdfpg[data-pg="${x.page + 1}"] .w`, R.el); if (pg) jumpTo(+pg.dataset.i); }
+    else if (x.page != null) { const m = $(`.pdfpg[data-pg="${x.page + 1}"]`, R.el); const w = m && $$('.w', R.el).find(w => m.compareDocumentPosition(w) & Node.DOCUMENT_POSITION_FOLLOWING); if (w) jumpTo(+w.dataset.i); }
   });
 }
 const _txt = new Map();

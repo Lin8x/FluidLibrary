@@ -274,6 +274,11 @@ label.fld{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--ink2)}
 .pagearea{position:absolute;top:12px;bottom:12px;left:var(--mx,6%);right:var(--mx,6%);overflow:hidden}
 .flow{height:100%;column-fill:auto;font-family:var(--rf,Literata),Georgia,serif;font-size:var(--fs,19px);line-height:var(--lh,1.6);text-align:var(--ta,justify);hyphens:auto;letter-spacing:var(--ls,0);word-spacing:var(--wsp,0);will-change:transform}
 .flow p{margin:0 0 var(--ps,.9em);text-indent:var(--ti,1.4em)}
+/* Page breaks like a printed book: chapters start a new page, headings stay with their text, no lone first or last line of a paragraph */
+.flow p,.flow li,.flow blockquote{orphans:2;widows:2}
+.flow h1,.flow h2,.flow h3,.flow h4{break-after:avoid;break-inside:avoid}
+.flow .chap{break-before:column}
+.flow.scroll .chap{margin-top:2.5em}
 /* Pictures fit the page: never wider than a column or taller than a page, so they can't spill onto the next page */
 .flow img{max-width:100%;max-height:calc(var(--colh,80vh) - 1.5em);width:auto;height:auto;object-fit:contain;vertical-align:bottom;break-inside:avoid}
 .flow.scroll img{max-height:85vh}

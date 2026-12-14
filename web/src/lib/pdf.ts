@@ -111,3 +111,125 @@ export async function pdfInfo(bytes: Uint8Array): Promise<{ title: string; autho
     void task.destroy();
   }
 }
+
+// ---------- reflow ----------
+// Turns PDF pages into readable text blocks: lines are rebuilt from the text items, running
+// headers, footers and page numbers are dropped, larger type becomes headings, and a paragraph
+// that runs on over a page break (or a line-end hyphen) is joined back together.
+
+export interface Block {
+  kind: "h" | "p";
+  text: string;
+  /** 1-based page the block starts on. */
+  page: number;
+}
+
+interface Line {
+  text: string;
+  y: number;
+  x0: number;
+  x1: number;
+  size: number;
+}
+
+async function pageLines(doc: any, n: number): Promise<{ lines: Line[]; h: number; w: number }> {
+  const page = await doc.getPage(n);
+  const vp = page.getViewport({ scale: 1 });
+  const tc = await page.getTextContent();
+  const lines: Line[] = [];
+  let cur: Line | null = null;
+  for (const it of tc.items as any[]) {
+    if (typeof it.str !== "string") continue;
+    const t = it.transform || [1, 0, 0, 10, 0, 0];
+    const size = Math.hypot(t[2], t[3]) || 10;
+    const x = t[4], y = t[5], w = it.width || 0;
+    if (!it.str.trim()) {
+      if (cur && it.hasEOL) cur.text += " ";
+      else if (cur && it.str) cur.text += " ";
+      continue;
+    }
+    if (cur && Math.abs(cur.y - y) < size * 0.5 && x >= cur.x0 - 2) {
+      // same line: add a space when there's a visible gap between the pieces
+      if (x - cur.x1 > size * 0.15 && !/\s$/.test(cur.text)) cur.text += " ";
+      cur.text += it.str;
+      cur.x1 = Math.max(cur.x1, x + w);
+      cur.size = Math.max(cur.size, size);
+    } else {
+      if (cur) lines.push(cur);
+      cur = { text: it.str, y, x0: x, x1: x + w, size };
+    }
+  }
+  if (cur) lines.push(cur);
+  lines.forEach((l) => (l.text = l.text.replace(/\s+/g, " ").trim()));
+  return { lines: lines.filter((l) => l.text), h: vp.height, w: vp.width };
+}
+
+const norm = (s: string) => s.toLowerCase().replace(/\d+/g, "#").replace(/\s+/g, " ").trim();
+const isPageNo = (s: string) => /^(page\s*)?[\divxlcm]{1,6}(\s*(of|\/)\s*\d+)?$/i.test(s.trim()) || /^[-–—\s]*\d{1,4}[-–—\s]*$/.test(s);
+
+export async function reflow(doc: any, from: number, to: number): Promise<Block[]> {
+  // Look a little beyond the range so repeated headers are recognised even in short ranges.
+  const lo = Math.max(1, from - 2), hi = Math.min(doc.numPages, to + 2);
+  const pages = new Map<number, { lines: Line[]; h: number; w: number }>();
+  for (let n = lo; n <= hi; n++) pages.set(n, await pageLines(doc, n).catch(() => ({ lines: [], h: 792, w: 612 })));
+  // Running headers and footers: the same text (numbers aside) at the top or bottom of several pages.
+  const edgeCount = new Map<string, number>();
+  for (const { lines, h } of pages.values()) {
+    for (const l of lines) if (l.y > h * 0.9 || l.y < h * 0.1) edgeCount.set(norm(l.text), (edgeCount.get(norm(l.text)) || 0) + 1);
+  }
+  const repeat = Math.min(3, Math.max(2, Math.floor(pages.size / 2)));
+  const sizes: number[] = [];
+  const kept = new Map<number, { lines: Line[]; h: number; w: number }>();
+  for (let n = from; n <= to; n++) {
+    const pg = pages.get(n)!;
+    const lines = pg.lines.filter((l) => {
+      const edge = l.y > pg.h * 0.9 || l.y < pg.h * 0.1;
+      return !(edge && (isPageNo(l.text) || (edgeCount.get(norm(l.text)) || 0) >= repeat));
+    });
+    lines.forEach((l) => { for (let i = 0; i < Math.min(l.text.length, 200); i += 20) sizes.push(l.size); });
+    kept.set(n, { ...pg, lines });
+  }
+  sizes.sort((a, b) => a - b);
+  const body = sizes[Math.floor(sizes.length / 2)] || 10;
+
+  const out: Block[] = [];
+  let open: Block | null = null; // the paragraph being built (may continue onto the next page)
+  const endsSentence = (s: string) => /[.!?…:;"”’)\]]$/.test(s);
+  const add = (b: Block, text: string) => {
+    if (/[A-Za-z]-$/.test(b.text) && /^[a-z]/.test(text)) b.text = b.text.slice(0, -1) + text; // re-join a hyphenated word
+    else b.text += (b.text ? " " : "") + text;
+  };
+  for (let n = from; n <= to; n++) {
+    const { lines } = kept.get(n)!;
+    if (!lines.length) continue;
+    const left = Math.min(...lines.filter((l) => l.size <= body * 1.1).map((l) => l.x0).concat([lines[0].x0]));
+    const right = Math.max(...lines.map((l) => l.x1));
+    const gaps = lines.slice(1).map((l, i) => lines[i].y - l.y).filter((g) => g > 0).sort((a, b) => a - b);
+    const lead = gaps[Math.floor(gaps.length / 2)] || body * 1.3;
+    let prev: Line | null = null;
+    for (const l of lines) {
+      const heading = l.size >= body * 1.22 && l.text.length < 140;
+      if (heading) {
+        if (out.length && out[out.length - 1].kind === "h" && prev && prev.size >= body * 1.22 && prev.y - l.y < l.size * 2.2) add(out[out.length - 1], l.text);
+        else { open = null; out.push({ kind: "h", text: l.text, page: n }); }
+        prev = l;
+        continue;
+      }
+      let newPara = !open;
+      if (open && prev) {
+        const gap = prev.y - l.y;
+        const indented = l.x0 > left + body * 0.8 && l.x0 < left + (right - left) * 0.3;
+        const shortPrev = prev.x1 < right - (right - left) * 0.15 && endsSentence(prev.text);
+        if (prev.size >= body * 1.22 || gap > lead * 1.45 || gap < -lead || indented || shortPrev) newPara = true;
+      } else if (open && !prev) {
+        // first line of a new page: carry on the paragraph unless the last one clearly ended
+        const startsNew = /^[A-Z“"‘'(]/.test(l.text) && endsSentence(open.text) && l.x0 > left + body * 0.8;
+        newPara = startsNew;
+      }
+      if (newPara) { open = { kind: "p", text: "", page: n }; out.push(open); }
+      add(open!, l.text);
+      prev = l;
+    }
+  }
+  return out.filter((b) => b.text.trim());
+}
