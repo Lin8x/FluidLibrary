@@ -271,6 +271,9 @@ label.fld{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--ink2)}
 .pagearea{position:absolute;top:12px;bottom:12px;left:var(--mx,6%);right:var(--mx,6%);overflow:hidden}
 .flow{height:100%;column-fill:auto;font-family:var(--rf,Literata),Georgia,serif;font-size:var(--fs,19px);line-height:var(--lh,1.6);text-align:var(--ta,justify);hyphens:auto;letter-spacing:var(--ls,0);word-spacing:var(--wsp,0);will-change:transform}
 .flow p{margin:0 0 var(--ps,.9em);text-indent:var(--ti,1.4em)}
+/* Pictures fit the page: never wider than a column or taller than a page, so they can't spill onto the next page */
+.flow img{max-width:100%;max-height:calc(var(--colh,80vh) - 1.5em);width:auto;height:auto;object-fit:contain;vertical-align:bottom;break-inside:avoid}
+.flow.scroll img{max-height:85vh}
 .flow h2{font-size:1.45em;text-align:center;margin:.6em 0 1em;text-indent:0;font-weight:600;line-height:1.2}
 .flow.scroll{overflow-y:auto;height:100%;max-width:var(--mw,720px);margin:auto;padding:0 8px 40%}
 .flow ::selection{background:color-mix(in srgb,var(--acc) 35%,transparent)}
@@ -576,7 +579,7 @@ mark{background:rgba(255,200,0,.5);color:inherit;border-radius:3px}
 .pills{display:flex;flex-wrap:wrap;gap:6px}
 .pill.new{background:var(--acc);color:var(--acc-ink)}
 .spine.isnew{box-shadow:0 0 16px color-mix(in srgb,var(--acc) 70%,transparent)}
-.spine.isnew::before{content:"NEW";position:absolute;bottom:22px;left:50%;transform:translateX(-50%) rotate(-90deg);font:800 8px Inter;letter-spacing:.06em;background:var(--acc);color:var(--acc-ink);padding:2px 5px;border-radius:5px;z-index:2}
+.spine.isnew::before{content:"NEW";position:absolute;bottom:30px;left:50%;top:auto;width:max-content;height:13px;box-sizing:border-box;line-height:9px;white-space:nowrap;writing-mode:horizontal-tb;transform:translateX(-50%) rotate(-90deg);font:800 8px Inter;letter-spacing:.06em;background:var(--acc);color:var(--acc-ink);padding:2px 5px;border-radius:5px;z-index:2}
 
 /* ---------- per-book reading settings ---------- */
 .rown{margin-top:16px;padding:12px;border-radius:12px;background:var(--bg2);display:grid;gap:4px;font-size:13px}

@@ -129,8 +129,19 @@ function chTitle(i) {
 // The heading shown under the title in the reader.
 function whereLabel() {
   if (R.b.fmt === 'CBZ' || isOrig()) return `Page ${(R.b.fmt === 'CBZ' ? R.cpage : R.opage) + 1} of ${R.npages}`;
-  const toc = (R.info.toc || []).filter(x => x.chapter <= R.ch).pop();
-  return toc ? toc.title : chTitle(R.ch) || 'Reading';
+  // One part can hold several chapters: name the last one that starts on or before this page.
+  const toc = R.info.toc || [], here = toc.filter(x => x.chapter === R.ch), fl = R.el && $('#flow', R.el);
+  // A chapter counts once it has started by the top part of the page you're on.
+  const scroll = S.r.layout === 'scroll', st = R.W ? step() : 1e9, top = R.page * st, colh = fl ? fl.clientHeight : 1e9;
+  const started = el => scroll ? el.offsetTop < (fl ? fl.scrollTop + fl.clientHeight * .4 : 0) : el.offsetLeft < top || (el.offsetLeft < top + st && el.offsetTop < colh * .4);
+  let pick = null;
+  for (const x of here) {
+    if (!x.anchor) { if (!pick) pick = x; continue; }
+    const el = fl && fl.querySelector('#c-' + CSS.escape(x.anchor)); if (!el) continue;
+    if (started(el)) pick = x;
+  }
+  if (!pick) pick = toc.filter(x => x.chapter < R.ch).pop();
+  return pick ? pick.title : chTitle(R.ch) || 'Reading';
 }
 
 /* positions */

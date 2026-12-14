@@ -27,6 +27,8 @@ async function openReader(b, opts = {}) {
   const el = document.createElement('div'); el.className = readerClasses(); el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Reading ' + b.t);
   el.innerHTML = `<div class="rload">${cover(b)}<p class="muted">Opening…</p></div>`;
   app().appendChild(el); R.el = el;
+  // Pictures change the page count once they load: lay the pages out again, keeping the place.
+  el.addEventListener('load', e => { if (e.target.tagName === 'IMG' && e.target.closest('#flow')) { clearTimeout(R.imgT); R.imgT = setTimeout(() => { if (R.el !== el) return; R.anchor = anchorWord(); layoutPages(); posUI(); }, 120); } }, true);
   const loc = opts.loc || b.locator || {};
   try {
     await loadContent(b);
@@ -102,6 +104,7 @@ function layoutPages() {
     fl.onscroll = upd; posUI(); drawInk(); return;
   }
   const W = pa.clientWidth, gap = Math.max(32, W * .06); R.W = W; R.gap = gap;
+  fl.style.setProperty('--colh', fl.clientHeight + 'px');
   fl.style.width = W + 'px'; fl.style.columnGap = gap + 'px'; fl.style.columnWidth = (spread() ? (W - gap) / 2 : W) + 'px';
   R.pages = Math.max(1, Math.round((fl.scrollWidth + gap) / step()));
   if (R.anchor != null) { const w = $(`.w[data-i="${R.anchor}"]`, fl); if (w) R.page = Math.floor(w.offsetLeft / step()); R.anchor = null; }

@@ -144,7 +144,7 @@ function cover(b, extra = '') {
   if (b.img) return `<div class="cv img ${b.fmt === 'CBZ' ? 'comic' : ''} ${extra}" style="background:${c1}"><img src="${esc(b.img)}" alt="" loading="lazy" decoding="async"></div>`;
   return `<div class="cv ${b.fmt === 'CBZ' ? 'comic' : ''} ${extra}" style="background:linear-gradient(160deg,${c1},${c2});color:${c3}"><span class="orn" style="background:${c3}"></span><span class="orn2" style="background:${c3}"></span><div class="ct">${esc(b.t)}</div><div class="ca">${esc(b.a.toUpperCase())}</div></div>`;
 }
-function spineDims(b) { return {w: Math.round(24 + Math.min(1, (b.pages - 100) / 760) * 38), h: Math.round(176 + hash(b.id) * 34)}; }
+function spineDims(b) { return {w: Math.round(24 + Math.min(1, (b.pages - 100) / 760) * 38), h: Math.round(176 + (hashStr(b.id) % 1000) / 1000 * 34)}; }
 function spine(b) {
   const [c1, c2, c3] = b.c; const {w, h} = spineDims(b);
   const mid = b.prog > 0 && b.prog < 1; const d = design(S.defDesign);
