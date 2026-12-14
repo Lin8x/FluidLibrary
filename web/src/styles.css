@@ -278,6 +278,32 @@ label.fld{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--ink2)}
 .flow p,.flow li,.flow blockquote{orphans:2;widows:2}
 .flow h1,.flow h2,.flow h3,.flow h4{break-after:avoid;break-inside:avoid}
 .flow .chap{break-before:column}
+/* Typesetting like a printed book (and Apple Books, Kindle, KOReader):
+   - kerning and ligatures on; even line breaks without short last lines
+   - no indent on the first paragraph of a chapter or after a heading or scene break
+   - chapters start a little way down the page; scene breaks are a centred ornament
+   - lists, quotes, tables and pictures don't split awkwardly across pages */
+.flow{font-kerning:normal;font-variant-ligatures:common-ligatures;text-rendering:optimizeLegibility;-webkit-hyphenate-limit-before:3;hyphenate-limit-chars:6 3 3;overflow-wrap:break-word}
+.flow p{text-wrap:pretty}
+.flow h1,.flow h2,.flow h3,.flow h4,.flow h5,.flow h6{text-wrap:balance;text-indent:0;hyphens:manual}
+.flow h1{font-size:1.6em;text-align:center;margin:.6em 0 1em;line-height:1.2;font-weight:600}
+.flow h3{font-size:1.15em;margin:1.4em 0 .6em;line-height:1.3}
+.flow :is(h1,h2,h3,h4,h5,h6,hr,figure,blockquote,.cc) + p,.flow > div:first-child > p:first-child,.flow p:first-child{text-indent:0}
+.flow .chap{padding-top:2.2em}
+.flow hr{border:0;height:auto;margin:1.4em 0;text-align:center;break-after:avoid}
+.flow hr::after{content:"⁂";color:var(--ink2,currentColor);opacity:.6;font-size:.9em}
+.flow .cc{text-align:center;text-indent:0}
+.flow blockquote{margin:1em 1.5em;font-style:normal}
+.flow figure{margin:1em 0;text-align:center;break-inside:avoid}
+.flow figcaption{font-size:.85em;opacity:.8;margin-top:.4em;text-indent:0}
+.flow li{margin:.2em 0}
+.flow ul,.flow ol{padding-left:1.4em}
+.flow table{border-collapse:collapse;max-width:100%;font-size:.9em;break-inside:avoid}
+.flow td,.flow th{padding:.25em .5em;vertical-align:top}
+.flow pre{white-space:pre-wrap;font-size:.85em;break-inside:avoid}
+.flow sup,.flow sub{line-height:0}
+.flow img{display:block;margin:.8em auto}
+.flow p img,.flow a img{display:inline-block;margin:0}
 .flow.scroll .chap{margin-top:2.5em}
 /* Pictures fit the page: never wider than a column or taller than a page, so they can't spill onto the next page */
 .flow img{max-width:100%;max-height:calc(var(--colh,80vh) - 1.5em);width:auto;height:auto;object-fit:contain;vertical-align:bottom;break-inside:avoid}

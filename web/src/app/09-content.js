@@ -87,6 +87,14 @@ function resUrl(path) {
   R.urls.set(path, u); return u;
 }
 
+// A BCP 47 language tag for the open book (hyphenation needs one); English when the book doesn't say.
+const LANG_NAMES = {english: 'en', french: 'fr', german: 'de', spanish: 'es', italian: 'it', portuguese: 'pt', dutch: 'nl', swedish: 'sv', danish: 'da', norwegian: 'nb', finnish: 'fi', polish: 'pl', russian: 'ru', czech: 'cs', turkish: 'tr', greek: 'el'};
+function bookLang() {
+  const l = String((R.b && R.b.lang) || '').trim().toLowerCase();
+  if (/^[a-z]{2,3}(-[a-z0-9]{2,8})*$/.test(l)) return l;
+  return LANG_NAMES[l] || 'en';
+}
+
 /* loading a book */
 async function loadContent(b) {
   R.info = null; R.file = null; R.pdf = null;
