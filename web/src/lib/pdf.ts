@@ -1,20 +1,30 @@
 // PDFs, through pdf.js (loaded only when a PDF is opened or imported).
+// The legacy build: the modern one needs a very new browser engine (Promise.try and friends), so on
+// an older Android System WebView it couldn't start its worker and pages came out blank or black.
 let lib: Promise<typeof import("pdfjs-dist")> | undefined;
 
 export function pdfjs() {
-  lib ??= import("pdfjs-dist").then((m) => {
-    m.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).href;
+  lib ??= import("pdfjs-dist/legacy/build/pdf.mjs").then((m: any) => {
+    m.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs", import.meta.url).href;
     return m;
   });
   return lib;
 }
+
+// Android's WebView turns images with see-through parts black when pdf.js builds them on an
+// OffscreenCanvas in its worker, or decodes them with ImageDecoder; draw them the plain way there.
+const isAndroid = /Android/i.test(navigator.userAgent);
+const DOC_OPTS = {
+  enableXfa: false,
+  ...(isAndroid ? { isOffscreenCanvasSupported: false, isImageDecoderSupported: false } : {}),
+};
 
 const docs = new Map<string, Promise<any>>();
 /** Open a PDF from its bytes (cached by hash). */
 export async function openPdf(hash: string, bytes: () => Promise<Uint8Array>): Promise<any> {
   let d = docs.get(hash);
   if (!d) {
-    d = pdfjs().then(async (m) => m.getDocument({ data: await bytes(), enableXfa: false } as any).promise);
+    d = pdfjs().then(async (m) => m.getDocument({ data: await bytes(), ...DOC_OPTS } as any).promise);
     docs.set(hash, d);
     if (docs.size > 2) {
       const [k, v] = docs.entries().next().value!;
@@ -69,7 +79,7 @@ export async function pageText(doc: any, n: number): Promise<string[]> {
 /** Title, author, page count, whether it has text, and a cover picture. */
 export async function pdfInfo(bytes: Uint8Array): Promise<{ title: string; authors: string[]; pages: number; hasText: boolean; cover: Blob | null; words: number; year?: number; subjects: string[] }> {
   const m = await pdfjs();
-  const task = m.getDocument({ data: bytes.slice() } as any);
+  const task = m.getDocument({ data: bytes.slice(), ...DOC_OPTS } as any);
   const doc = await task.promise;
   try {
     const meta: any = await doc.getMetadata().catch(() => ({}));
