@@ -10,6 +10,12 @@ const D = {
   rem: {on:true, mode:'fixed', times:['21:30'], from:'09:00', to:'21:00', count:2, quietFrom:'23:00', quietTo:'07:00', streak:true, style:'gentle', days:[0,1,2,3,4,5,6]},
 };
 const clone = o => JSON.parse(JSON.stringify(o));
+const CATEGORIES = ['Fiction', 'Fantasy', 'Science fiction', 'Mystery', 'Thriller', 'Horror', 'Romance', 'Historical fiction', 'Literary fiction', 'Young adult', 'Kids', 'Comics', 'Poetry', 'Drama', 'Classics', 'Nonfiction', 'Biography', 'History', 'Science', 'Philosophy', 'Religion', 'Self-help', 'Business', 'Psychology', 'Politics', 'Travel', 'Cooking', 'Art', 'Music', 'Health', 'Reference', 'Textbook', 'Uncategorized'];
+// A real dropdown (no typing): the standard categories plus any already used in the library.
+function categorySelect(attrs, cur) {
+  const all = [...new Set([...CATEGORIES, ...allBooks().map(x => x.genre).filter(Boolean), cur || 'Uncategorized'])].sort((a, b) => a === 'Uncategorized' ? 1 : b === 'Uncategorized' ? -1 : a.localeCompare(b));
+  return `<select ${attrs}>${all.map(g => `<option value="${esc(g)}" ${g === (cur || 'Uncategorized') ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select>`;
+}
 const S = {
   plat: detectPlat(), theme: store.get('theme', 'system'),
   view: 'home', param: null,

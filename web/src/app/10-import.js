@@ -83,7 +83,7 @@ function reviewImport(prev, imp) {
           <label class="fl"><span>Language</span><select data-imp="lang">${LANGS.concat(LANGS.includes(b.lang) ? [] : [b.lang]).map(l => `<option value="${esc(l)}" ${l === b.lang ? 'selected' : ''}>${esc(LANGN[l] || l)}</option>`).join('')}</select></label>
           <label class="fl full"><span>Tags <small class="muted">separate with commas</small></span><input type="text" value="${esc(b.tags.join(', '))}" data-imp="tagstr"></label>
         </div></details>
-      <div class="row"><span class="grow">Category</span><input type="text" data-imp="genre" value="${esc(b.genre)}" list="impgl" style="width:180px"><datalist id="impgl">${[...new Set(allBooks().map(x => x.genre).concat(['Fiction','Fantasy','Science fiction','Mystery','Romance','Nonfiction','Comics','Cooking','Kids','Poetry']))].map(g => `<option value="${esc(g)}">`).join('')}</datalist></div>
+      <div class="row"><span class="grow">Category</span>${categorySelect('data-imp="genre" style="width:auto;max-width:200px"', b.genre)}</div>
       <div class="row"><span class="grow">Put it on</span><select data-imp="status" style="width:auto">${[['unread','Not started'],['reading','Currently reading'],['wish','Wishlist'],['finished','Finished']].map(([v, l]) => `<option value="${v}" ${b._status === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <p class="xs muted">The file is copied into your library and stays on this device. A search only sends the title, author or ISBN.</p>`;
   };
