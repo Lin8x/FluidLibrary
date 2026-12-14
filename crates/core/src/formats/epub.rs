@@ -68,10 +68,17 @@ fn isbn_of(s: &str) -> Option<String> {
 impl Epub {
     pub fn open(data: &[u8]) -> Result<(Epub, BookInfo), String> {
         let z = Zip::open(data)?;
-        let container = z.read_string("META-INF/container.xml")?;
-        let ct = tokens(&container);
-        let opf_path = ct.iter().find(|t| t.is_start("rootfile")).and_then(|t| t.attr("full-path")).map(norm_path).ok_or("The book has no package file")?;
-        let opf = z.read_string(&opf_path)?;
+        // The package file, from container.xml, or any .opf in the archive when that's missing.
+        let opf_path = z
+            .read_string("META-INF/container.xml")
+            .ok()
+            .and_then(|c| tokens(&c).iter().find(|t| t.is_start("rootfile")).and_then(|t| t.attr("full-path")).map(norm_path))
+            .filter(|p| z.has(p))
+            .or_else(|| z.entries().iter().find(|e| e.name.to_lowercase().ends_with(".opf")).map(|e| e.name.clone()));
+        let Some(opf) = opf_path.as_ref().and_then(|p| z.read_string(p).ok()) else {
+            return Self::rescue(&z);
+        };
+        let opf_path = opf_path.unwrap_or_default();
         let t = tokens(&opf);
         let mut info = BookInfo { format: "EPUB".into(), ..Default::default() };
 
@@ -165,7 +172,7 @@ impl Epub {
             }
         }
         if spine.is_empty() {
-            return Err("The book has no chapters".into());
+            return Self::rescue(&z);
         }
         for p in &spine {
             let words = z.read_string(p).map(|s| count_words(&s)).unwrap_or(0);
@@ -245,6 +252,50 @@ impl Epub {
         Ok((Epub { spine }, info))
     }
 
+    /// A damaged EPUB (often a download that stopped part way) with no usable package file:
+    /// read whatever chapters are there, in file-name order, so the book still opens.
+    fn rescue(z: &Zip) -> Result<(Epub, BookInfo), String> {
+        let mut spine: Vec<String> = z
+            .entries()
+            .iter()
+            .map(|e| e.name.clone())
+            .filter(|n| {
+                let l = n.to_lowercase();
+                (l.ends_with(".xhtml") || l.ends_with(".html") || l.ends_with(".htm")) && !l.contains("nav.") && !l.contains("toc.")
+            })
+            .collect();
+        if spine.is_empty() {
+            return Err("This book file is incomplete (it may not have finished downloading). Download it again, then add it.".into());
+        }
+        // Natural order, so chapter2 comes before chapter10.
+        let key = |s: &String| {
+            let mut k = Vec::new();
+            let mut num = String::new();
+            for c in s.to_lowercase().chars() {
+                if c.is_ascii_digit() {
+                    num.push(c);
+                } else {
+                    if !num.is_empty() {
+                        k.push(format!("{:0>12}", num));
+                        num.clear();
+                    }
+                    k.push(c.to_string());
+                }
+            }
+            if !num.is_empty() {
+                k.push(format!("{:0>12}", num));
+            }
+            k.concat()
+        };
+        spine.sort_by_key(key);
+        let mut info = BookInfo { format: "EPUB".into(), ..Default::default() };
+        for p in &spine {
+            let words = z.read_string(p).map(|s| count_words(&s)).unwrap_or(0);
+            info.chapters.push(ChapterRef { path: p.clone(), words });
+        }
+        Ok((Epub { spine }, info))
+    }
+
     pub fn chapter(&self, data: &[u8], i: usize) -> Result<Chapter, String> {
         let p = self.spine.get(i).ok_or("No such chapter")?;
         let z = Zip::open(data)?;
@@ -295,6 +346,20 @@ pub mod tests {
             ("OEBPS/text/ch2.xhtml", br#"<html><body><h1 id="s">Two</h1><p>The streets shifted.</p></body></html>"#),
             ("OEBPS/img/cover.png", b"\x89PNG fake"),
         ])
+    }
+
+    #[test]
+    fn opens_an_epub_with_no_package_file() {
+        let z = make_zip(&[
+            ("mimetype", b"application/epub+zip"),
+            ("OEBPS/chapter10.xhtml", b"<html><body><p>Ten</p></body></html>"),
+            ("OEBPS/chapter2.xhtml", b"<html><body><p>Two &ndash; two</p></body></html>"),
+        ]);
+        assert_eq!(crate::formats::sniff(&z, "cut.epub"), "epub");
+        let (_, info) = super::Epub::open(&z).unwrap();
+        let paths: Vec<_> = info.chapters.iter().map(|c| c.path.as_str()).collect();
+        assert_eq!(paths, ["OEBPS/chapter2.xhtml", "OEBPS/chapter10.xhtml"]);
+        assert!(super::Epub::open(&make_zip(&[("mimetype", b"application/epub+zip")])).err().unwrap().contains("incomplete"));
     }
 
     #[test]

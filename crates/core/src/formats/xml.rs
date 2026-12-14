@@ -37,7 +37,12 @@ pub fn unescape(s: &str) -> String {
     while let Some(i) = rest.find('&') {
         out.push_str(&rest[..i]);
         rest = &rest[i..];
-        if let Some(j) = rest[..rest.len().min(12)].find(';') {
+        // Look a few bytes ahead for the ';' (rounded down to a character boundary: the text may be any UTF-8).
+        let mut look = rest.len().min(12);
+        while !rest.is_char_boundary(look) {
+            look -= 1;
+        }
+        if let Some(j) = rest[..look].find(';') {
             let ent = &rest[1..j];
             let ch = match ent {
                 "amp" => Some('&'),
@@ -180,6 +185,12 @@ pub fn text_of(toks: &[Tok], i: usize) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn unescape_copes_with_multibyte_text_after_an_ampersand() {
+        assert_eq!(super::unescape("a & b ––– c"), "a & b ––– c");
+        assert_eq!(super::unescape("x &amp; y"), "x & y");
+    }
+
     use super::*;
     #[test]
     fn tokenizes() {

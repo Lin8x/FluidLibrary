@@ -86,6 +86,10 @@ pub fn sniff(data: &[u8], name: &str) -> &'static str {
         return match crate::zip::Zip::open(data) {
             Ok(z) if z.has("META-INF/container.xml") => "epub",
             Ok(z) if z.entries().iter().any(|e| e.name.to_lowercase().ends_with(".fb2")) => "fb2",
+            // An EPUB missing its container.xml (cut off or badly made) still has its XHTML chapters.
+            Ok(z) if z.entries().iter().any(|e| e.name.to_lowercase().ends_with(".xhtml") || e.name.to_lowercase().ends_with(".opf")) || ext == "epub" => {
+                "epub"
+            }
             Ok(z) if z.entries().iter().any(|e| is_image(&e.name)) => "cbz",
             _ if ext == "epub" => "epub",
             _ => "zip",

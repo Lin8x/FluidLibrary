@@ -33,11 +33,28 @@ const MAX_ENTRY: usize = 256 * 1024 * 1024;
 
 impl<'a> Zip<'a> {
     pub fn open(data: &'a [u8]) -> Result<Zip<'a>, String> {
+        // Read the central directory; if it's missing or unusable (a download that stopped early,
+        // a huge comment, bytes added in front), recover the entries from their local headers.
+        match Self::open_cd(data) {
+            Ok(z) if !z.entries.is_empty() => Ok(z),
+            first => {
+                let entries = scan_local(data);
+                if entries.is_empty() {
+                    return first.and_then(|_| Err("This file isn't a valid ZIP archive".to_string()));
+                }
+                let index = entries.iter().enumerate().map(|(i, e)| (e.name.clone(), i)).collect();
+                Ok(Zip { data, entries, index })
+            }
+        }
+    }
+
+    fn open_cd(data: &'a [u8]) -> Result<Zip<'a>, String> {
         let bad = || "This file isn't a valid ZIP archive".to_string();
         // End of central directory: search the last 64 KiB + 22 bytes.
         let start = data.len().saturating_sub(65_557);
         let eocd = (start..data.len().saturating_sub(21)).rev().find(|&i| data[i..i + 4] == [0x50, 0x4b, 0x05, 0x06]).ok_or_else(bad)?;
         let mut count = u16le(data, eocd + 10).ok_or_else(bad)? as usize;
+        let cd_size = u32le(data, eocd + 12).ok_or_else(bad)? as usize;
         let mut cd = u32le(data, eocd + 16).ok_or_else(bad)? as usize;
         // ZIP64
         if (count == 0xffff || cd == 0xffff_ffff) && eocd >= 20 && data[eocd - 20..eocd - 16] == [0x50, 0x4b, 0x06, 0x07] {
@@ -46,6 +63,13 @@ impl<'a> Zip<'a> {
                 count = u64le(data, z64 + 32).ok_or_else(bad)? as usize;
                 cd = u64le(data, z64 + 48).ok_or_else(bad)? as usize;
             }
+        }
+        // Bytes added in front of the archive shift every offset by the same amount.
+        let mut shift = if cd != 0xffff_ffff { eocd.saturating_sub(cd + cd_size) } else { 0 };
+        if shift > 0 && data.get(cd..cd + 4) != Some(&[0x50, 0x4b, 0x01, 0x02]) && data.get(cd + shift..cd + shift + 4) == Some(&[0x50, 0x4b, 0x01, 0x02]) {
+            cd += shift;
+        } else {
+            shift = 0;
         }
         let mut entries = Vec::with_capacity(count.min(100_000));
         let mut p = cd;
@@ -84,6 +108,9 @@ impl<'a> Zip<'a> {
                     }
                 }
                 x += 4 + len;
+            }
+            if shift > 0 && data.get(local_offset..local_offset + 4) != Some(&[0x50, 0x4b, 0x03, 0x04]) {
+                local_offset += shift;
             }
             entries.push(Entry { name, method, comp_size, size, local_offset });
             p += 46 + nlen + xlen + clen;
@@ -141,6 +168,65 @@ impl<'a> Zip<'a> {
 }
 
 /// Text from a file: UTF-8 (with or without BOM), UTF-16 with BOM, or Windows-1252 as a fallback.
+/// Entries found by walking the local file headers from the front: for archives whose central
+/// directory is missing or broken. Entries written with a data descriptor (sizes after the data)
+/// end at the descriptor whose size matches, or at the next header; a cut-off last entry is dropped.
+fn scan_local(data: &[u8]) -> Vec<Entry> {
+    const LOCAL: [u8; 4] = [0x50, 0x4b, 0x03, 0x04];
+    let find = |from: usize, sig: &[u8]| data.get(from..).and_then(|d| d.windows(4).position(|w| w == sig)).map(|i| from + i);
+    let mut out = Vec::new();
+    let Some(mut p) = find(0, &LOCAL) else { return out };
+    while out.len() < 100_000 && data.get(p..p + 4) == Some(&LOCAL) {
+        let (Some(flags), Some(method), Some(c), Some(sz), Some(nlen), Some(xlen)) =
+            (u16le(data, p + 6), u16le(data, p + 8), u32le(data, p + 18), u32le(data, p + 22), u16le(data, p + 26), u16le(data, p + 28))
+        else {
+            break;
+        };
+        let start = p + 30 + nlen as usize + xlen as usize;
+        let Some(raw) = data.get(p + 30..p + 30 + nlen as usize) else { break };
+        let name = if flags & 0x800 != 0 { String::from_utf8_lossy(raw).into_owned() } else { raw.iter().map(|&c| c as char).collect() };
+        let (comp, mut size, next);
+        if flags & 8 == 0 && c != 0xffff_ffff && (c != 0 || method == 0) {
+            comp = c as usize;
+            size = sz as usize;
+            next = start + comp;
+        } else {
+            // Look for the data descriptor whose compressed size matches where it sits.
+            let mut q = start;
+            let mut found = None;
+            while let Some(d) = find(q, &[0x50, 0x4b, 0x07, 0x08]) {
+                if u32le(data, d + 8).map(|v| v as usize) == Some(d - start) {
+                    found = Some((d - start, u32le(data, d + 12).unwrap_or(0) as usize, d + 16));
+                    break;
+                }
+                q = d + 1;
+            }
+            match found.or_else(|| find(start, &LOCAL).or_else(|| find(start, &[0x50, 0x4b, 0x01, 0x02])).map(|n| (n - start, 0, n))) {
+                Some((cs, us, n)) => {
+                    comp = cs;
+                    size = us;
+                    next = n;
+                }
+                None => break, // cut off
+            }
+        }
+        if start + comp > data.len() {
+            break;
+        }
+        if size == 0 && method == 0 {
+            size = comp;
+        }
+        if !name.ends_with('/') {
+            out.push(Entry { name, method, comp_size: comp, size, local_offset: p });
+        }
+        match find(next, &LOCAL) {
+            Some(n) if n == next || data.get(next..n).is_some_and(|gap| gap.len() <= 16) => p = n,
+            _ => break,
+        }
+    }
+    out
+}
+
 pub fn decode_text(b: &[u8]) -> String {
     if b.starts_with(&[0xef, 0xbb, 0xbf]) {
         return String::from_utf8_lossy(&b[3..]).into_owned();
@@ -210,6 +296,28 @@ pub mod tests {
         assert_eq!(zip.read("DIR/B.TXT").unwrap(), b"world");
         assert!(zip.read("missing").is_err());
         assert!(super::Zip::open(b"not a zip").is_err());
+    }
+
+    #[test]
+    fn recovers_damaged_archives() {
+        let z = make_zip(&[("mimetype", b"application/epub+zip"), ("META-INF/container.xml", b"<container/>"), ("c.opf", b"<package/>")]);
+        // A download that stopped before the central directory.
+        let cut = &z[..z.iter().rposition(|_| true).unwrap() - 120];
+        let zip = super::Zip::open(cut).unwrap();
+        assert_eq!(zip.read("META-INF/container.xml").unwrap(), b"<container/>");
+        // Bytes added in front of the archive.
+        let mut pre = b"junk header bytes".to_vec();
+        pre.extend_from_slice(&z);
+        let zip = super::Zip::open(&pre).unwrap();
+        assert_eq!(zip.read("c.opf").unwrap(), b"<package/>");
+        // No central directory and an entry written with a data descriptor.
+        let mut dd = Vec::new();
+        dd.extend_from_slice(&[0x50, 0x4b, 3, 4, 20, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0]);
+        dd.extend_from_slice(b"a.txt");
+        dd.extend_from_slice(b"hello");
+        dd.extend_from_slice(&[0x50, 0x4b, 7, 8, 0, 0, 0, 0, 5, 0, 0, 0, 5, 0, 0, 0]);
+        let zip = super::Zip::open(&dd).unwrap();
+        assert_eq!(zip.read("a.txt").unwrap(), b"hello");
     }
 
     #[test]
