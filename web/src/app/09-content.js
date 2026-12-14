@@ -163,6 +163,10 @@ function markChapters(root, anchors) {
     if (at === Infinity || at - last < 40) continue;
     el.classList.add('chap'); last = at;
   }
+  // the opening paragraph of the chapter and of each chapter inside it
+  const opening = h => { let n = h; while (n && !(n.tagName === 'P' && n.textContent.trim().length > 40)) n = n.nextElementSibling; return n; };
+  const firstP = $$('p', root).find(p => p.textContent.trim().length > 40);
+  [firstP, ...$$('.chap', root).map(opening)].forEach(p => p && p.classList.add('lead'));
 }
 function finishChapter(r) {
   $$('img[data-src]', r.root).forEach(im => { const u = resUrl(im.dataset.src); if (u) im.src = u; else im.remove(); });

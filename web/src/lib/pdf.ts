@@ -263,5 +263,11 @@ export async function reflow(doc: any, from: number, to: number): Promise<Block[
     });
   }
   out.push(...notes);
+  const smart = (s: string) =>
+    s
+      .replace(/(^|[\s(\[{\u2014\u2013-])"/g, "$1\u201c").replace(/"/g, "\u201d")
+      .replace(/(^|[\s(\[{\u2014\u2013-])'/g, "$1\u2018").replace(/'/g, "\u2019")
+      .replace(/\s?---?\s?/g, "\u2014").replace(/\.\s?\.\s?\./g, "\u2026");
+  out.forEach((b) => (b.text = smart(b.text)));
   return out.filter((b) => b.text.trim());
 }

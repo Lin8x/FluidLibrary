@@ -5,7 +5,7 @@ const D = {
     col:{tint:null, acc:null, acc2:null, strength:null, bg:'glow', side:'match', pureBlack:false, wall:null, wood:'theme', foil:'book', hl:{y:'#ffd400', g:'#50c878', b:'#5aa0ff', p:'#ff6eaa'}, page:'#fbf3e4', pageInk:'#2b2420'},
     textSize:100, density:'comfortable', spine:'cloth', start:'home', sync:'webdav', autoCheck:'daily', channel:'stable', autoDl:false, lockOn:false, lockKind:'pin',
     kids:false, voice:'', ttsSpeed:1, sound:true, metaSrc:'openlibrary', askReplace:true, dupes:true, autoImport:true, notifyShare:true, lang:'English'},
-  r: {layout:'auto', font:'Literata', fs:19, lh:1.6, mx:6, theme:'paper', align:'justify', ps:.9, ls:0, ti:1.4, tap:'sides', vol:true, bionic:false, guide:false, mw:720, bold:false, focus:'none', cdir:'rtl', cmode:'page', tz:'m', swipe:true, arrows:'pen'},
+  r: {layout:'auto', font:'Literata', fs:19, lh:1.6, mx:6, theme:'paper', align:'justify', ps:0, ls:0, ti:1.4, tap:'sides', vol:true, bionic:false, guide:false, mw:720, bold:false, focus:'none', cdir:'rtl', cmode:'page', tz:'m', swipe:true, arrows:'pen'},
   goal: {type:'minutes', amount:30, days:[0,1,2,3,4,5,6], yearly:24},
   rem: {on:true, mode:'fixed', times:['21:30'], from:'09:00', to:'21:00', count:2, quietFrom:'23:00', quietTo:'07:00', streak:true, style:'gentle', days:[0,1,2,3,4,5,6]},
 };
@@ -15,7 +15,7 @@ const S = {
   view: 'home', param: null,
   lib: Object.assign(clone(D.lib), store.get('lib', {})),
   prefs: Object.assign(clone(D.prefs), store.get('prefs', {})),
-  r: Object.assign(clone(D.r), store.get('r', {})),
+  r: Object.assign(clone(D.r), (r => { if (r && r.ps === .9 && !store.get('psFix', false)) { r.ps = 0; store.set('psFix', true); } return r || {}; })(store.get('r', {}))),
   goal: Object.assign(clone(D.goal), store.get('goal', {})),
   rem: Object.assign(clone(D.rem), store.get('rem', {})),
   hl: [], bms: [],
