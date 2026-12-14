@@ -293,6 +293,9 @@ label.fld{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--ink2)}
 .flow hr{border:0;height:auto;margin:1.4em 0;text-align:center;break-after:avoid}
 .flow hr::after{content:"⁂";color:var(--ink2,currentColor);opacity:.6;font-size:.9em}
 .flow .cc{text-align:center;text-indent:0}
+.flow p.li{text-indent:-1.2em;padding-left:1.2em;margin-bottom:.35em}
+.flow .fnotes{font-size:.82em;line-height:1.45;opacity:.9}
+.flow .fnote{text-indent:0;margin-bottom:.4em}
 .flow blockquote{margin:1em 1.5em;font-style:normal}
 .flow figure{margin:1em 0;text-align:center;break-inside:avoid}
 .flow figcaption{font-size:.85em;opacity:.8;margin-top:.4em;text-indent:0}

@@ -37,6 +37,7 @@ function cleanInto(src, dst, path) {
     if (tag === 'td' || tag === 'th') ['colspan', 'rowspan'].forEach(a => n.getAttribute(a) && el.setAttribute(a, n.getAttribute(a)));
     const cls = (n.getAttribute('class') || '').toLowerCase();
     if (cls === 'pdfpg' && n.getAttribute('data-pg')) { el.className = 'pdfpg'; el.dataset.pg = n.getAttribute('data-pg'); }
+    if (['li', 'fnote', 'fnotes'].includes(cls)) el.classList.add(cls);
     if (/\b(center|centered|centre)\b/.test(cls) || (n.getAttribute('style') || '').includes('text-align: center')) el.classList.add('cc');
     cleanInto(n, el, path);
     dst.appendChild(el);
@@ -123,9 +124,17 @@ async function loadChapter(i) {
       const mark = b.page !== lastPg ? `<span class="pdfpg" data-pg="${b.page}"></span>` : '';
       if (b.page !== lastPg && starts.has(b.page) && b.kind !== 'h') html += `<h2 class="chap">${esc(starts.get(b.page))}</h2>`;
       const chap = b.kind === 'h' && ((starts.has(b.page) && b.page !== lastPg) || CHAPTER_RE.test(b.text));
-      html += b.kind === 'h' ? (chap ? `<h2>${mark}${esc(b.text)}</h2>` : `<h3>${mark}${esc(b.text)}</h3>`) : `<p>${mark}${esc(b.text)}</p>`;
+      const t = esc(b.text);
+      if (b.kind === 'note' && !html.includes('class="fnotes"')) html += '<hr><div class="fnotes">';
+      html += b.kind === 'h' ? (chap ? `<h2>${mark}${t}</h2>` : `<h3>${mark}${t}</h3>`)
+        : b.kind === 'c' ? `<p class="center">${mark}${t.replace(/\n/g, '<br>')}</p>`
+        : b.kind === 'li' ? `<p class="li">${mark}${t}</p>`
+        : b.kind === 'hr' ? `<hr>${mark}`
+        : b.kind === 'note' ? `<p class="fnote">${mark}${t}</p>`
+        : `<p>${mark}${t}</p>`;
       lastPg = b.page;
     });
+    if (html.includes('class="fnotes"')) html += '</div>';
     const r = prepChapter(`<html><body>${html || '<p>No text on these pages.</p>'}</body></html>`, '');
     markChapters(r.root, []);
     finishChapter(r); return;

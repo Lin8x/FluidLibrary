@@ -118,7 +118,8 @@ export async function pdfInfo(bytes: Uint8Array): Promise<{ title: string; autho
 // that runs on over a page break (or a line-end hyphen) is joined back together.
 
 export interface Block {
-  kind: "h" | "p";
+  /** heading, paragraph, centred line(s) as set by the author, list item, scene break, footnote */
+  kind: "h" | "p" | "c" | "li" | "hr" | "note";
   text: string;
   /** 1-based page the block starts on. */
   page: number;
@@ -199,37 +200,68 @@ export async function reflow(doc: any, from: number, to: number): Promise<Block[
     if (/[A-Za-z]-$/.test(b.text) && /^[a-z]/.test(text)) b.text = b.text.slice(0, -1) + text; // re-join a hyphenated word
     else b.text += (b.text ? " " : "") + text;
   };
+  const notes: Block[] = []; // footnotes, gathered and set after the text of their page range
+  const SCENE = /^(\*\s*){1,5}$|^[#~•·◆◇❧⁂✱✦*]+(\s*[#~•·◆◇❧⁂✱✦*]+)*$/;
+  const BULLET = /^([•●▪◦‣–—-]|\(?\d{1,3}[.)]|\(?[a-z][.)])\s+\S/;
   for (let n = from; n <= to; n++) {
     const { lines } = kept.get(n)!;
     if (!lines.length) continue;
     const left = Math.min(...lines.filter((l) => l.size <= body * 1.1).map((l) => l.x0).concat([lines[0].x0]));
     const right = Math.max(...lines.map((l) => l.x1));
+    const mid = (left + right) / 2, width = right - left;
     const gaps = lines.slice(1).map((l, i) => lines[i].y - l.y).filter((g) => g > 0).sort((a, b) => a - b);
     const lead = gaps[Math.floor(gaps.length / 2)] || body * 1.3;
+    // Footnotes: small type below the last body-size line of the page.
+    const lastBody = Math.max(-1, ...lines.map((l, i) => (l.size > body * 0.88 ? i : -1)));
     let prev: Line | null = null;
-    for (const l of lines) {
-      const heading = l.size >= body * 1.22 && l.text.length < 140;
-      if (heading) {
-        if (out.length && out[out.length - 1].kind === "h" && prev && prev.size >= body * 1.22 && prev.y - l.y < l.size * 2.2) add(out[out.length - 1], l.text);
-        else { open = null; out.push({ kind: "h", text: l.text, page: n }); }
-        prev = l;
-        continue;
+    lines.forEach((l, i) => {
+      const t = l.text;
+      if (i > lastBody && lastBody >= 0 && l.size < body * 0.88) {
+        const last = notes[notes.length - 1];
+        if (last && last.page === n && !/^(\d{1,3}|[*†‡§])\s/.test(t)) add(last, t);
+        else notes.push({ kind: "note", text: t, page: n });
+        return;
       }
-      let newPara = !open;
-      if (open && prev) {
+      if (SCENE.test(t)) { open = null; out.push({ kind: "hr", text: "*", page: n }); prev = l; return; }
+      const heading = l.size >= body * 1.22 && t.length < 140;
+      if (heading) {
+        if (out.length && out[out.length - 1].kind === "h" && prev && prev.size >= body * 1.22 && prev.y - l.y < l.size * 2.2) add(out[out.length - 1], t);
+        else { open = null; out.push({ kind: "h", text: t, page: n }); }
+        prev = l;
+        return;
+      }
+      // A short line set in the middle of the measure (title pages, epigraphs, dedications, verse
+      // attributions) stays centred and on its own line, as the author set it.
+      const lw = l.x1 - l.x0;
+      const centred = lw < width * 0.75 && Math.abs((l.x0 + l.x1) / 2 - mid) < width * 0.06 && l.x0 > left + body * 1.5;
+      if (centred) {
+        const last = out[out.length - 1];
+        if (last && last.kind === "c" && prev && prev.y - l.y < lead * 1.45 && open === last) add(last, "\n" + t);
+        else { open = { kind: "c", text: t, page: n }; out.push(open); }
+        prev = l;
+        return;
+      }
+      if (BULLET.test(t) && l.x0 < left + width * 0.3) { open = { kind: "li", text: t, page: n }; out.push(open); prev = l; return; }
+      let newPara = !open || open.kind === "c";
+      if (open && open.kind !== "c" && prev) {
         const gap = prev.y - l.y;
-        const indented = l.x0 > left + body * 0.8 && l.x0 < left + (right - left) * 0.3;
-        const shortPrev = prev.x1 < right - (right - left) * 0.15 && endsSentence(prev.text);
+        // a first-line indent: further in than the line before (so a whole indented block, like a list, isn't split line by line)
+        const indented = l.x0 > prev.x0 + body * 0.8 && l.x0 < left + width * 0.3;
+        // the line before stopped short: the end of a paragraph, or one line of a contents list or verse
+        const shortPrev = (prev.x1 < right - width * 0.15 && endsSentence(prev.text)) || prev.x1 < right - width * 0.35;
         if (prev.size >= body * 1.22 || gap > lead * 1.45 || gap < -lead || indented || shortPrev) newPara = true;
-      } else if (open && !prev) {
+        // a list item's wrapped lines hang under its text: keep them in the item
+        if (open.kind === "li" && gap <= lead * 1.45) newPara = false;
+      } else if (open && open.kind !== "c" && !prev) {
         // first line of a new page: carry on the paragraph unless the last one clearly ended
-        const startsNew = /^[A-Z“"‘'(]/.test(l.text) && endsSentence(open.text) && l.x0 > left + body * 0.8;
+        const startsNew = /^[A-Z“"‘'(]/.test(t) && endsSentence(open.text) && l.x0 > left + body * 0.8;
         newPara = startsNew;
       }
       if (newPara) { open = { kind: "p", text: "", page: n }; out.push(open); }
-      add(open!, l.text);
+      add(open!, t);
       prev = l;
-    }
+    });
   }
+  out.push(...notes);
   return out.filter((b) => b.text.trim());
 }
