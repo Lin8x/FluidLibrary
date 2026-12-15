@@ -110,13 +110,14 @@ function toast(msg, label, fn) {
 function layer() { return $('#layer'); }
 function sheet(title, body, o = {}) {
   const ov = document.createElement('div'); ov.className = 'ov';
-  ov.innerHTML = `<div class="scrim"></div><div class="sheet ${o.center ? 'center' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
-    <header>${o.back ? `<button class="ib" data-sback aria-label="Back">${ico('chevl')}</button>` : ''}<h2>${esc(title)}</h2>${o.head || ''}<button class="ib" data-sclose aria-label="Close">${ico('x')}</button></header>
+  ov.innerHTML = `<div class="scrim"></div><div class="sheet ${o.center ? 'center' : ''} ${o.page ? 'page' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+    <header>${o.back || o.page ? `<button class="ib" ${o.page ? 'data-sclose2' : 'data-sback'} aria-label="Back">${ico('chevl')}</button>` : ''}<h2>${esc(title)}</h2>${o.head || ''}<button class="ib" data-sclose aria-label="Close">${ico('x')}</button></header>
     <div class="body">${body}</div>${o.foot ? `<div class="foot">${o.foot}</div>` : ''}</div>`;
   layer().appendChild(ov);
   ov._prev = document.activeElement; ov._onClose = o.onClose;
   ov.querySelector('.scrim').onclick = () => closeOv(ov);
   ov.querySelector('[data-sclose]').onclick = () => closeOv(ov);
+  const bk = ov.querySelector('[data-sclose2]'); if (bk) bk.onclick = () => closeOv(ov);
   if (o.back) ov.querySelector('[data-sback]').onclick = () => { closeOv(ov); o.back(); };
   setTimeout(() => { if (matchMedia('(pointer: coarse)').matches) return; const f = ov.querySelector('[autofocus]') || ov.querySelector('.body button, .body input, .body select'); f && f.focus({preventScroll: true}); }, 40);
   return ov;

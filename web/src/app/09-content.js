@@ -512,37 +512,54 @@ function ttsControls(book) {
 // ---- the voices list: download, preview, use, remove ----
 function fmtMB(n) { return Math.round(n / 1048576) + ' MB'; }
 async function voicesSheet() {
-  const ov = sheet('Voices', '<div id="vbody"><p class="muted sm">Loading the list of voices…</p></div>');
-  const body = $('#vbody', ov); let cat = [], q = '', busy = {};
+  const ov = sheet('Voices', '<div id="vbody"><p class="muted sm">Loading the list of voices…</p></div>', {page: true});
+  const body = $('#vbody', ov); let cat = [], q = '', lang = '', qual = '', busy = {};
   const forBook = !!R.el;
+  const QL = {high: 'HD', medium: 'Natural', low: 'Light', x_low: 'Extra light'};
+  // the book's language (or the device's) comes first in the list
+  const pref = String((R.b && R.b.lang) || navigator.language || 'en').slice(0, 2).toLowerCase();
   const draw = async () => {
     const mine = await API.voices.installed(), eng = await API.voices.engineReady();
-    const row = (v, have) => `<div class="row vrow"><button class="ib" data-vprev="${esc(v.key)}" aria-label="Hear ${esc(cap(v.name))}">${ico('play', 18)}</button><span class="grow"><b>${esc(cap(v.name))}</b><small>${esc(v.language)} · ${esc(v.country)} · ${v.quality === 'high' ? 'HD' : v.quality === 'medium' ? 'natural' : 'light'}${v.speakers.length > 1 ? ' · ' + v.speakers.length + ' voices' : ''} · ${fmtMB(v.size)}</small>${busy[v.key] != null ? `<span class="bar" style="margin-top:6px"><i style="width:${busy[v.key]}%"></i></span>` : ''}</span>
-      ${have ? `<button class="btn sm pri" data-vuse="${esc(v.key)}">Use</button><button class="ib" data-vdel="${esc(v.key)}" aria-label="Remove ${esc(cap(v.name))}">${ico('trash', 18)}</button>` : `<button class="btn sm" data-vget="${esc(v.key)}" ${busy[v.key] != null ? 'disabled' : ''}>${busy[v.key] != null ? Math.round(busy[v.key]) + '%' : 'Download'}</button>`}</div>`;
-    const ql = q.toLowerCase(), match = v => !ql || (v.language + ' ' + v.country + ' ' + v.name + ' ' + v.lang).toLowerCase().includes(ql);
+    const sel = forBook ? ttsVoiceSel() : S.prefs.voice;
+    const card = (v, have) => {
+      const using = isPiper(sel) && piperKey(sel) === v.key;
+      return `<div class="vcard ${using ? 'on' : ''}"><button class="vplay" data-vprev="${esc(v.key)}" aria-label="Hear ${esc(cap(v.name))}">${ico('play', 20)}</button>
+        <span class="grow"><b>${esc(cap(v.name))}${using ? ' <span class="pill acc">In use</span>' : ''}</b><small>${esc(v.language)} · ${esc(v.country)}</small>
+        <span class="vtags"><span class="pill">${QL[v.quality] || v.quality}</span>${v.speakers.length > 1 ? `<span class="pill">${v.speakers.length} voices</span>` : ''}<span class="pill">${fmtMB(v.size)}</span></span>
+        ${busy[v.key] != null ? `<span class="bar" style="margin-top:8px"><i style="width:${busy[v.key]}%"></i></span>` : ''}</span>
+        <span class="vact">${have ? `${using ? '' : `<button class="btn sm pri" data-vuse="${esc(v.key)}">Use</button>`}<button class="ib" data-vdel="${esc(v.key)}" aria-label="Remove ${esc(cap(v.name))}">${ico('trash', 18)}</button>`
+          : `<button class="btn sm" data-vget="${esc(v.key)}" ${busy[v.key] != null ? 'disabled' : ''}>${busy[v.key] != null ? Math.round(busy[v.key]) + '%' : ico('dl', 16) + 'Get'}</button>`}</span></div>`;
+    };
+    const ql = q.toLowerCase();
+    const match = v => (!ql || (v.language + ' ' + v.country + ' ' + v.name + ' ' + v.lang).toLowerCase().includes(ql)) && (!lang || v.language === lang) && (!qual || v.quality === qual);
     const have = cat.filter(v => mine.includes(v.key)), more = cat.filter(v => !mine.includes(v.key) && match(v));
     const groups = {}; more.forEach(v => (groups[v.language] = groups[v.language] || []).push(v));
-    body.innerHTML = `<p class="sm muted" style="margin-top:4px">Natural voices that run on this device, offline, on every platform. Each voice downloads once (most are 20 to 75 MB); the first one also gets the speech engine (${fmtMB(API.voices.ENGINE_BYTES)}, once). ${forBook ? 'Use sets the voice for this book.' : 'Use sets the voice for every book that doesn\'t have its own.'}</p>
-      ${have.length ? group('On this device', have.map(v => row(v, true)).join('')) : ''}
-      ${eng ? '' : ''}
-      <input type="search" placeholder="Search by language, country or name" data-vq value="${esc(q)}" style="margin:12px 0 4px">
-      ${Object.entries(groups).map(([l, vs]) => group(l, vs.map(v => row(v, false)).join(''))).join('') || '<p class="muted sm">No voices match.</p>'}
-      ${eng ? `<p class="muted xs" style="margin-top:12px">Speech engine installed. <button class="linkbtn" data-veng>Remove it</button></p>` : ''}
-      <p class="muted xs">Voices are from the Piper project; each has its own licence, listed on the voice's page at huggingface.co/rhasspy/piper-voices.</p>`;
+    const langs = [...new Set(cat.map(v => v.language))];
+    const used = mine.reduce((n, k) => n + ((cat.find(v => v.key === k) || {}).size || 0), 0) + (eng ? API.voices.ENGINE_BYTES : 0);
+    body.innerHTML = `<div class="vhero"><div class="vhicon">${ico('head', 28)}</div><div><h3>Natural voices</h3><p class="sm muted">They run on this device, offline, on every platform, and sound like a person reading. Each voice downloads once (most are 20 to 75 MB); the first one also gets the speech engine (${fmtMB(API.voices.ENGINE_BYTES)}, once). ${forBook ? '<b>Use</b> sets the voice for <b>this book</b>.' : '<b>Use</b> sets the voice for every book that doesn\'t have its own.'}</p></div></div>
+      <h4 class="vh">On this device ${have.length ? `<small>${fmtMB(used)} used</small>` : ''}</h4>
+      ${have.length ? `<div class="vgrid">${have.map(v => card(v, true)).join('')}</div>` : '<p class="muted sm">No voices yet. Pick one below: try a few, they\'re easy to remove.</p>'}
+      <h4 class="vh">Get more voices <small>${cat.length} in ${langs.length} languages</small></h4>
+      <div class="vfilters"><input type="search" placeholder="Search by language, country or name" data-vq value="${esc(q)}">
+        <select data-vlang aria-label="Language"><option value="">All languages</option>${langs.map(l => `<option ${l === lang ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
+        <select data-vqual aria-label="Quality"><option value="">Any quality</option>${Object.entries(QL).map(([k, l]) => `<option value="${k}" ${k === qual ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      ${Object.entries(groups).sort((a, b) => (b[1][0].family === pref) - (a[1][0].family === pref)).map(([l, vs]) => `<h5 class="vlang">${esc(l)} <small>${vs.length}</small></h5><div class="vgrid">${vs.map(v => card(v, false)).join('')}</div>`).join('') || '<p class="muted sm">No voices match.</p>'}
+      <p class="muted xs" style="margin-top:18px">HD voices sound best and are the largest; Light voices are smaller and quicker on older phones. ${eng ? `Speech engine installed. <button class="linkbtn" data-veng>Remove it</button>.` : ''} Voices are from the Piper project; each has its own licence, listed on its page at huggingface.co/rhasspy/piper-voices.</p>`;
   };
   try { cat = await API.voices.catalog(); } catch (e) { body.innerHTML = `<p class="muted sm">${esc(String(e.message || e))}</p>`; return; }
   await draw();
   let qt; body.addEventListener('input', e => { if (e.target.matches('[data-vq]')) { q = e.target.value; clearTimeout(qt); qt = setTimeout(async () => { await draw(); const i = $('[data-vq]', body); i.focus(); i.setSelectionRange(q.length, q.length); }, 200); } });
+  body.addEventListener('change', e => { if (e.target.matches('[data-vlang]')) { lang = e.target.value; draw(); } if (e.target.matches('[data-vqual]')) { qual = e.target.value; draw(); } });
   body.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.vget) {
       const v = cat.find(x => x.key === d.vget); busy[v.key] = 0; await draw();
-      const tick = p => { busy[v.key] = p; const btn = $(`[data-vget="${CSS.escape(v.key)}"]`, body); if (btn) { btn.textContent = Math.round(p) + '%'; const i = btn.closest('.row').querySelector('.bar i'); if (i) i.style.width = p + '%'; } };
+      const tick = p => { busy[v.key] = p; const btn = $(`[data-vget="${CSS.escape(v.key)}"]`, body); if (btn) { btn.textContent = Math.round(p) + '%'; const i = btn.closest('.vcard').querySelector('.bar i'); if (i) i.style.width = p + '%'; } };
       try {
         if (!(await API.voices.engineReady())) await API.voices.installEngine(p => tick(p * .3));
         await API.voices.downloadVoice(v, p => tick(30 + p * .7));
         S.prefs.pv = Object.assign({}, S.prefs.pv, {[v.key]: {name: v.name, language: v.language, country: v.country, quality: v.quality, speakers: v.speakers}}); save('prefs');
-        toast(`${cap(v.name)} is ready`, 'Use it', () => useVoice('piper:' + v.key));
+        toast(`${cap(v.name)} is ready`, 'Use it', () => { useVoice('piper:' + v.key); draw(); });
       } catch (err) { toast(String(err.message || err)); }
       delete busy[v.key]; return draw();
     }
@@ -552,7 +569,9 @@ async function voicesSheet() {
     if (d.vprev) {
       // the Piper project's own sample of this voice (a few seconds of speech)
       const v = cat.find(x => x.key === d.vprev), dir = v.onnx.slice(0, v.onnx.lastIndexOf('/'));
-      try { const r = await fetch(`https://huggingface.co/rhasspy/piper-voices/resolve/main/${dir}/samples/speaker_0.mp3`, {referrerPolicy: 'no-referrer'}); if (!r.ok) throw 0; const a = new Audio(URL.createObjectURL(await r.blob())); a.play(); } catch { toast("Couldn't play a sample of that voice"); }
+      b.classList.add('busy');
+      try { const r = await fetch(`https://huggingface.co/rhasspy/piper-voices/resolve/main/${dir}/samples/speaker_0.mp3`, {referrerPolicy: 'no-referrer'}); if (!r.ok) throw 0; const a = new Audio(URL.createObjectURL(await r.blob())); await a.play(); } catch { toast("Couldn't play a sample of that voice"); }
+      b.classList.remove('busy');
     }
   });
 }
