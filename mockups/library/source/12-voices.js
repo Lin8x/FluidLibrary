@@ -91,3 +91,5 @@ function voicesPage() {
     if (d.vprev) return toast('“Marley was dead, to begin with.” (a sample of ' + PVOICES.find(v => v.key === d.vprev).name + ')');
   });
 }
+
+document.addEventListener('click', e => { const b = e.target.closest('[data-follow7]'); if (!b) return; S.prefs.follow = b.dataset.follow7; save('prefs'); if (R.el) { R.el.className = readerClasses(); refreshPanel(); } });

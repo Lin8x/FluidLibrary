@@ -838,7 +838,7 @@ function closeReader(silent) {
 }
 function readerClasses() {
   const t = S.prefs.eink ? 'eink' : S.r.theme;
-  return `reader t-${t} ${R.immersive ? 'immersive' : ''} ${animOn() ? '' : 'noanim'} ${R.pen ? 'penon' : ''} ${R.pen && !penCfg.stylusOnly ? 'fingerdraw' : ''}`;
+  return `reader t-${t} rf-${S.prefs.follow || 'box'} ${S.prefs.followDim ? 'rfdim' : ''} ${R.immersive ? 'immersive' : ''} ${animOn() ? '' : 'noanim'} ${R.pen ? 'penon' : ''} ${R.pen && !penCfg.stylusOnly ? 'fingerdraw' : ''}`;
 }
 function buildReader() {
   const b = R.b, el = R.el, r = S.r, comic = b.fmt === 'CBZ';
@@ -1196,7 +1196,10 @@ function panelBody() {
       <div style="display:flex;justify-content:center;gap:8px"><button class="ib" data-tts="back" aria-label="Previous sentence">${ico('undo')}</button><button class="btn pri lg" data-tts="toggle">${ico(t && t.on ? 'pause' : 'play', 18)}${t && t.on ? 'Pause' : 'Play'}</button><button class="ib" data-tts="fwd" aria-label="Next sentence">${ico('redo')}</button></div></div>
       <h4>Voice for this book</h4>${voiceControls(true)}
       <h4>Sleep timer</h4>${seg('sleep', [[0,'Off'],[15,'15 min'],[30,'30 min'],['ch','End of chapter']], t ? t.sleep || 0 : 0, true)}
-      ${sw('x.follow', true, 'Highlight words as they are read', 'Turns pages for you')}
+      <h4>Follow along</h4><div class="seg wide" role="group" data-seg7="follow">${[['box', 'Word box'], ['under', 'Underline'], ['karaoke', 'Karaoke']].map(([v, l]) => `<button type="button" data-follow7="${v}" class="${(S.prefs.follow || 'box') === v ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <p class="muted xs" style="margin:6px 0">${{box: 'The word being read gets a solid box; its sentence is softly tinted.', under: 'The word being read is underlined; nothing else changes.', karaoke: 'Words change colour as they are read, like song lyrics.'}[S.prefs.follow || 'box']}</p>
+      ${sw('prefs.followTurn', S.prefs.followTurn !== false, 'Turn pages for me', 'The page turns when reading moves onto the next one. Page away yourself and it waits, with a button back.')}
+      ${sw('prefs.followDim', !!S.prefs.followDim, 'Dim the rest of the page', 'Only the sentence being read stays bright')}
       <h4>Audiobook</h4>${R.b.audio ? `<div class="row"><span class="grow">The Lantern Cartographer (audiobook)<small>Paired · 11 h 20 min · synced to this page</small></span><button class="btn sm" data-act="audiobook">Switch</button></div>` : `<div class="row"><span class="grow">No audiobook paired<small>Add an M4B or MP3 folder and FluidLibrary lines it up with the text</small></span><button class="btn sm ghost">Pair</button></div>`}`;
   }
   const hs = S.hl.filter(h => h.book === R.b.id), bms = S.bms.filter(m => m.book === R.b.id), inks = inkPages();
@@ -1261,11 +1264,24 @@ function showTTSPos(jump) {
   const ss = $$('.s', R.el); t.s = Math.max(0, Math.min(t.s, ss.length - 1)); const s = ss[t.s]; if (!s) return null;
   $$('.speak,.speakw,.speakp', R.el).forEach(x => x.classList.remove('speak', 'speakw', 'speakp'));
   s.classList.add('speak'); if (!t.on) s.classList.add('speakp');
-  const w = $$('.w', s)[t.w]; if (w) w.classList.add('speakw');
-  if (S.r.layout !== 'scroll' && R.W) { const pg = Math.floor(s.offsetLeft / step()); if (pg !== R.page) { if (jump || Math.abs(pg - R.page) > 1) { setPage(pg); drawInk(); } else turn(pg > R.page ? 1 : -1); } }
-  else if (S.r.layout === 'scroll' && (jump || t.w === 0)) s.scrollIntoView({block: 'center', behavior: animOn() ? 'smooth' : 'auto'});
+  const ws = $$('.w', s), w = ws[t.w]; $$('.spoken', R.el).forEach(x => x.classList.remove('spoken'));
+  if (w) { w.classList.add('speakw'); ws.slice(0, t.w).forEach(x => x.classList.add('spoken')); }
+  followWord(w || s, jump);
   return s;
 }
+// Follow along: the page turns by itself when the word being read moves onto the next page. If you
+// have paged away yourself, it leaves you there and offers a button back to the words being read.
+function followWord(el, jump) {
+  const t = R.tts, back = $('.rback', R.el);
+  if (S.r.layout === 'scroll') { if (jump || S.prefs.followTurn !== false) el.scrollIntoView({block: 'center', behavior: jump || !animOn() ? 'auto' : 'smooth'}); return; }
+  if (!R.W) return;
+  const pg = Math.floor(el.offsetLeft / step());
+  const away = !jump && t.pg != null && R.page !== t.pg && R.page !== pg;
+  if (jump || (!away && S.prefs.followTurn !== false)) { if (pg !== R.page) { if (jump || Math.abs(pg - R.page) > 1) { setPage(pg); drawInk(); } else turn(pg > R.page ? 1 : -1); } t.pg = pg; if (back) back.remove(); return; }
+  t.pg = pg;
+  if (away && !back) { R.el.insertAdjacentHTML('beforeend', `<button class="rback" data-rback>${ico('head', 16)}Back to the words being read</button>`); }
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-rback]'); if (!b || !R.tts) return; b.remove(); const s = $$('.s', R.el)[R.tts.s], w = s && $$('.w', s)[R.tts.w]; followWord(w || s, true); }, true);
 function ttsStep() {
   const t = R.tts; if (!t || !t.on || !R.el) return;
   const ss = $$('.s', R.el); if (!ss[t.s]) { t.on = false; toast('End of the chapter sample'); refreshPanel(); return; }
@@ -3089,6 +3105,8 @@ function voicesPage() {
     if (d.vprev) return toast('“Marley was dead, to begin with.” (a sample of ' + PVOICES.find(v => v.key === d.vprev).name + ')');
   });
 }
+
+document.addEventListener('click', e => { const b = e.target.closest('[data-follow7]'); if (!b) return; S.prefs.follow = b.dataset.follow7; save('prefs'); if (R.el) { R.el.className = readerClasses(); refreshPanel(); } });
 /* ---------- round 7b: the Voices page redesigned: My voices, Discover, Create, Voice server ---------- */
 // Simulated. Real app: Piper voices (light, 59 languages), Kokoro "Studio" voices (most natural,
 // English first; one ~90 MB engine, then each voice is half a megabyte), custom voices made from a
