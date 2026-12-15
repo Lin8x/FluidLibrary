@@ -101,11 +101,23 @@ const turnSpeed = () => ({fast:.2, normal:.34, slow:.55}[S.prefs.anim.speed] || 
 const phone = () => app().clientWidth <= 760;
 
 /* ---------- toasts, overlays, menus ---------- */
+// Pop-up messages: small, at most two on screen, and a repeat of the same message counts up (×2, ×3)
+// instead of stacking. Tap one to dismiss it. Settings › Notifications can keep only the important
+// ones (errors and messages with an action like Undo) or turn them off (errors still show).
+const TOAST_IMPORTANT = /couldn|can't|cannot|failed|error|not |no |isn't|wasn't|missing|damaged|stopped|blocked|denied|offline|too |needs? |first|give |type |use the/i;
 function toast(msg, label, fn) {
-  const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status');
-  t.innerHTML = `<span>${esc(msg)}</span>${label ? `<button>${esc(label)}</button>` : ''}`;
-  if (label) t.querySelector('button').onclick = () => { fn && fn(); t.remove(); };
-  $('#toasts').appendChild(t); setTimeout(() => t.remove(), label ? 5000 : 2800);
+  const lvl = (S.prefs && S.prefs.toasts) || 'all', important = !!label || TOAST_IMPORTANT.test(msg);
+  if ((lvl === 'important' || lvl === 'off') && !important) return;
+  if (lvl === 'off' && label) return;
+  const box = $('#toasts'); if (!box) return;
+  const same = [...box.children].find(t => t._msg === msg && t._label === (label || ''));
+  if (same) { same._n++; same.querySelector('.tn').textContent = '×' + same._n; same.classList.remove('bump'); void same.offsetWidth; same.classList.add('bump'); clearTimeout(same._h); same._h = setTimeout(() => same.remove(), label ? 5000 : 2600); if (fn) same._fn = fn; return; }
+  const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t._msg = msg; t._label = label || ''; t._n = 1; t._fn = fn;
+  t.innerHTML = `<span class="tm">${esc(msg)}</span><b class="tn"></b>${label ? `<button>${esc(label)}</button>` : ''}`;
+  if (label) t.querySelector('button').onclick = e => { e.stopPropagation(); t._fn && t._fn(); t.remove(); };
+  t.onclick = () => t.remove();
+  box.appendChild(t); while (box.children.length > 2) box.firstElementChild.remove();
+  t._h = setTimeout(() => t.remove(), label ? 5000 : 2600);
 }
 function layer() { return $('#layer'); }
 function sheet(title, body, o = {}) {

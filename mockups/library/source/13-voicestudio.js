@@ -216,7 +216,6 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
       <div class="vmodebar">${seg('vadv', [['simple', 'Simple'], ['adv', 'Advanced']], adv ? 'adv' : 'simple')}<span class="grow"></span><button class="btn sm ghost" data-cab title="Hold to hear the voice without any of these changes">${ico('swap', 16)}Hold: original</button>${adv ? `<button class="btn sm ghost" data-cbypass>${ico('x', 16)}All effects off</button>` : ''}</div>
       ${adv ? VPROPS.map(card).join('') : simpleCard()}
       ${!light ? '<p class="muted xs vnote">Expression and Rhythm are for Light voices. Studio voices set their own delivery.</p>' : ''}
-      <div class="vclone">${ico('user', 18)}<span class="grow"><b>Want it to sound like a particular person?</b><small>These controls reshape a voice. To copy a real voice from a recording (with their permission), connect a voice server that clones voices.</small></span><button class="btn sm" data-vtab="server">Voice server</button></div>
       ${tryBox()}
       <div class="vstep"><span class="vnum">4</span><div class="fld"><span>Dialogue voice</span><small class="muted" style="display:block;margin:-4px 0 8px">The voice for words in quotes when this voice is reading. Pick one to pair with it, or leave it to the Narration setting.</small>
         <select data-cdlg><option value="">Use the Narration setting</option><option value="none" ${d.dlg === 'none' ? 'selected' : ''}>None: read dialogue in this voice</option>${allMine().filter(v => v.id !== 'c:' + d.id).map(v => `<option value="${v.id}" ${d.dlg === v.id ? 'selected' : ''}>${esc(v.name)} (${v.kind})</option>`).join('')}</select></div></div>
@@ -279,6 +278,8 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
   });
   body.addEventListener('change', e => { const t = e.target; if (t.matches('[data-cmod]')) { draft[t.dataset.cmod] = t.checked ? 1 : 0; draw(); } });
   body.addEventListener('click', e => { const sb = e.target.closest('[data-seg="vadv"] button'); if (sb) { e.stopPropagation(); S.prefs.vadv = sb.dataset.v === 'adv'; save('prefs'); draw(); } const by = e.target.closest('.vbyp'); if (by) e.stopPropagation(); }, true);
+  body.addEventListener('pointerdown', e => { if (e.target.closest('[data-cab]')) { e.preventDefault(); vfxPlay(null); } });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => body.addEventListener(ev, e => { if (e.target.closest && e.target.closest('[data-cab]')) vfxStop(); }));
   body.addEventListener('toggle', e => { const g = e.target.closest && e.target.closest('[data-vg]'); if (g) openG[g.dataset.vg] = g.open; }, true);
   body.addEventListener('change', e => { const t = e.target; if (t.matches('[data-cmixv]')) draft.mix[+t.dataset.cmixv][0] = t.value; if (t.matches('[data-cdlg]')) draft.dlg = t.value;
     if (t.matches('[data-cnum]')) { const pr = VPROPS.flatMap(([, ps]) => ps).find(x => x[0] === t.dataset.cnum); const v = t.value === '' || isNaN(+t.value) ? draft[pr[0]] : Math.min(pr[4], Math.max(pr[3], +t.value)); if (+t.value !== v) toast(pr[1] + ' goes from ' + fmtV(pr[3], pr[6]) + ' to ' + fmtV(pr[4], pr[6])); draft[pr[0]] = v; t.value = v; t.closest('.vprop').querySelector('[data-cset]').value = v; draw(); }
@@ -289,7 +290,8 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.vtab) { tab = d.vtab; return draw(); }
     if (d.vfam) { fam = d.vfam; return draw(); }
-    if (d.vhear) return toast('“' + ($('[data-vtext]', body) || {value: 'Marley was dead, to begin with.'}).value.slice(0, 50) + '…” (sample)');
+    if (d.vhear) { const c = d.vhear.startsWith('c:') && VS.custom.find(x => 'c:' + x.id === d.vhear); return vfxPlay(c ? Object.assign({}, VDEF, c) : null); }
+    if (false) return toast('“' + ($('[data-vtext]', body) || {value: 'Marley was dead, to begin with.'}).value.slice(0, 50) + '…” (sample)');
     if (d.vuse2) { const id = d.vuse2; if (forBook) setT('voice', id, true); else { S.prefs.voiceId = id; save('prefs'); } toast('Voice changed'); draw(); if (R.el) refreshPanel(); return; }
     if (d.vedit) { draft = Object.assign({}, VS.custom.find(c => 'c:' + c.id === d.vedit)); draft.mix = draft.mix.map(x => [...x]); tab = 'create'; return draw(); }
     if (d.vmore) e.stopPropagation(); // the app's own click handler would close the menu at once
@@ -315,19 +317,22 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
       // ... and the voice's own settings from before any character come back when switching characters (or None)
       Object.assign(draft, draft.pre); if (d.cfx === 'none') delete draft.pre;
       if (d.cfx !== 'none') FXKEYS.forEach(k => { draft[k] = base[k]; });
-      Object.assign(draft, fx[2], {fx: d.cfx}); if (d.cfx !== 'none') { S.prefs.vadv = true; Object.entries(VMOD).forEach(([g, [k]]) => { if (fx[2][k]) openG[g] = true; }); } toast(d.cfx === 'none' ? 'Character off' : fx[1] + ': try it, then fine-tune each effect below'); return draw(); }
+      Object.assign(draft, fx[2], {fx: d.cfx}); if (d.cfx !== 'none') { S.prefs.vadv = true; Object.entries(VMOD).forEach(([g, [k]]) => { if (fx[2][k]) openG[g] = true; }); } draw(); vfxPlay(Object.assign({}, VDEF, draft)).catch(() => {}); return; }
     if (d.cshape) { const sh = VSHAPES.find(x => x[0] === d.cshape); const all = VPROPS.flatMap(([, ps]) => ps);
       Object.entries(sh[2]).forEach(([k, v]) => { const pr = all.find(x => x[0] === k); draft[k] = k === 'speed' ? Math.round(Math.min(pr[4], Math.max(pr[3], draft[k] * v)) * 100) / 100 : Math.round(Math.min(pr[4], Math.max(pr[3], draft[k] + v)) * 10) / 10; });
-      VPROPS.forEach(([g, ps]) => { if (ps.some(x => sh[2][x[0]] != null)) openG[g] = true; }); toast(sh[1] + ': tap again to go further, or fine-tune below'); return draw(); }
+      VPROPS.forEach(([g, ps]) => { if (ps.some(x => sh[2][x[0]] != null)) openG[g] = true; }); return draw(); }
     if (d.cbypass != null) { Object.values(VMOD).forEach(([k]) => { if (!['eqOn', 'compOn', 'deessOn', 'revOn'].includes(k)) draft[k] = 0; }); draft.fx = 'none'; delete draft.pre; toast('Effects off. EQ, compressor, de-esser and reverb stay as they are.'); return draw(); }
-    if (d.cab != null) return toast('Playing the original voice (while held)');
+    if (d.cab != null) return;
     if (d.creset) { const pr = VPROPS.flatMap(([, ps]) => ps).find(x => x[0] === d.creset); draft[pr[0]] = pr[7]; return draw(); }
     if (d.cresetg != null) { VPROPS[+d.cresetg][1].forEach(x => { draft[x[0]] = x[7]; }); return draw(); }
     if (d.cnew != null) { draft = null; return draw(); }
     if (d.csaveas != null) { draft = Object.assign({}, draft, {id: 'c' + Date.now(), name: draft.name + ' 2', mix: draft.mix.map(x => [...x])}); VS.custom.push(draft); save('prefs'); toast(draft.name + ' saved as a new voice'); draft = null; tab = 'mine'; return draw(); }
     if (d.vimport != null) return importVoices();
     if (d.vexportall != null) return exportVoices(VS.custom);
-    if (d.chear != null) return toast('Playing your voice: “' + $('[data-vtext]', body).value.slice(0, 40) + '…”');
+    if (d.chear != null) { if (b.classList.contains('playing')) { vfxStop(); return; }
+      b.disabled = true; b.innerHTML = ico('timer', 16) + 'Making it…';
+      return vfxPlay(Object.assign({}, VDEF, draft), () => { b.disabled = false; b.classList.add('playing'); b.innerHTML = ico('x', 16) + 'Stop'; }).catch(e => toast('Couldn\'t play: ' + e.message)).finally(() => { b.disabled = false; b.classList.remove('playing'); b.innerHTML = ico('play', 16) + 'Hear it'; }); }
+    if (false) return toast('Playing your voice: “' + $('[data-vtext]', body).value.slice(0, 40) + '…”');
     if (d.csave != null) { if (!draft.name.trim()) return toast('Give your voice a name'); const i = VS.custom.findIndex(c => c.id === draft.id); if (i >= 0) VS.custom[i] = draft; else VS.custom.push(draft); save('prefs'); toast(draft.name + (i >= 0 ? ' updated' : ' saved')); draft = null; tab = 'mine'; return draw(); }
     if (d.vsrvgo != null) { const u = ($('[data-vsrv]', body) || {}).value || 'https://voices.my-server.example'; VS.server = {url: u.replace(/^https?:\/\//, ''), voices: ['Narrator (cloned)', 'Grandpa (cloned)', 'af_heart']}; save('prefs'); toast('Connected'); return draw(); }
     if (d.vsrvoff != null) { VS.server = null; save('prefs'); return draw(); }
