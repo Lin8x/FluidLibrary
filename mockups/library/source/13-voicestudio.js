@@ -11,6 +11,7 @@ const KVOICES = [
   ['ff_siwis','Siwis','French','F','B-','Clear, natural'],['jf_alpha','Alpha','Japanese','F','C+','Calm, bright'],['zf_xiaobei','Xiaobei','Mandarin Chinese','F','D','Light'],['ef_dora','Dora','Spanish','F','C','Friendly'],
   ['if_sara','Sara','Italian','F','C','Warm'],['pf_dora','Dora','Brazilian Portuguese','F','C','Warm'],['hf_alpha','Alpha','Hindi','F','C','Clear'],
 ].map(([key, name, language, g, grade, feel]) => ({key, name, language, g, grade, feel}));
+if (!S.prefs.narr) S.prefs.narr = {clean: true, pauses: 'natural', dialogue: false, dvoice: 'k:af_bella', human: 30, master: true, room: 20, emph: true, says: [['Saltmere', 'SALT-meer'], ['Corrin', 'KOR-in']]};
 if (!S.prefs.vs) S.prefs.vs = {studio: false, kIn: [], custom: [{id: 'c1', name: 'Bedtime', base: 'kokoro', mix: [['af_heart', 70], ['af_nicole', 30]], speed: .9, pitch: .96, expr: .55, warmth: 3, clarity: -2}], server: null};
 const VS = S.prefs.vs;
 const allMine = () => [
@@ -27,7 +28,7 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
   const body = $('#vbody', ov); const forBook = !!R.el; let busy = {}, q = '', fam = 'all';
   let draft = edit || null;
   const sel = () => forBook ? curPV() : (S.prefs.voiceId || 'en_US-lessac-medium');
-  const tabs = () => `<div class="vtabs" role="tablist">${[['mine', 'My voices'], ['discover', 'Discover'], ['create', 'Create'], ['server', 'Voice server']].map(([k, l]) => `<button role="tab" class="${tab === k ? 'on' : ''}" data-vtab="${k}">${l}</button>`).join('')}</div>`;
+  const tabs = () => `<div class="vtabs" role="tablist">${[['mine', 'My voices'], ['discover', 'Discover'], ['create', 'Create'], ['narration', 'Narration'], ['server', 'Voice server']].map(([k, l]) => `<button role="tab" class="${tab === k ? 'on' : ''}" data-vtab="${k}">${l}</button>`).join('')}</div>`;
   const tryBox = () => `<div class="vtry"><input type="text" data-vtext value="It was a quiet night in Saltmere, and the lanterns were moving again."><span class="muted xs">Type anything to hear it in a voice</span></div>`;
   const mine = () => {
     const m = allMine(), using = sel();
@@ -63,10 +64,21 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
       ${tryBox()}
       <div class="vcfoot"><button class="btn" data-chear>${ico('play', 16)}Hear it</button><button class="btn pri" data-csave>${ico('check', 16)}Save voice</button></div></div>`;
   };
+  const narration = () => { const n = S.prefs.narr, row = (k, t, s) => `<div class="row"><span class="grow">${t}<small>${s}</small></span><label class="sw2"><input type="checkbox" data-nsw="${k}" ${n[k] ? 'checked' : ''}><span></span></label></div>`;
+    return `<p class="muted sm">How audiobook studios make speech sound natural, applied to every voice${forBook ? ' (for this book)' : ''}.</p>
+      ${group('Reading the text', row('clean', 'Smart reading', 'Says numbers, dates, money, abbreviations (Mr., St., e.g.), Roman numerals (Chapter IV → Chapter Four) and symbols the way a narrator would') + row('emph', 'Emphasis', 'Words in italics are read with a little stress, like a narrator does') +
+        `<div class="row"><span class="grow">Pauses<small>Short at commas and dashes, longer at paragraphs, a beat at scene breaks, a breath before each chapter</small></span>${seg('npause', [['tight', 'Tight'], ['natural', 'Natural'], ['relaxed', 'Relaxed']], n.pauses)}</div>`)}
+      ${group('Voices', row('dialogue', 'A different voice for dialogue', 'Words in quotes are read in a second voice, so conversations are easier to follow') + (n.dialogue ? `<div class="row"><span class="grow">Dialogue voice</span><select data-ndv style="width:auto">${allMine().map(v => `<option value="${v.id}" ${v.id === n.dvoice ? 'selected' : ''}>${esc(v.name)} (${v.kind})</option>`).join('')}</select></div>` : '') +
+        `<label class="tslider"><span>Humanize<small>Tiny natural changes in pace and pitch from sentence to sentence, so it never sounds like a loop</small></span><input type="range" min="0" max="100" step="5" value="${n.human}" data-nrange="human"><output>${n.human}%</output></label>`)}
+      ${group('Sound', row('master', 'Studio sound', 'Audiobook mastering: even loudness (to the ACX audiobook standard), no low rumble, softer harsh "s" sounds, a touch of presence') +
+        `<label class="tslider"><span>Room<small>From a dry booth to a warm, quiet room</small></span><input type="range" min="0" max="100" step="5" value="${n.room}" data-nrange="room"><output>${n.room}%</output></label>`)}
+      ${group('Pronunciations', `<p class="muted xs" style="margin:6px 0">Fix how names and words are said. Applies to every voice.</p>` + n.says.map(([w, s], i) => `<div class="row"><span class="grow"><b>${esc(w)}</b><small>said as “${esc(s)}”</small></span><button class="ib" data-vhear="say" aria-label="Hear it">${ico('play', 18)}</button><button class="ib" data-nsaydel="${i}" aria-label="Remove">${ico('trash', 18)}</button></div>`).join('') +
+        `<div class="vsay"><input type="text" placeholder="Word" data-nsw1><input type="text" placeholder="Say it like" data-nsw2><button class="btn sm" data-nsayadd>Add</button></div>
+        <p class="muted xs">Names found in this book: <button class="linkbtn" data-nsug>Saltmere</button> · <button class="linkbtn" data-nsug>Corrin</button> · <button class="linkbtn" data-nsug>Wren</button></p>`)}`; };
   const server = () => `<p class="muted sm">For voices beyond what a phone can run, like cloning a voice from a recording: connect a voice server you run yourself. Any server with an OpenAI-compatible speech API works (for example Kokoro-FastAPI, or a Chatterbox or XTTS server for cloned voices). Your book's text goes only to your server.</p>
     ${VS.server ? `<div class="vitem on"><span class="grow"><b>${esc(VS.server.url)}</b><small>Connected · ${VS.server.voices.length} voices</small></span><button class="btn sm ghost" data-vsrvoff>Disconnect</button></div>` : `<label class="fld"><span>Server address</span><input type="url" data-vsrv placeholder="https://voices.my-server.example"></label><label class="fld"><span>Key (if it needs one)</span><input type="password" placeholder="Optional"></label><button class="btn pri" data-vsrvgo>Connect</button>`}
     <p class="muted xs" style="margin-top:12px">How to set one up is in the guide: one Docker command next to your FluidLibrary server.</p>`;
-  const draw = () => { body.innerHTML = `<div class="vhead2"><h3>${forBook ? 'Voice for this book' : 'Voices'}</h3><p class="muted sm">${forBook ? 'Use sets the voice for this book.' : 'Use sets the voice for every book without its own.'}</p></div>${tabs()}<div class="vpane">${tab === 'mine' ? mine() : tab === 'discover' ? discover() : tab === 'create' ? create() : server()}</div>`; };
+  const draw = () => { body.innerHTML = `<div class="vhead2"><h3>${forBook ? 'Voice for this book' : 'Voices'}</h3><p class="muted sm">${forBook ? 'Use sets the voice for this book.' : 'Use sets the voice for every book without its own.'}</p></div>${tabs()}<div class="vpane">${tab === 'mine' ? mine() : tab === 'discover' ? discover() : tab === 'create' ? create() : tab === 'narration' ? narration() : server()}</div>`; };
   draw();
   body.addEventListener('input', e => {
     const t = e.target, d = draft;
@@ -75,7 +87,10 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
     if (t.matches('[data-cset]')) { d[t.dataset.cset] = +t.value; t.parentElement.querySelector('output').textContent = ({speed: x => x.toFixed(2).replace(/0$/, '') + '×', pitch: x => (x >= 1 ? '+' : '') + Math.round((x - 1) * 100) + '%', warmth: x => (x > 0 ? '+' : '') + x + ' dB', clarity: x => (x > 0 ? '+' : '') + x + ' dB'}[t.dataset.cset] || (x => Math.round(x * 100) + '%'))(+t.value); }
     if (t.matches('[data-cmixw]')) { d.mix[+t.dataset.cmixw][1] = +t.value; t.parentElement.querySelector('output').textContent = t.value + '%'; }
   });
-  body.addEventListener('change', e => { const t = e.target; if (t.matches('[data-cmixv]')) draft.mix[+t.dataset.cmixv][0] = t.value; });
+  body.addEventListener('change', e => { const t = e.target; if (t.matches('[data-cmixv]')) draft.mix[+t.dataset.cmixv][0] = t.value;
+    if (t.matches('[data-nsw]')) { S.prefs.narr[t.dataset.nsw] = t.checked; save('prefs'); draw(); }
+    if (t.matches('[data-ndv]')) { S.prefs.narr.dvoice = t.value; save('prefs'); } });
+  body.addEventListener('input', e => { const t = e.target; if (t.matches('[data-nrange]')) { S.prefs.narr[t.dataset.nrange] = +t.value; t.parentElement.querySelector('output').textContent = t.value + '%'; save('prefs'); } });
   body.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.vtab) { tab = d.vtab; return draw(); }
@@ -98,5 +113,9 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
     if (d.csave != null) { if (!draft.name.trim()) return toast('Give your voice a name'); VS.custom = VS.custom.filter(c => c.id !== draft.id).concat([draft]); save('prefs'); toast(draft.name + ' saved'); draft = null; tab = 'mine'; return draw(); }
     if (d.vsrvgo != null) { const u = ($('[data-vsrv]', body) || {}).value || 'https://voices.my-server.example'; VS.server = {url: u.replace(/^https?:\/\//, ''), voices: ['Narrator (cloned)', 'Grandpa (cloned)', 'af_heart']}; save('prefs'); toast('Connected'); return draw(); }
     if (d.vsrvoff != null) { VS.server = null; save('prefs'); return draw(); }
+    if (d.seg === 'npause' || b.closest('[data-seg="npause"]')) { const v = b.dataset.v || b.value; if (v) { S.prefs.narr.pauses = v; save('prefs'); return draw(); } }
+    if (d.nsaydel) { S.prefs.narr.says.splice(+d.nsaydel, 1); save('prefs'); return draw(); }
+    if (d.nsayadd != null) { const w = $('[data-nsw1]', body).value.trim(), s2 = $('[data-nsw2]', body).value.trim(); if (!w || !s2) return toast('Type the word and how to say it'); S.prefs.narr.says.push([w, s2]); save('prefs'); return draw(); }
+    if (d.nsug != null) { $('[data-nsw1]', body).value = b.textContent; $('[data-nsw2]', body).focus(); }
   });
 };
