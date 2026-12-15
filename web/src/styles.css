@@ -841,7 +841,7 @@ body.pipmode #app>*{visibility:hidden}
 /* reset-to-default next to every slider */
 .rsout{display:flex;align-items:center;justify-content:flex-end;gap:2px;min-width:0}.rsout output{white-space:nowrap}
 .rsdef{width:26px;height:26px;min-width:26px;padding:0;border-radius:8px;color:var(--ink2);flex:none}.rsdef:hover{color:var(--acc);background:var(--bg2)}
-.rsdef.off{visibility:hidden}
+.rsdef.off{opacity:.3;pointer-events:none}
 .sl:has(.rsout){grid-template-columns:7.5em minmax(0,1fr) 74px!important}
 .tslider:has(.rsout){grid-template-columns:minmax(7em,auto) 1fr 6em}
 .vpane .tslider:has(.rsout),.laccb .tslider:has(.rsout){grid-template-columns:1fr 6em}
