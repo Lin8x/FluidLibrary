@@ -3016,7 +3016,7 @@ const TTS_D = {ttsSpeed: 1, ttsPitch: 1, ttsVol: 1, ttsGap: 0, ttsParaGap: .4, t
 // per book while a book is open (R.el), else the defaults for every book
 const tOpt = k => (R.el && R.b && (S.prefs.bookVoice || {})[R.b.id] && S.prefs.bookVoice[R.b.id][k] != null ? S.prefs.bookVoice[R.b.id][k] : S.prefs[k] != null ? S.prefs[k] : TTS_D[k]);
 const curPV = () => tOpt('voice') || S.prefs.voiceId || 'en_US-lessac-medium';
-const pvName = k => { const v = PVOICES.find(x => x.key === k); return v ? `${v.name} · ${v.language} (${v.country})` : 'Your device\'s voice'; };
+const pvName = k => { if (/^[pkcs]:/.test(k)) { const m = allMine().find(x => x.id === k); return m ? `${m.name} · ${m.kind}` : k; } const v = PVOICES.find(x => x.key === k); return v ? `${v.name} · ${v.language} (${v.country})` : 'Your device\'s voice'; };
 function setT(k, v, book) {
   if (book && R.b) { S.prefs.bookVoice = S.prefs.bookVoice || {}; S.prefs.bookVoice[R.b.id] = Object.assign({}, S.prefs.bookVoice[R.b.id], {[k]: v}); } else S.prefs[k] = v;
   save('prefs');
@@ -3025,7 +3025,7 @@ function voiceControls(book) {
   const sl = (k, label, min, max, st, fmt, sub) => `<label class="tslider"><span>${label}${sub ? `<small>${sub}</small>` : ''}</span><input type="range" min="${min}" max="${max}" step="${st}" value="${book ? tOpt(k) : (S.prefs[k] ?? TTS_D[k])}" data-tset7="${k}" data-book="${book ? 1 : ''}"><output>${fmt(book ? tOpt(k) : (S.prefs[k] ?? TTS_D[k]))}</output></label>`;
   const sel = book ? curPV() : (S.prefs.voiceId || 'en_US-lessac-medium');
   const nat = sel !== 'system';
-  return `<div class="tsel"><select data-vsel7 data-book="${book ? 1 : ''}" aria-label="Voice"><optgroup label="Built-in natural voices">${S.prefs.pvIn.map(k => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(pvName(k))}</option>`).join('')}</optgroup><optgroup label="This device's voices"><option value="system" ${sel === 'system' ? 'selected' : ''}>Your device's voice</option></optgroup></select><button class="btn sm" data-act7="voices">${ico('dl', 16)}Voices</button></div>
+  return `<div class="tsel"><select data-vsel7 data-book="${book ? 1 : ''}" aria-label="Voice">${['Custom', 'Studio', 'Light', 'Server'].map(kind => { const vs = allMine().filter(v => v.kind === kind); return vs.length ? `<optgroup label="${{Custom: 'Your custom voices', Studio: 'Studio voices', Light: 'Light voices', Server: 'Your voice server'}[kind]}">${vs.map(v => `<option value="${v.id}" ${v.id === sel || v.id === 'p:' + sel ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</optgroup>` : ''; }).join('')}<optgroup label="This device's voices"><option value="system" ${sel === 'system' ? 'selected' : ''}>Your device's voice</option></optgroup></select><button class="btn sm" data-act7="voices">${ico('dl', 16)}Voices</button></div>
     ${sl('ttsSpeed', 'Speed', .5, 3, .05, x => (+x).toFixed(2).replace(/0$/, '') + '×')}
     ${sl('ttsPitch', 'Pitch', .7, 1.4, .02, x => (x >= 1 ? '+' : '') + Math.round((x - 1) * 100) + '%')}
     ${sl('ttsVol', 'Volume', .1, 1, .05, x => Math.round(x * 100) + '%')}
@@ -3089,6 +3089,108 @@ function voicesPage() {
     if (d.vprev) return toast('“Marley was dead, to begin with.” (a sample of ' + PVOICES.find(v => v.key === d.vprev).name + ')');
   });
 }
+/* ---------- round 7b: the Voices page redesigned: My voices, Discover, Create, Voice server ---------- */
+// Simulated. Real app: Piper voices (light, 59 languages), Kokoro "Studio" voices (most natural,
+// English first; one ~90 MB engine, then each voice is half a megabyte), custom voices made from a
+// downloaded voice (a blend of Studio voices, or any voice with its own sound settings), and an
+// optional self-hosted voice server (any OpenAI-compatible speech endpoint, e.g. one that clones voices).
+const KVOICES = [
+  ['af_heart','Heart','American English','F','A','Warm, close, storyteller'],['af_bella','Bella','American English','F','A-','Bright, expressive'],['af_nicole','Nicole','American English','F','B-','Soft, whispery, calm'],
+  ['af_aoede','Aoede','American English','F','C+','Light, airy'],['af_sarah','Sarah','American English','F','C+','Clear, even'],['am_michael','Michael','American English','M','C+','Deep, steady narrator'],
+  ['am_fenrir','Fenrir','American English','M','C+','Strong, dramatic'],['am_puck','Puck','American English','M','C+','Playful, quick'],['bf_emma','Emma','British English','F','B-','Polished, warm'],
+  ['bf_isabella','Isabella','British English','F','C','Soft, elegant'],['bm_george','George','British English','M','C','Classic narrator'],['bm_fable','Fable','British English','M','C','Gentle storyteller'],
+  ['ff_siwis','Siwis','French','F','B-','Clear, natural'],['jf_alpha','Alpha','Japanese','F','C+','Calm, bright'],['zf_xiaobei','Xiaobei','Mandarin Chinese','F','D','Light'],['ef_dora','Dora','Spanish','F','C','Friendly'],
+  ['if_sara','Sara','Italian','F','C','Warm'],['pf_dora','Dora','Brazilian Portuguese','F','C','Warm'],['hf_alpha','Alpha','Hindi','F','C','Clear'],
+].map(([key, name, language, g, grade, feel]) => ({key, name, language, g, grade, feel}));
+if (!S.prefs.vs) S.prefs.vs = {studio: false, kIn: [], custom: [{id: 'c1', name: 'Bedtime', base: 'kokoro', mix: [['af_heart', 70], ['af_nicole', 30]], speed: .9, pitch: .96, expr: .55, warmth: 3, clarity: -2}], server: null};
+const VS = S.prefs.vs;
+const allMine = () => [
+  ...S.prefs.pvIn.map(k => ({id: 'p:' + k, kind: 'Light', name: (PVOICES.find(v => v.key === k) || {}).name || k, sub: ((v => v ? v.language + ' · ' + v.country : '')(PVOICES.find(v => v.key === k)))})),
+  ...VS.kIn.map(k => ({id: 'k:' + k, kind: 'Studio', name: KVOICES.find(v => v.key === k).name, sub: KVOICES.find(v => v.key === k).language + ' · ' + KVOICES.find(v => v.key === k).feel})),
+  ...VS.custom.map(c => ({id: 'c:' + c.id, kind: 'Custom', name: c.name, sub: c.base === 'kokoro' ? 'Blend of ' + c.mix.map(([k, w]) => KVOICES.find(v => v.key === k).name + ' ' + w + '%').join(', ') : 'Based on ' + c.base})),
+  ...(VS.server ? VS.server.voices.map(v => ({id: 's:' + v, kind: 'Server', name: v, sub: 'On ' + VS.server.url})) : []),
+];
+const KINDC = {Light: '', Studio: 'acc', Custom: 'ok', Server: ''};
+
+voicesPage = function voicesStudio(tab = 'mine', edit) {
+  const ov = sheet('Voices', '<div id="vbody"></div>'); const sh = $('.sheet', ov); sh.classList.add('page');
+  sh.querySelector('header').insertAdjacentHTML('afterbegin', `<button class="ib" data-vback aria-label="Back">${ico('chevl')}</button>`); sh.querySelector('[data-vback]').onclick = () => closeOv(ov);
+  const body = $('#vbody', ov); const forBook = !!R.el; let busy = {}, q = '', fam = 'all';
+  let draft = edit || null;
+  const sel = () => forBook ? curPV() : (S.prefs.voiceId || 'en_US-lessac-medium');
+  const tabs = () => `<div class="vtabs" role="tablist">${[['mine', 'My voices'], ['discover', 'Discover'], ['create', 'Create'], ['server', 'Voice server']].map(([k, l]) => `<button role="tab" class="${tab === k ? 'on' : ''}" data-vtab="${k}">${l}</button>`).join('')}</div>`;
+  const tryBox = () => `<div class="vtry"><input type="text" data-vtext value="It was a quiet night in Saltmere, and the lanterns were moving again."><span class="muted xs">Type anything to hear it in a voice</span></div>`;
+  const mine = () => {
+    const m = allMine(), using = sel();
+    return `${tryBox()}<div class="vlist">${m.map(v => `<div class="vitem ${using === v.id || using === v.id.slice(2) ? 'on' : ''}"><button class="vplay" data-vhear="${v.id}" aria-label="Hear ${esc(v.name)}">${ico('play', 20)}</button>
+      <span class="grow"><b>${esc(v.name)} <span class="pill ${KINDC[v.kind]}">${v.kind}</span>${using === v.id || using === v.id.slice(2) ? ' <span class="pill acc">In use</span>' : ''}</b><small>${esc(v.sub)}</small></span>
+      <span class="vact"><button class="btn sm pri" data-vuse2="${v.id}">Use</button><button class="ib" data-vmore="${v.id}" aria-label="More">${ico('more', 18)}</button></span></div>`).join('') || '<p class="muted sm">No voices yet: find some in Discover.</p>'}</div>
+      <button class="btn" data-vtab="create" style="margin-top:12px">${ico('plus', 16)}Create a custom voice</button>`;
+  };
+  const discover = () => {
+    const ql = q.toLowerCase();
+    const studio = KVOICES.filter(v => !ql || (v.name + ' ' + v.language + ' ' + v.feel).toLowerCase().includes(ql));
+    const light = PVOICES.filter(v => !S.prefs.pvIn.includes(v.key) && (!ql || (v.name + ' ' + v.language + ' ' + v.country).toLowerCase().includes(ql)));
+    return `<div class="vfilters"><input type="search" placeholder="Search voices: a language, an accent, a feel (warm, deep…)" data-vq2 value="${esc(q)}">
+      <div class="chips">${[['all', 'All'], ['studio', 'Studio'], ['light', 'Light']].map(([k, l]) => `<button class="chip ${fam === k ? 'on' : ''}" data-vfam="${k}">${l}</button>`).join('')}</div></div>
+      ${fam !== 'light' ? `<div class="vsect"><div class="vsh"><div><h4>Studio voices <span class="pill acc">Most natural</span></h4><p class="muted sm">Expressive, close to a human narrator. Best for reading whole books. One download of the studio engine (${VS.studio ? 'installed' : '90 MB'}), then each voice is half a megabyte. Smooth on computers and recent phones.</p></div>${VS.studio ? '' : `<button class="btn sm pri" data-vstudio>${busy.studio != null ? Math.round(busy.studio) + '%' : ico('dl', 16) + 'Get studio engine'}</button>`}</div>
+        <div class="vgrid">${studio.map(v => `<div class="vcard"><button class="vplay" data-vhear="k:${v.key}">${ico('play', 20)}</button><span class="grow"><b>${v.name}</b><small>${v.language} · ${v.g === 'F' ? 'female' : 'male'}</small><small class="muted">${v.feel}</small><span class="vtags"><span class="pill">Quality ${v.grade}</span></span></span>
+          <span class="vact">${VS.kIn.includes(v.key) ? '<span class="pill ok">Added</span>' : `<button class="btn sm" data-vkget="${v.key}" ${VS.studio ? '' : 'disabled title="Get the studio engine first"'}>${ico('plus', 16)}Add</button>`}</span></div>`).join('')}</div></div>` : ''}
+      ${fam !== 'studio' ? `<div class="vsect"><h4>Light voices</h4><p class="muted sm">59 languages and many accents. Small and fast, even on older phones; clear rather than dramatic. Each is 20 to 75 MB.</p>
+        <div class="vgrid">${light.map(v => `<div class="vcard"><button class="vplay" data-vhear="p:${v.key}">${ico('play', 20)}</button><span class="grow"><b>${esc(v.name)}</b><small>${esc(v.language)} · ${esc(v.country)}</small><span class="vtags"><span class="pill">${PQ[v.quality]}</span>${v.speakers > 1 ? `<span class="pill">${v.speakers} voices</span>` : ''}<span class="pill">${v.mb} MB</span></span>${busy[v.key] != null ? `<span class="bar" style="margin-top:8px"><i style="width:${busy[v.key]}%"></i></span>` : ''}</span>
+          <span class="vact"><button class="btn sm" data-vget2="${v.key}" ${busy[v.key] != null ? 'disabled' : ''}>${busy[v.key] != null ? Math.round(busy[v.key]) + '%' : ico('dl', 16) + 'Get'}</button></span></div>`).join('')}</div></div>` : ''}`;
+  };
+  const create = () => {
+    const d = draft || (draft = {id: 'c' + Date.now(), name: '', base: VS.kIn.length ? 'kokoro' : (S.prefs.pvIn[0] ? 'p:' + S.prefs.pvIn[0] : ''), mix: VS.kIn.length ? [[VS.kIn[0], 100]] : [], speed: 1, pitch: 1, expr: .67, warmth: 0, clarity: 0});
+    const sl = (k, label, min, max, st, fmt, sub) => `<label class="tslider"><span>${label}${sub ? `<small>${sub}</small>` : ''}</span><input type="range" min="${min}" max="${max}" step="${st}" value="${d[k]}" data-cset="${k}"><output>${fmt(d[k])}</output></label>`;
+    const studioOK = VS.kIn.length > 0;
+    return `<div class="vcreate"><p class="muted sm">Start from a voice you have, then shape it. ${studioOK ? 'Studio voices can also be blended: mix two or three to make a new one.' : 'Add a Studio voice in Discover to blend voices together.'}</p>
+      <label class="fld"><span>Name</span><input type="text" data-cname value="${esc(d.name)}" placeholder="For example: Bedtime, Fast study, Gran"></label>
+      <div class="fld"><span>Start from</span><div class="chips">${studioOK ? `<button class="chip ${d.base === 'kokoro' ? 'on' : ''}" data-cbase="kokoro">A blend of Studio voices</button>` : ''}${S.prefs.pvIn.map(k => `<button class="chip ${d.base === 'p:' + k ? 'on' : ''}" data-cbase="p:${k}">${esc((PVOICES.find(v => v.key === k) || {}).name || k)}</button>`).join('')}</div></div>
+      ${d.base === 'kokoro' ? `<div class="vmix">${d.mix.map(([k, w], i) => `<div class="vmixrow"><select data-cmixv="${i}">${VS.kIn.map(x => `<option value="${x}" ${x === k ? 'selected' : ''}>${KVOICES.find(v => v.key === x).name}</option>`).join('')}</select><input type="range" min="0" max="100" step="5" value="${w}" data-cmixw="${i}"><output>${w}%</output>${d.mix.length > 1 ? `<button class="ib" data-cmixdel="${i}" aria-label="Remove from the blend">${ico('x', 16)}</button>` : ''}</div>`).join('')}
+        ${d.mix.length < 3 && VS.kIn.length > d.mix.length ? `<button class="btn sm ghost" data-cmixadd>${ico('plus', 16)}Blend in another voice</button>` : ''}</div>` : ''}
+      ${sl('speed', 'Speed', .5, 3, .05, x => (+x).toFixed(2).replace(/0$/, '') + '×')}${sl('pitch', 'Pitch', .7, 1.4, .02, x => (x >= 1 ? '+' : '') + Math.round((x - 1) * 100) + '%')}
+      ${sl('expr', 'Expression', .2, 1.2, .02, x => Math.round(x * 100) + '%', 'Flatter or livelier')}${sl('warmth', 'Warmth', -8, 8, 1, x => (x > 0 ? '+' : '') + x + ' dB', 'Less or more bass')}${sl('clarity', 'Clarity', -8, 8, 1, x => (x > 0 ? '+' : '') + x + ' dB', 'Softer or crisper')}
+      ${tryBox()}
+      <div class="vcfoot"><button class="btn" data-chear>${ico('play', 16)}Hear it</button><button class="btn pri" data-csave>${ico('check', 16)}Save voice</button></div></div>`;
+  };
+  const server = () => `<p class="muted sm">For voices beyond what a phone can run, like cloning a voice from a recording: connect a voice server you run yourself. Any server with an OpenAI-compatible speech API works (for example Kokoro-FastAPI, or a Chatterbox or XTTS server for cloned voices). Your book's text goes only to your server.</p>
+    ${VS.server ? `<div class="vitem on"><span class="grow"><b>${esc(VS.server.url)}</b><small>Connected · ${VS.server.voices.length} voices</small></span><button class="btn sm ghost" data-vsrvoff>Disconnect</button></div>` : `<label class="fld"><span>Server address</span><input type="url" data-vsrv placeholder="https://voices.my-server.example"></label><label class="fld"><span>Key (if it needs one)</span><input type="password" placeholder="Optional"></label><button class="btn pri" data-vsrvgo>Connect</button>`}
+    <p class="muted xs" style="margin-top:12px">How to set one up is in the guide: one Docker command next to your FluidLibrary server.</p>`;
+  const draw = () => { body.innerHTML = `<div class="vhead2"><h3>${forBook ? 'Voice for this book' : 'Voices'}</h3><p class="muted sm">${forBook ? 'Use sets the voice for this book.' : 'Use sets the voice for every book without its own.'}</p></div>${tabs()}<div class="vpane">${tab === 'mine' ? mine() : tab === 'discover' ? discover() : tab === 'create' ? create() : server()}</div>`; };
+  draw();
+  body.addEventListener('input', e => {
+    const t = e.target, d = draft;
+    if (t.matches('[data-vq2]')) { q = t.value; draw(); const i = $('[data-vq2]', body); i.focus(); i.setSelectionRange(q.length, q.length); }
+    if (t.matches('[data-cname]')) d.name = t.value;
+    if (t.matches('[data-cset]')) { d[t.dataset.cset] = +t.value; t.parentElement.querySelector('output').textContent = ({speed: x => x.toFixed(2).replace(/0$/, '') + '×', pitch: x => (x >= 1 ? '+' : '') + Math.round((x - 1) * 100) + '%', warmth: x => (x > 0 ? '+' : '') + x + ' dB', clarity: x => (x > 0 ? '+' : '') + x + ' dB'}[t.dataset.cset] || (x => Math.round(x * 100) + '%'))(+t.value); }
+    if (t.matches('[data-cmixw]')) { d.mix[+t.dataset.cmixw][1] = +t.value; t.parentElement.querySelector('output').textContent = t.value + '%'; }
+  });
+  body.addEventListener('change', e => { const t = e.target; if (t.matches('[data-cmixv]')) draft.mix[+t.dataset.cmixv][0] = t.value; });
+  body.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    if (d.vtab) { tab = d.vtab; return draw(); }
+    if (d.vfam) { fam = d.vfam; return draw(); }
+    if (d.vhear) return toast('“' + ($('[data-vtext]', body) || {value: 'Marley was dead, to begin with.'}).value.slice(0, 50) + '…” (sample)');
+    if (d.vuse2) { const id = d.vuse2; if (forBook) setT('voice', id, true); else { S.prefs.voiceId = id; save('prefs'); } toast('Voice changed'); draw(); if (R.el) refreshPanel(); return; }
+    if (d.vmore) return menu(b, mItems([['edit', 'Make a custom voice from this', 'edit'], ['default', 'Use for every book', 'book'], '-', ['rm', 'Remove', 'trash']]), v => {
+      const id = d.vmore;
+      if (v === 'edit') { draft = {id: 'c' + Date.now(), name: '', base: id.startsWith('k:') ? 'kokoro' : id, mix: id.startsWith('k:') ? [[id.slice(2), 100]] : [], speed: 1, pitch: 1, expr: .67, warmth: 0, clarity: 0}; tab = 'create'; return draw(); }
+      if (v === 'default') { S.prefs.voiceId = id; save('prefs'); return toast('Default voice changed'); }
+      if (v === 'rm') { if (id.startsWith('p:')) S.prefs.pvIn = S.prefs.pvIn.filter(k => 'p:' + k !== id); if (id.startsWith('k:')) VS.kIn = VS.kIn.filter(k => 'k:' + k !== id); if (id.startsWith('c:')) VS.custom = VS.custom.filter(c => 'c:' + c.id !== id); save('prefs'); toast('Removed'); return draw(); }
+    });
+    if (d.vstudio != null) { busy.studio = 0; const tk = setInterval(() => { busy.studio += 8; if (busy.studio >= 100) { clearInterval(tk); delete busy.studio; VS.studio = true; save('prefs'); toast('Studio engine ready'); } draw(); }, 150); return; }
+    if (d.vkget) { VS.kIn.push(d.vkget); save('prefs'); toast(KVOICES.find(v => v.key === d.vkget).name + ' added'); return draw(); }
+    if (d.vget2) { busy[d.vget2] = 0; draw(); const k = d.vget2, tk = setInterval(() => { busy[k] += 12; if (busy[k] >= 100) { clearInterval(tk); delete busy[k]; S.prefs.pvIn.push(k); save('prefs'); toast('Voice ready'); } draw(); }, 150); return; }
+    if (d.cbase) { draft.base = d.cbase; if (d.cbase === 'kokoro' && !draft.mix.length) draft.mix = [[VS.kIn[0], 100]]; return draw(); }
+    if (d.cmixadd != null) { const free = VS.kIn.find(k => !draft.mix.some(m => m[0] === k)); draft.mix.push([free, 30]); return draw(); }
+    if (d.cmixdel) { draft.mix.splice(+d.cmixdel, 1); return draw(); }
+    if (d.chear != null) return toast('Playing your voice: “' + $('[data-vtext]', body).value.slice(0, 40) + '…”');
+    if (d.csave != null) { if (!draft.name.trim()) return toast('Give your voice a name'); VS.custom = VS.custom.filter(c => c.id !== draft.id).concat([draft]); save('prefs'); toast(draft.name + ' saved'); draft = null; tab = 'mine'; return draw(); }
+    if (d.vsrvgo != null) { const u = ($('[data-vsrv]', body) || {}).value || 'https://voices.my-server.example'; VS.server = {url: u.replace(/^https?:\/\//, ''), voices: ['Narrator (cloned)', 'Grandpa (cloned)', 'af_heart']}; save('prefs'); toast('Connected'); return draw(); }
+    if (d.vsrvoff != null) { VS.server = null; save('prefs'); return draw(); }
+  });
+};
 /* ---------- mockup strip + start (last, so every part is loaded) ---------- */
 $('#mkWrap').onclick = () => wrapped();
 $('#mkKeys').onclick = () => keysSheet();

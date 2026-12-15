@@ -18,7 +18,7 @@ const TTS_D = {ttsSpeed: 1, ttsPitch: 1, ttsVol: 1, ttsGap: 0, ttsParaGap: .4, t
 // per book while a book is open (R.el), else the defaults for every book
 const tOpt = k => (R.el && R.b && (S.prefs.bookVoice || {})[R.b.id] && S.prefs.bookVoice[R.b.id][k] != null ? S.prefs.bookVoice[R.b.id][k] : S.prefs[k] != null ? S.prefs[k] : TTS_D[k]);
 const curPV = () => tOpt('voice') || S.prefs.voiceId || 'en_US-lessac-medium';
-const pvName = k => { const v = PVOICES.find(x => x.key === k); return v ? `${v.name} · ${v.language} (${v.country})` : 'Your device\'s voice'; };
+const pvName = k => { if (/^[pkcs]:/.test(k)) { const m = allMine().find(x => x.id === k); return m ? `${m.name} · ${m.kind}` : k; } const v = PVOICES.find(x => x.key === k); return v ? `${v.name} · ${v.language} (${v.country})` : 'Your device\'s voice'; };
 function setT(k, v, book) {
   if (book && R.b) { S.prefs.bookVoice = S.prefs.bookVoice || {}; S.prefs.bookVoice[R.b.id] = Object.assign({}, S.prefs.bookVoice[R.b.id], {[k]: v}); } else S.prefs[k] = v;
   save('prefs');
@@ -27,7 +27,7 @@ function voiceControls(book) {
   const sl = (k, label, min, max, st, fmt, sub) => `<label class="tslider"><span>${label}${sub ? `<small>${sub}</small>` : ''}</span><input type="range" min="${min}" max="${max}" step="${st}" value="${book ? tOpt(k) : (S.prefs[k] ?? TTS_D[k])}" data-tset7="${k}" data-book="${book ? 1 : ''}"><output>${fmt(book ? tOpt(k) : (S.prefs[k] ?? TTS_D[k]))}</output></label>`;
   const sel = book ? curPV() : (S.prefs.voiceId || 'en_US-lessac-medium');
   const nat = sel !== 'system';
-  return `<div class="tsel"><select data-vsel7 data-book="${book ? 1 : ''}" aria-label="Voice"><optgroup label="Built-in natural voices">${S.prefs.pvIn.map(k => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(pvName(k))}</option>`).join('')}</optgroup><optgroup label="This device's voices"><option value="system" ${sel === 'system' ? 'selected' : ''}>Your device's voice</option></optgroup></select><button class="btn sm" data-act7="voices">${ico('dl', 16)}Voices</button></div>
+  return `<div class="tsel"><select data-vsel7 data-book="${book ? 1 : ''}" aria-label="Voice">${['Custom', 'Studio', 'Light', 'Server'].map(kind => { const vs = allMine().filter(v => v.kind === kind); return vs.length ? `<optgroup label="${{Custom: 'Your custom voices', Studio: 'Studio voices', Light: 'Light voices', Server: 'Your voice server'}[kind]}">${vs.map(v => `<option value="${v.id}" ${v.id === sel || v.id === 'p:' + sel ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</optgroup>` : ''; }).join('')}<optgroup label="This device's voices"><option value="system" ${sel === 'system' ? 'selected' : ''}>Your device's voice</option></optgroup></select><button class="btn sm" data-act7="voices">${ico('dl', 16)}Voices</button></div>
     ${sl('ttsSpeed', 'Speed', .5, 3, .05, x => (+x).toFixed(2).replace(/0$/, '') + '×')}
     ${sl('ttsPitch', 'Pitch', .7, 1.4, .02, x => (x >= 1 ? '+' : '') + Math.round((x - 1) * 100) + '%')}
     ${sl('ttsVol', 'Volume', .1, 1, .05, x => Math.round(x * 100) + '%')}
