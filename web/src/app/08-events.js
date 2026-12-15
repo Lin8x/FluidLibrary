@@ -327,7 +327,7 @@ function act(a, t) {
     rgoset: () => { while ($('#layer > .ov')) closeOv(); if (R.el) closeReader(); go('prefs-reading'); },
     totext: () => setView('text'),
     pdfviewdef: () => { S.prefs.pdfView = R.view; save('prefs'); toast('PDFs you haven\'t set a view for now open in ' + (R.view === 'orig' ? 'original pages' : 'reflowed text')); refreshPanel(); },
-    totextplay: async () => { await setView('text', true, true); R.ptab = 'listen'; R.panel = true; buildReader(); setTimeout(startTTS, 120); },
+    totextplay: async () => { await setView('text', true); R.ptab = 'listen'; R.panel = true; buildReader(); setTimeout(startTTS, 120); },
     voices: () => voicesPage(),
     ttsdefault: () => { ['voice', 'ttsSays', ...Object.keys(TTS_DEF)].forEach(k => { if (S.r[k] != null) S.prefs[k] = S.r[k]; delete S.r[k]; }); save('prefs'); save('r'); PCACHE.clear(); refreshPanel(); toast('These are now your read-aloud defaults for every book'); },
     ttsglobal: () => { closeReader(); go('prefs-listening'); },

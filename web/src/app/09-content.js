@@ -344,7 +344,7 @@ async function origAnim(dir, old, r, ready) {
   }
 }
 
-// keep: only for now (reading aloud switches to text for a moment), not this book's saved view
+// Each PDF opens in the view it was last read in.
 async function setView(v, quiet, now) {
   if (v === 'text' && !hasText(R.b)) return toast("This PDF is scanned pages with no text layer, so it can't be shown as text.");
   stopTTS();
