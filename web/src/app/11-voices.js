@@ -141,7 +141,7 @@ function ownVoiceBooks() {
 /* ---------- the Voices page: who reads ---------- */
 async function voicesPage(tab = 'mine', draft) {
   const forBook = !!R.el;
-  const ov = sheet(forBook ? 'Voice for this book' : 'Voices', '<div id="vbody"><p class="muted sm">Loading…</p></div>', {page: true});
+  const ov = sheet(forBook ? 'Voice for this book' : 'Voices', '<div id="vbody"><p class="muted sm">Loading…</p></div>', {page: true, onClose: stopPreview});
   const body = $('#vbody', ov); let cat = null, kcat = S.prefs.kv ? null : null, q = '', fam = 'all', lang = '', busy = {}, engine = false, studio = false;
   const QL = {high: 'HD', medium: 'Natural', low: 'Light', x_low: 'Extra light'};
   const pref = String((R.b && R.b.lang) || navigator.language || 'en').slice(0, 2).toLowerCase();
@@ -151,7 +151,7 @@ async function voicesPage(tab = 'mine', draft) {
   const mine = () => {
     const vs = myVoices().filter(v => !/#([1-9]|1[01])$/.test(v)), u = using();
     return `${tryBox()}<div class="vlist">${vs.map(v => { const i = voiceInfo(v), on = u === v || (isPiper(u) && isPiper(v) && piperKey(u) === piperKey(v));
-      return `<div class="vitem ${on ? 'on' : ''}"><button class="vplay" data-vhear="${esc(v)}" aria-label="Hear ${esc(i.name)}">${ico('play', 20)}</button><span class="grow"><b>${esc(i.name)} <span class="pill ${{Studio: 'acc', Custom: 'ok'}[i.kind] || ''}">${i.kind}</span>${on ? ' <span class="pill acc">In use</span>' : ''}</b><small>${esc(i.sub)}</small></span>
+      return `<div class="vitem ${on ? 'on' : ''}"><button class="vplay" data-vhear="${esc(v)}" data-name="${esc(i.name)}" aria-label="Hear ${esc(i.name)}">${ico('play', 20)}</button><span class="grow"><b>${esc(i.name)} <span class="pill ${{Studio: 'acc', Custom: 'ok'}[i.kind] || ''}">${i.kind}</span>${on ? ' <span class="pill acc">In use</span>' : ''}</b><small>${esc(i.sub)}</small></span>
         <span class="vact">${on ? '' : `<button class="btn sm pri" data-vuse="${esc(v)}">Use</button>`}<button class="ib" data-vmore="${esc(v)}" aria-label="More for ${esc(i.name)}">${ico('more', 18)}</button></span></div>`; }).join('') || '<p class="muted sm">No voices yet: get some in Discover. Until then your device\'s own voice reads.</p>'}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn pri" data-vtab="discover">${ico('search', 16)}Get more voices</button><button class="btn" data-vtab="create">${ico('wand', 16)}Create a custom voice</button>${u ? `<button class="btn ghost" data-vuse="">Use the device's voice</button>` : ''}</div>`;
   };
@@ -166,11 +166,11 @@ async function voicesPage(tab = 'mine', draft) {
       <div class="chips">${[['all', 'All'], ['studio', 'Studio'], ['light', 'Light']].map(([k, l]) => `<button class="chip ${fam === k ? 'on' : ''}" data-vfam="${k}">${l}</button>`).join('')}</div></div>
       ${fam !== 'light' ? `<div class="vsect"><div class="vsh"><div><h4>Studio voices <span class="pill acc">Most natural</span></h4><p class="muted sm">Expressive and close to a human narrator, best for whole books. English (American and British). One download of the studio engine (${studio ? 'installed' : fmtMB(API.voices.STUDIO_BYTES)}), then every voice is ready.${speed ? ` On this device they're made at ${speed.toFixed(1)}× the speed they're read${speed < 1 ? ', so there may be short pauses between sentences; Light voices are smoother here' : ': smooth'}.` : ' They need a recent phone or a computer.'}</p></div>${studio ? '' : `<button class="btn sm pri" data-vstudio ${busy.studio != null ? 'disabled' : ''}>${busy.studio != null ? Math.round(busy.studio) + '%' : ico('dl', 16) + 'Get studio engine'}</button>`}</div>
         ${busy.studio != null ? `<span class="bar" style="margin:0 0 10px"><i style="width:${busy.studio}%"></i></span>` : ''}
-        ${studio ? `<div class="vgrid">${kv.map(v => `<div class="vcard"><button class="vplay" data-vhear="kokoro:${esc(v.key)}" aria-label="Hear ${esc(v.name)}">${ico('play', 20)}</button><span class="grow"><b>${esc(v.name)}</b><small>${esc(KLANG[v.language] || v.language)} · ${esc(String(v.gender).toLowerCase())}</small><span class="vtags"><span class="pill">Quality ${esc(v.grade)}</span></span></span>
+        ${studio ? `<div class="vgrid">${kv.map(v => `<div class="vcard"><button class="vplay" data-vhear="kokoro:${esc(v.key)}" data-name="${esc(v.name)}" aria-label="Hear ${esc(v.name)}">${ico('play', 20)}</button><span class="grow"><b>${esc(v.name)}</b><small>${esc(KLANG[v.language] || v.language)} · ${esc(String(v.gender).toLowerCase())}</small><span class="vtags"><span class="pill">Quality ${esc(v.grade)}</span></span></span>
           <span class="vact">${kHave.includes(v.key) ? '<span class="pill ok">Added</span>' : `<button class="btn sm" data-vkadd="${esc(v.key)}">${ico('plus', 16)}Add</button>`}</span></div>`).join('')}</div>` : ''}</div>` : ''}
       ${fam !== 'studio' ? `<div class="vsect"><h4>Light voices</h4><p class="muted sm">${cat ? cat.length + ' voices in ' + langs.length + ' languages and many accents' : 'Many languages and accents'}. Small and quick, even on older phones; clear rather than dramatic. Each is 20 to 75 MB${engine ? '' : ', plus the light engine once (' + fmtMB(API.voices.ENGINE_BYTES) + ')'}.</p>
         ${cat ? `<select data-vlang aria-label="Language" style="margin:0 0 8px"><option value="">All languages</option>${langs.map(l => `<option ${l === lang ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
-        ${Object.entries(groups).sort((a, b) => (b[1][0].family === pref) - (a[1][0].family === pref)).map(([l, vs]) => `<h5 class="vlang">${esc(l)} <small>${vs.length}</small></h5><div class="vgrid">${vs.map(v => `<div class="vcard"><button class="vplay" data-vsample="${esc(v.key)}" aria-label="Hear ${esc(cap(v.name))}">${ico('play', 20)}</button><span class="grow"><b>${esc(cap(v.name))}</b><small>${esc(v.language)} · ${esc(v.country)}</small><span class="vtags"><span class="pill">${QL[v.quality] || v.quality}</span>${v.speakers.length > 1 ? `<span class="pill">${v.speakers.length} voices</span>` : ''}<span class="pill">${fmtMB(v.size)}</span></span>${busy[v.key] != null ? `<span class="bar" style="margin-top:8px"><i style="width:${busy[v.key]}%"></i></span>` : ''}</span>
+        ${Object.entries(groups).sort((a, b) => (b[1][0].family === pref) - (a[1][0].family === pref)).map(([l, vs]) => `<h5 class="vlang">${esc(l)} <small>${vs.length}</small></h5><div class="vgrid">${vs.map(v => `<div class="vcard"><button class="vplay" data-vsample="${esc(v.key)}" data-name="${esc(cap(v.name))}" aria-label="Hear ${esc(cap(v.name))}">${ico('play', 20)}</button><span class="grow"><b>${esc(cap(v.name))}</b><small>${esc(v.language)} · ${esc(v.country)}</small><span class="vtags"><span class="pill">${QL[v.quality] || v.quality}</span>${v.speakers.length > 1 ? `<span class="pill">${v.speakers.length} voices</span>` : ''}<span class="pill">${fmtMB(v.size)}</span></span>${busy[v.key] != null ? `<span class="bar" style="margin-top:8px"><i style="width:${busy[v.key]}%"></i></span>` : ''}</span>
           <span class="vact"><button class="btn sm" data-vget="${esc(v.key)}" ${busy[v.key] != null ? 'disabled' : ''}>${busy[v.key] != null ? Math.round(busy[v.key]) + '%' : ico('dl', 16) + 'Get'}</button></span></div>`).join('')}</div>`).join('') || '<p class="muted sm">No voices match.</p>'}` : '<p class="muted sm">Loading the list…</p>'}</div>` : ''}
       <p class="muted xs" style="margin-top:18px">${engine ? `Light engine installed. <button class="linkbtn" data-veng>Remove it</button>. ` : ''}${studio ? `Studio engine installed. <button class="linkbtn" data-vstudiorm>Remove it</button>. ` : ''}Light voices are from the Piper project and Studio voices from Kokoro; each has its own licence.</p>`;
   };
@@ -202,7 +202,8 @@ async function voicesPage(tab = 'mine', draft) {
       : `<label class="fld"><span>Server address</span><input type="url" data-vsrv placeholder="https://voices.example.com" autocomplete="off"></label><label class="fld"><span>Key (if it needs one)</span><input type="password" data-vsrvk placeholder="Optional" autocomplete="off"></label><button class="btn pri" data-vsrvgo>Connect</button>`}
       <p class="muted xs" style="margin-top:12px">It must be HTTPS. The key stays on this device.</p>`;
   };
-  const draw = () => { const st = body.closest('.body') ? body.closest('.body').scrollTop : 0; body.innerHTML = `<div class="vintro"><b>A voice is who reads.</b> Find voices, or create your own from one you have. <b>How</b> it's read (speed, pauses, dialogue, pronunciations) is in the Listen panel and Settings › Read aloud. ${forBook ? '<b>Use</b> sets the voice for this book.' : '<b>Use</b> sets the voice for every book without its own.'}</div>${tabs()}<div class="vpane">${tab === 'mine' ? mine() : tab === 'discover' ? discover() : tab === 'create' ? create() : server()}</div>`; if (body.closest('.body')) body.closest('.body').scrollTop = st; };
+  const draw = () => { const st = body.closest('.body') ? body.closest('.body').scrollTop : 0; const playingKey = preview && preview.btn && (preview.btn.dataset.vhear || preview.btn.dataset.vsample); body.innerHTML = `<div class="vintro"><b>A voice is who reads.</b> Find voices, or create your own from one you have. <b>How</b> it's read (speed, pauses, dialogue, pronunciations) is in the Listen panel and Settings › Read aloud. ${forBook ? '<b>Use</b> sets the voice for this book.' : '<b>Use</b> sets the voice for every book without its own.'}</div>${tabs()}<div class="vpane">${tab === 'mine' ? mine() : tab === 'discover' ? discover() : tab === 'create' ? create() : server()}</div>`; if (body.closest('.body')) body.closest('.body').scrollTop = st;
+    if (playingKey) { const nb = $(`[data-vhear="${CSS.escape(playingKey)}"],[data-vsample="${CSS.escape(playingKey)}"]`, body); if (nb) { preview.btn = nb; previewIcon(nb, true); } } };
   engine = await API.voices.engineReady(); studio = await API.voices.studioReady();
   draw();
   API.voices.catalog().then(c => { cat = c; if (tab === 'discover') draw(); }, e => { if (tab === 'discover') toast(String(e.message || e)); });
@@ -299,19 +300,39 @@ async function measureStudio() {
   try { const t = performance.now(); const a = await API.voices.studioSynth('af_heart', 'This is how fast studio voices are made on this device.'); S.prefs.studioSpeed = (a.pcm.length / a.rate) / ((performance.now() - t) / 1000); save('prefs'); } catch {}
 }
 // A Light voice's own sample from the Piper project, before downloading it.
+// Previews: one at a time. The play button turns into a stop button while its preview plays;
+// tapping it stops, and starting another preview stops the one playing.
+let preview = null; // {btn, stop}
+function previewIcon(b, playing) { if (!b || !b.isConnected) return; b.classList.toggle('playing', playing); b.innerHTML = b.matches('.btn') ? ico(playing ? 'stop' : 'play', 16) + (playing ? 'Stop' : 'Hear it') : ico(playing ? 'stop' : 'play', b.matches('.vplay') ? 20 : 18); b.setAttribute('aria-label', (playing ? 'Stop ' : 'Hear ') + (b.dataset.name || 'this voice')); }
+function stopPreview() { const p = preview; preview = null; if (p) { try { p.stop(); } catch {} previewIcon(p.btn, false); } }
+function startPreview(b, stop) { stopPreview(); preview = {btn: b, stop}; previewIcon(b, true); }
+function endPreview(b) { if (preview && preview.btn === b) { preview = null; previewIcon(b, false); } }
 async function lightSample(v, b) {
-  const dir = v.onnx.slice(0, v.onnx.lastIndexOf('/')); b.classList.add('busy');
-  try { const r = await fetch(`https://huggingface.co/rhasspy/piper-voices/resolve/main/${dir}/samples/speaker_0.mp3`, {referrerPolicy: 'no-referrer'}); if (!r.ok) throw 0; const a = new Audio(URL.createObjectURL(await r.blob())); await a.play(); } catch { toast("Couldn't play a sample of that voice"); }
-  b.classList.remove('busy');
+  if (preview && preview.btn === b) return stopPreview();
+  const a = new Audio(); let gone = false;
+  startPreview(b, () => { gone = true; a.pause(); });
+  const dir = v.onnx.slice(0, v.onnx.lastIndexOf('/'));
+  try {
+    const r = await fetch(`https://huggingface.co/rhasspy/piper-voices/resolve/main/${dir}/samples/speaker_0.mp3`, {referrerPolicy: 'no-referrer'}); if (!r.ok) throw 0;
+    const blob = await r.blob(); if (gone) return;
+    a.src = URL.createObjectURL(blob); a.onended = () => endPreview(b); await a.play();
+  } catch { if (!gone) { toast("Couldn't play a sample of that voice"); endPreview(b); } }
 }
 async function hearVoice(v, text, b) {
+  if (b && preview && preview.btn === b) return stopPreview();
   text = (text || '').trim() || 'It was a quiet night, and the lanterns were moving again.';
-  b && b.classList.add('busy');
+  if (R.tts && R.tts.on) readerClick(document.body, {tts: 'toggle'}); // a preview pauses reading aloud
+  let gone = false;
+  if (b) startPreview(b, () => { gone = true; API.voices.stop(); if ('speechSynthesis' in window) speechSynthesis.cancel(); });
   try {
-    if (typeof v === 'string' && !isBuiltin(v)) { const u = new SpeechSynthesisUtterance(text); const sv = ttsVoices().find(x => x.name === v); if (sv) u.voice = sv; speechSynthesis.cancel(); speechSynthesis.speak(u); }
-    else { const parts = await synthLine(v, text, {}); await API.voices.play(parts, audioOpts(v)); }
-  } catch (e) { toast(friendlyVoiceErr(e)); }
-  b && b.classList.remove('busy');
+    if (typeof v === 'string' && !isBuiltin(v)) {
+      const u = new SpeechSynthesisUtterance(text); const sv = ttsVoices().find(x => x.name === v); if (sv) u.voice = sv;
+      u.onend = u.onerror = () => endPreview(b); speechSynthesis.cancel(); speechSynthesis.speak(u);
+    } else {
+      const parts = await synthLine(v, text, {}); if (gone) return;
+      await API.voices.play(parts, audioOpts(v)); endPreview(b);
+    }
+  } catch (e) { if (!gone) { toast(friendlyVoiceErr(e)); endPreview(b); } }
 }
 function friendlyVoiceErr(e) { const m = String(e && e.message || e); return /engine-missing|voice-missing/.test(m) ? "That voice isn't on this device yet" : /Failed to fetch|NetworkError/.test(m) ? "Couldn't reach the voice server" : m; }
 

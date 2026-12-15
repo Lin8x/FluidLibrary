@@ -829,3 +829,5 @@ body.pipmode #app>*{visibility:hidden}
 #pipview{position:fixed;inset:0;z-index:9999;background:#14151a;color:#f3f1ec;padding:10px 14px;font:13px Inter,system-ui,sans-serif;overflow:hidden}
 #pipview b{display:block;opacity:.7;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #pipview p{font:20px/1.4 Literata,Georgia,serif;margin:6px 0 0}#pipview .pw{background:var(--acc);color:#fff;border-radius:4px;padding:0 2px}#pipview .pd{opacity:.55}
+
+.vplay.playing{background:var(--acc);color:#fff}
