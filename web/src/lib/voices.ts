@@ -244,36 +244,228 @@ export async function synth(voiceKey: string, text: string, o: SpeakOpts = {}): 
 }
 
 let ctx: AudioContext | undefined;
-let current: { src: AudioBufferSourceNode; done: (ended: boolean) => void } | undefined;
-/** Play audio from synth(); resolves true when it finished, false when stopped. */
-export function play(a: { pcm: Float32Array; rate: number }, o: { pitch?: number; volume?: number; bass?: number; treble?: number; onTime?: (frac: number) => void } = {}): Promise<boolean> {
-  stop();
+let current: { srcs: AudioBufferSourceNode[]; done: (ended: boolean) => void } | undefined;
+let roomIR: AudioBuffer | undefined;
+export interface Part { pcm: Float32Array; rate: number; pitch?: number }
+export interface PlayOpts { volume?: number; bass?: number; treble?: number; master?: boolean; room?: number; onTime?: (frac: number) => void }
+/** Turn audio file bytes (from a voice server) into samples. */
+export async function decode(bytes: ArrayBuffer): Promise<Part> {
   ctx ??= new AudioContext();
-  void ctx.resume();
-  const buf = ctx.createBuffer(1, a.pcm.length, a.rate);
-  buf.copyToChannel(a.pcm as Float32Array<ArrayBuffer>, 0);
-  const src = ctx.createBufferSource();
-  src.buffer = buf;
-  src.playbackRate.value = o.pitch || 1;
-  const gain = ctx.createGain();
-  gain.gain.value = o.volume ?? 1;
-  // warmth and clarity: a gentle low shelf and high shelf, in decibels
-  const low = ctx.createBiquadFilter(), high = ctx.createBiquadFilter();
+  const b = await ctx.decodeAudioData(bytes);
+  return { pcm: b.getChannelData(0).slice(), rate: b.sampleRate };
+}
+// A soft, short room: decaying noise, the way small studios add "room tone" to a dry voice.
+function room(c: AudioContext): AudioBuffer {
+  if (roomIR) return roomIR;
+  const len = Math.floor(c.sampleRate * 0.45), b = c.createBuffer(2, len, c.sampleRate);
+  for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3) * 0.5; }
+  return (roomIR = b);
+}
+/** Play the parts of a sentence one after another; resolves true when it finished, false when stopped. */
+export function play(parts: Part | Part[], o: PlayOpts & { pitch?: number } = {}): Promise<boolean> {
+  stop();
+  const list = Array.isArray(parts) ? parts : [Object.assign({}, parts, { pitch: o.pitch ?? parts.pitch })];
+  ctx ??= new AudioContext();
+  const c = ctx;
+  void c.resume();
+  // The chain: warmth and clarity shelves, then (studio sound) a rumble filter, a de-esser, a little
+  // presence and a gentle compressor, the loudness evened out, and a touch of room.
+  const out = c.createGain();
+  out.gain.value = o.volume ?? 1;
+  let head: AudioNode = out;
+  const low = c.createBiquadFilter(), high = c.createBiquadFilter();
   low.type = "lowshelf"; low.frequency.value = 220; low.gain.value = o.bass || 0;
   high.type = "highshelf"; high.frequency.value = 3200; high.gain.value = o.treble || 0;
-  src.connect(low).connect(high).connect(gain).connect(ctx.destination);
-  const dur = buf.duration / (o.pitch || 1), t0 = ctx.currentTime;
+  low.connect(high).connect(out);
+  head = low;
+  if (o.master) {
+    const hp = c.createBiquadFilter(), ess = c.createBiquadFilter(), pres = c.createBiquadFilter(), comp = c.createDynamicsCompressor();
+    hp.type = "highpass"; hp.frequency.value = 80;
+    ess.type = "peaking"; ess.frequency.value = 6500; ess.Q.value = 2; ess.gain.value = -4;
+    pres.type = "peaking"; pres.frequency.value = 3000; pres.Q.value = 1; pres.gain.value = 2;
+    comp.threshold.value = -22; comp.ratio.value = 3; comp.attack.value = 0.005; comp.release.value = 0.15; comp.knee.value = 8;
+    hp.connect(ess).connect(pres).connect(comp).connect(low);
+    head = hp;
+  }
+  out.connect(c.destination);
+  if (o.room) {
+    const conv = c.createConvolver(), wet = c.createGain();
+    conv.buffer = room(c); wet.gain.value = o.room * 0.35;
+    out.connect(conv).connect(wet).connect(c.destination);
+  }
+  // even loudness: bring each part to about -20 dBFS RMS (the ACX audiobook range is -23 to -18)
+  const level = (p: Float32Array) => { let s = 0; for (let i = 0; i < p.length; i += 4) s += p[i] * p[i]; const rms = Math.sqrt(s / Math.max(1, p.length / 4)); return rms > 1e-4 ? Math.min(4, 0.1 / rms) : 1; };
+  let t = c.currentTime + 0.03;
+  const t0 = t, srcs: AudioBufferSourceNode[] = [];
+  for (const p of list) {
+    const buf = c.createBuffer(1, p.pcm.length, p.rate);
+    buf.copyToChannel(p.pcm as Float32Array<ArrayBuffer>, 0);
+    const src = c.createBufferSource(), g = c.createGain();
+    src.buffer = buf; src.playbackRate.value = p.pitch || 1;
+    g.gain.value = o.master ? level(p.pcm) : 1;
+    src.connect(g).connect(head);
+    src.start(t);
+    t += buf.duration / (p.pitch || 1) + 0.04;
+    srcs.push(src);
+  }
+  const dur = t - t0;
   return new Promise((res) => {
     let timer: ReturnType<typeof setInterval> | undefined;
-    const done = (ended: boolean) => { clearInterval(timer); if (current?.src === src) current = undefined; res(ended); };
-    current = { src, done };
-    src.onended = () => done(true);
-    if (o.onTime) timer = setInterval(() => o.onTime!(Math.min(1, (ctx!.currentTime - t0) / dur)), 80);
-    src.start();
+    const done = (ended: boolean) => { clearInterval(timer); if (current?.srcs === srcs) current = undefined; setTimeout(() => out.disconnect(), 600); res(ended); };
+    current = { srcs, done };
+    srcs[srcs.length - 1].onended = () => done(true);
+    if (o.onTime) timer = setInterval(() => o.onTime!(Math.max(0, Math.min(1, (c.currentTime - t0) / dur))), 80);
   });
 }
 export function stop(): void {
   const c = current;
   current = undefined;
-  if (c) { c.src.onended = null; try { c.src.stop(); } catch { /* not started */ } c.done(false); }
+  if (c) { c.srcs.forEach((s) => { s.onended = null; try { s.stop(); } catch { /* not started */ } }); c.done(false); }
+}
+
+// ---------- Studio voices (Kokoro) ----------
+// Kokoro-82M (Apache-2.0) is the most natural voice model that runs well on a device. kokoro-js
+// (Apache-2.0; it includes transformers.js and a phonemizer built from espeak-ng) is downloaded at
+// a pinned version, checked against its SHA-256, and run in a module Worker. The model (~92 MB,
+// 8-bit) and the voices (half a megabyte each) come from Hugging Face and are kept in the browser
+// cache, so they work offline after the first time.
+const KOKORO = { url: CDN + "kokoro-js@1.2.1/dist/kokoro.web.js", sha: "6067712fe4c43cdb36c762f860a5ab8d96ea1d9c8882466438eb9f3d0d20be8f" };
+// ONNX Runtime's WebAssembly for transformers.js 3.5.1 (its JavaScript glue is already inside kokoro.web.js)
+const KWASM = { url: CDN + "@huggingface/transformers@3.5.1/dist/ort-wasm-simd-threaded.jsep.wasm", sha: "c46655e8a94afc45338d4cb2b840475f88e5012d524509916e505079c00bfa39" };
+export const STUDIO_BYTES = 116_000_000;
+export interface StudioVoice { key: string; name: string; language: string; gender: string; grade: string; traits: string }
+const KWORKER = `
+let tts = null;
+const custom = new Map(); // custom voice name -> language letter
+const origValidate = Ef.prototype._validate_voice;
+Ef.prototype._validate_voice = function (v) { return custom.has(v) ? custom.get(v) : origValidate.call(this, v); };
+self.onmessage = async (e) => {
+  const m = e.data;
+  try {
+    if (m.type === 'init') {
+      // point ONNX Runtime at the checked WebAssembly file only, so it uses the glue code bundled in
+      // this worker instead of importing a script from the internet
+      Mf.wasmPaths = { wasm: m.wasm };
+      if (!tts) tts = await Ef.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', { dtype: 'q8', device: 'wasm',
+        progress_callback: (p) => { if (p.status === 'progress' && p.file && p.file.endsWith('.onnx')) self.postMessage({ id: m.id, progress: p.progress }); } });
+      self.postMessage({ id: m.id, ok: true, voices: Object.entries(vf).map(([key, v]) => ({ key, name: v.name, language: v.language, gender: v.gender, grade: v.overallGrade, traits: v.traits || '' })) });
+      return;
+    }
+    if (m.type === 'blend') {
+      // a custom voice: the weighted average of up to three voices' style vectors
+      let out = null, total = 0;
+      for (const [k, w] of m.mix) { const d = await yf(k); if (!out) out = new Float32Array(d.length); for (let i = 0; i < d.length; i++) out[i] += d[i] * w; total += w; }
+      for (let i = 0; i < out.length; i++) out[i] /= total || 1;
+      Bf.set(m.name, out); custom.set(m.name, m.mix[0][0][0]);
+      self.postMessage({ id: m.id, ok: true }); return;
+    }
+    if (m.type === 'prefetch') { await yf(m.voice); self.postMessage({ id: m.id, ok: true }); return; }
+    if (m.type === 'synth') {
+      const a = await tts.generate(m.text, { voice: m.voice, speed: m.speed || 1 });
+      const pcm = a.audio; self.postMessage({ id: m.id, ok: true, pcm, rate: a.sampling_rate }, [pcm.buffer]);
+    }
+  } catch (err) { self.postMessage({ id: m.id, ok: false, error: String(err && err.message || err) }); }
+};`;
+// Kokoro runs single-threaded in a WebView (no SharedArrayBuffer), slower than real time on most
+// devices, so a small pool of workers makes the next sentences in parallel while one plays.
+const POOL = Math.max(1, Math.min(3, /Android|iPhone|iPad/i.test(navigator.userAgent) ? 2 : Math.floor((navigator.hardwareConcurrency || 4) / 3)));
+interface KW { w: Worker; busy: number; ready: Promise<StudioVoice[]> }
+let pool: KW[] = [];
+let kseq = 0;
+const kwait = new Map<number, { res: (m: any) => void; prog?: (p: number) => void }>();
+function kcall(k: KW, msg: any, prog?: (p: number) => void): Promise<any> {
+  k.busy++;
+  return new Promise<any>((res, rej) => {
+    const id = ++kseq;
+    kwait.set(id, { res: (m) => (m.ok ? res(m) : rej(new Error(m.error))), prog });
+    k.w.postMessage({ ...msg, id });
+  }).finally(() => k.busy--);
+}
+export async function studioReady(): Promise<boolean> {
+  return (await get<string>("studio:ok")) === "1";
+}
+/** Download the Studio engine and model (once). */
+export async function installStudio(onProgress?: (pct: number) => void): Promise<StudioVoice[]> {
+  if (!(await get("studio:js"))) {
+    const js = await download(KOKORO.url, (n) => onProgress?.(Math.min(3, (n / 2_135_146) * 3)));
+    if ((await sha256(js)) !== KOKORO.sha) throw new Error("The studio engine download didn't match its checksum, so it wasn't used. Try again.");
+    await put("studio:js", js);
+  }
+  if (!(await get("studio:wasm"))) {
+    const w = await download(KWASM.url, (n) => onProgress?.(3 + Math.min(17, (n / 21_596_019) * 17)));
+    if ((await sha256(w)) !== KWASM.sha) throw new Error("The studio engine download didn't match its checksum, so it wasn't used. Try again.");
+    await put("studio:wasm", w);
+  }
+  const voices = await startOne((p) => onProgress?.(20 + p * 0.79));
+  await put("studio:ok", "1");
+  onProgress?.(100);
+  return voices;
+}
+let srcP: Promise<{ src: string; wasm: string }> | undefined;
+function workerSource() {
+  srcP ??= (async () => {
+    const js = await get("studio:js"), wasm = await get("studio:wasm");
+    if (!js || !wasm) throw new Error("engine-missing");
+    // kokoro.web.js is an ES module: drop its export line so this worker's own code can use its names
+    const code = (await js.text()).replace(/export\{[^}]*\};?\s*$/, "") + "\n" + KWORKER;
+    return { src: URL.createObjectURL(new Blob([code], { type: "text/javascript" })), wasm: URL.createObjectURL(new Blob([wasm], { type: "application/wasm" })) };
+  })().catch((e) => { srcP = undefined; throw e; });
+  return srcP;
+}
+function startOne(onProgress?: (pct: number) => void): Promise<StudioVoice[]> {
+  const k = { w: undefined as unknown as Worker, busy: 0, ready: undefined as unknown as Promise<StudioVoice[]> };
+  k.ready = (async () => {
+    const { src, wasm } = await workerSource();
+    k.w = new Worker(src, { type: "module" });
+    k.w.onmessage = (e) => { const w = kwait.get(e.data.id); if (!w) return; if (e.data.progress != null) return w.prog?.(e.data.progress); kwait.delete(e.data.id); w.res(e.data); };
+    const r = await kcall(k, { type: "init", wasm }, onProgress);
+    for (const [name, mix] of blends) await kcall(k, { type: "blend", name, mix });
+    return r.voices as StudioVoice[];
+  })();
+  k.ready.catch(() => { pool = pool.filter((x) => x !== k); k.w?.terminate(); });
+  pool.push(k as KW);
+  return k.ready;
+}
+async function studioPool(): Promise<KW[]> {
+  if (!pool.length) startOne();
+  await pool[0].ready;
+  while (pool.length < POOL) startOne(); // the rest warm up in the background
+  return pool;
+}
+export async function studioVoices(): Promise<StudioVoice[]> {
+  return (await studioPool())[0].ready;
+}
+export async function removeStudio(): Promise<void> {
+  pool.forEach((k) => k.w?.terminate()); pool = []; srcP = undefined; blends.clear(); blendDone.clear();
+  await put("studio:js", undefined); await put("studio:wasm", undefined); await put("studio:ok", undefined);
+  try { await caches.delete("transformers-cache"); await caches.delete("kokoro-voices"); } catch { /* no cache storage */ }
+}
+const blends = new Map<string, [string, number][]>();
+const blendDone = new Map<string, Promise<void>>();
+/** The least busy worker that has finished starting. */
+async function freeWorker(): Promise<KW> {
+  const p = await studioPool();
+  const ready = await Promise.all(p.map((k) => Promise.race([k.ready.then(() => true), new Promise((r) => setTimeout(() => r(false), 0))])));
+  const ok = p.filter((_, i) => ready[i]);
+  const k = ok.sort((a, b) => a.busy - b.busy)[0] || p[0];
+  k.busy++; // reserved now, so requests made at the same moment spread over the workers
+  return k;
+}
+/** A Studio voice, or a blend of up to three ("mix" of [voice, weight]); returns the name to speak with. */
+async function studioVoice(voice: string, mix?: [string, number][]): Promise<string> {
+  if (!mix || mix.length < 2) return mix && mix.length === 1 ? mix[0][0] : voice;
+  const name = "mix_" + mix.map(([k, w]) => k + w).join("_");
+  if (!blendDone.has(name)) {
+    blends.set(name, mix);
+    // every worker learns the blend before anything is spoken with it (sentences are made in parallel)
+    blendDone.set(name, studioPool().then((p) => Promise.all(p.map((k) => k.ready.then(() => kcall(k, { type: "blend", name, mix }), () => {})))).then(() => undefined));
+  }
+  await blendDone.get(name);
+  return name;
+}
+export async function studioSynth(voice: string, text: string, o: SpeakOpts & { mix?: [string, number][] } = {}): Promise<{ pcm: Float32Array; rate: number }> {
+  const v = await studioVoice(voice, o.mix);
+  const k = await freeWorker();
+  const r = await kcall(k, { type: "synth", voice: v, text, speed: (o.speed || 1) / (o.pitch || 1) }).finally(() => k.busy--);
+  return { pcm: r.pcm, rate: r.rate };
 }

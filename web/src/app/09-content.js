@@ -412,7 +412,7 @@ function ntLoad() {
   return API.invoke('plugin:flnative|tts_voices').then(r => { Object.assign(NV, {loaded: true, ready: !!r.ready, engine: r.engine || '', list: r.voices || []}); }, () => { Object.assign(NV, {loaded: true, ready: false}); })
     .then(() => { if (R.el && R.panel && R.ptab === 'listen') refreshPanel(); if (!R.el && S.view === 'settings') render(true); });
 }
-const ttsOK = () => isPiper(ttsVoiceSel()) || (NTTS ? !NV.loaded || NV.ready : 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined');
+const ttsOK = () => isBuiltin(ttsVoiceSel()) || (NTTS ? !NV.loaded || NV.ready : 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined');
 function ttsVoices() { return NTTS ? NV.list : ttsOK() ? speechSynthesis.getVoices() : []; }
 /* Android voice ids look like "en-us-x-iol-local", so they're shown as "English (United States) 2". */
 function voiceLabel(v) {
@@ -421,19 +421,8 @@ function voiceLabel(v) {
   return v.label + (same.length > 1 ? ' ' + (same.indexOf(v) + 1) : '');
 }
 // While a book is open, speed and voice are that book's (kept with its other reading settings).
-const ttsRate = () => ttsOpt('ttsSpeed');
-const ttsVoiceSel = () => R.el && S.r.voice != null ? S.r.voice : S.prefs.voice;
-function voiceName(n) { if (isPiper(n)) return piperLabel(n); const v = ttsVoices().find(x => x.name === n); return v ? voiceLabel(v).split(' (')[0] : n; }
-function voiceOpts(sel = ttsVoiceSel()) {
-  const mine = Object.keys(S.prefs.pv || {});
-  const sys = ttsVoices().map(v => `<option value="${esc(v.name)}" ${sel === v.name ? 'selected' : ''}>${esc(voiceLabel(v))}${v.localService ? '' : ' · online'}</option>`).join('');
-  const nat = mine.flatMap(k => { const m = S.prefs.pv[k], spk = m.speakers || []; return (spk.length > 1 ? spk.map((s, i) => 'piper:' + k + '#' + i) : ['piper:' + k]); })
-    .map(v => `<option value="${esc(v)}" ${sel === v ? 'selected' : ''}>${esc(piperLabel(v))}</option>`).join('');
-  // a built-in voice that was removed still shows, so the select doesn't silently change
-  const gone = isPiper(sel) && !mine.includes(piperKey(sel)) ? `<option value="${esc(sel)}" selected>${esc(piperLabel(sel))} (not downloaded)</option>` : '';
-  return (nat || gone ? `<optgroup label="Built-in natural voices">${nat}${gone}</optgroup>` : '') + (sys ? `<optgroup label="This device's voices">${sys}</optgroup>` : '');
-}
-function curVoiceName() { const s = ttsVoiceSel(); if (isPiper(s)) return piperLabel(s).split(' · ')[0]; const v = ttsVoices().find(x => x.name === s); return v ? voiceLabel(v).split(' (')[0] : 'Default voice'; }
+function ttsRate() { return ttsOpt('ttsSpeed'); }
+function ttsVoiceSel() { return R.el && S.r.voice != null ? S.r.voice : S.prefs.voice; }
 function ttsGet() {
   if (!NTTS) return toast(S.plat === 'desktop' ? 'On Linux, install speech-dispatcher with espeak-ng or piper; on Windows, Settings › Time & language › Speech' : 'Add voices in your system settings');
   API.invoke('plugin:flnative|tts_get_voices').then(() => { NV.back = true; }, e => toast(String(e)));
@@ -445,141 +434,6 @@ function ttsFail(e) {
   if (/offline/.test(e)) return toast('That voice needs the internet. Pick an offline voice in Listen.');
   toast('Reading aloud stopped: ' + e);
 }
-/* ---- built-in natural voices (Piper, see lib/voices.ts) ---- */
-const isPiper = v => /^piper:/.test(v || '');
-const piperKey = v => String(v).slice(6).split('#')[0];
-const piperSpk = v => +(String(v).split('#')[1] || 0);
-const cap = s => s.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-function piperLabel(v) {
-  const k = piperKey(v), m = (S.prefs.pv || {})[k], [lang, name, q] = k.split('-');
-  const base = m ? `${cap(m.name)} · ${m.language} (${m.country})` : `${cap(name || k)} · ${lang}`;
-  const spk = m && m.speakers && m.speakers.length > 1 ? ` · voice ${piperSpk(v) + 1} of ${m.speakers.length}` : '';
-  return base + spk + (q === 'high' ? ' · HD' : '');
-}
-// Read-aloud settings: the open book's own when it has one, else everyone's defaults.
-const TTS_DEF = {ttsSpeed: 1, ttsPitch: 1, ttsVol: 1, ttsExpr: .667, ttsVar: .8, ttsGap: 0, ttsParaGap: .4, ttsBass: 0, ttsTreble: 0};
-const ttsOpt = k => (R.el && S.r[k] != null ? S.r[k] : S.prefs[k] != null ? S.prefs[k] : TTS_DEF[k]);
-const PCACHE = new Map();
-function piperOpts() { return {speed: ttsOpt('ttsSpeed'), pitch: ttsOpt('ttsPitch'), expression: ttsOpt('ttsExpr'), variation: ttsOpt('ttsVar'), speaker: piperSpk(ttsVoiceSel())}; }
-function piperAudio(text) {
-  const v = ttsVoiceSel(), o = piperOpts(), key = v + '|' + JSON.stringify(o) + '|' + text;
-  if (!PCACHE.has(key)) { PCACHE.set(key, API.voices.synth(piperKey(v), text, o)); while (PCACHE.size > 4) PCACHE.delete(PCACHE.keys().next().value); }
-  return PCACHE.get(key);
-}
-// Seconds to wait after sentence i: the sentence pause, plus the paragraph pause when the next sentence starts a new paragraph.
-function ttsPause(i) {
-  const a = sentSpans(i).pop(), b = sentSpans(i + 1)[0];
-  const blk = el => el && el.closest('p,li,h1,h2,h3,h4,h5,h6,blockquote,div');
-  return ttsOpt('ttsGap') + (a && b && blk(a) !== blk(b) ? ttsOpt('ttsParaGap') : 0);
-}
-function sentenceText(i) { return sentSpans(i).flatMap(s => $$('.w', s)).map(w => w.textContent).join(' '); }
-function piperFail(e) {
-  const m = String(e && e.message || e), t = R.tts; if (t) t.on = false; updateTTSUI();
-  if (/engine-missing|voice-missing/.test(m)) return toast("That voice isn't on this device yet", 'Voices', voicesSheet);
-  toast('Reading aloud stopped: ' + m);
-}
-function piperSpeak(t, text, ws, starts) {
-  const gen = t.gen = (t.gen || 0) + 1;
-  t.w = 0; showTTSPos(false); touchSess();
-  const next = sentenceText(t.s + 1);
-  piperAudio(text).then(a => {
-    if (gen !== t.gen || !t.on) return;
-    if (next) piperAudio(next).catch(() => {}); // made while this one plays, so there's no gap
-    return API.voices.play(a, {pitch: ttsOpt('ttsPitch'), volume: ttsOpt('ttsVol'), bass: ttsOpt('ttsBass'), treble: ttsOpt('ttsTreble'), onTime: f => {
-      // follow along word by word, by where we are in the sentence's letters
-      if (gen !== t.gen) return; const c = f * text.length; let i = starts.findIndex((s, j) => c >= s && (j === starts.length - 1 || c < starts[j + 1])); if (i < 0) i = 0;
-      if (i !== t.w) { t.w = i; $$('.speakw', R.el).forEach(x => x.classList.remove('speakw')); if (ws[i]) { ws[i].classList.add('speakw'); if (S.r.layout !== 'scroll' && R.W) { const pg = Math.floor(ws[i].offsetLeft / step()); if (pg > R.page) turn(1); } } }
-    }}).then(ended => { if (!ended || gen !== t.gen || !t.on) return; t.s++; t.w = 0; setTimeout(() => { if (gen === t.gen && t.on) { ttsSpeak(); savePos(); } }, ttsPause(t.s - 1) * 1000); });
-  }).catch(e => { if (gen === t.gen) piperFail(e); });
-}
-
-// The read-aloud controls, for the open book (Listen panel) or for every book (Settings).
-function ttsControls(book) {
-  const v = k => book ? ttsOpt(k) : (S.prefs[k] != null ? S.prefs[k] : TTS_DEF[k]);
-  const sl = (k, label, min, max, st, fmt, sub) => `<label class="tslider"><span>${label}${sub ? `<small>${sub}</small>` : ''}</span><input type="range" min="${min}" max="${max}" step="${st}" value="${v(k)}" data-tset="${k}"><output>${fmt(v(k))}</output></label>`;
-  const nat = isPiper(book ? ttsVoiceSel() : S.prefs.voice);
-  return `<div class="tsel"><select data-voice aria-label="Voice"><option value="">System default</option>${voiceOpts(book ? ttsVoiceSel() : S.prefs.voice)}</select><button class="btn sm" data-act="voices">${ico('dl', 16)}Voices</button></div>
-    ${sl('ttsSpeed', 'Speed', .5, 3, .05, x => (+x).toFixed(2).replace(/0$/, '') + '×')}
-    ${sl('ttsPitch', 'Pitch', .7, 1.4, .02, x => (x >= 1 ? '+' : '') + Math.round((x - 1) * 100) + '%')}
-    ${sl('ttsVol', 'Volume', .1, 1, .05, x => Math.round(x * 100) + '%')}
-    ${sl('ttsGap', 'Pause between sentences', 0, 1.5, .1, x => (+x).toFixed(1) + ' s')}
-    ${sl('ttsParaGap', 'Extra pause at a new paragraph', 0, 2, .1, x => (+x).toFixed(1) + ' s')}
-    ${nat ? sl('ttsExpr', 'Expression', .2, 1.2, .02, x => Math.round(x * 100) + '%', 'Flatter or livelier') + sl('ttsVar', 'Rhythm', .2, 1.4, .02, x => Math.round(x * 100) + '%', 'Steady or more varied timing')
-      + sl('ttsBass', 'Warmth', -8, 8, 1, x => (x > 0 ? '+' : '') + x + ' dB', 'Less or more bass') + sl('ttsTreble', 'Clarity', -8, 8, 1, x => (x > 0 ? '+' : '') + x + ' dB', 'Softer or crisper') : '<p class="muted xs">Natural voices also have expression, rhythm, warmth and clarity.</p>'}
-    <button class="btn sm ghost" data-act="ttsreset">Reset voice settings</button>`;
-}
-
-// ---- the voices list: download, preview, use, remove ----
-function fmtMB(n) { return Math.round(n / 1048576) + ' MB'; }
-async function voicesSheet() {
-  const ov = sheet('Voices', '<div id="vbody"><p class="muted sm">Loading the list of voices…</p></div>', {page: true});
-  const body = $('#vbody', ov); let cat = [], q = '', lang = '', qual = '', busy = {};
-  const forBook = !!R.el;
-  const QL = {high: 'HD', medium: 'Natural', low: 'Light', x_low: 'Extra light'};
-  // the book's language (or the device's) comes first in the list
-  const pref = String((R.b && R.b.lang) || navigator.language || 'en').slice(0, 2).toLowerCase();
-  const draw = async () => {
-    const mine = await API.voices.installed(), eng = await API.voices.engineReady();
-    const sel = forBook ? ttsVoiceSel() : S.prefs.voice;
-    const card = (v, have) => {
-      const using = isPiper(sel) && piperKey(sel) === v.key;
-      return `<div class="vcard ${using ? 'on' : ''}"><button class="vplay" data-vprev="${esc(v.key)}" aria-label="Hear ${esc(cap(v.name))}">${ico('play', 20)}</button>
-        <span class="grow"><b>${esc(cap(v.name))}${using ? ' <span class="pill acc">In use</span>' : ''}</b><small>${esc(v.language)} · ${esc(v.country)}</small>
-        <span class="vtags"><span class="pill">${QL[v.quality] || v.quality}</span>${v.speakers.length > 1 ? `<span class="pill">${v.speakers.length} voices</span>` : ''}<span class="pill">${fmtMB(v.size)}</span></span>
-        ${busy[v.key] != null ? `<span class="bar" style="margin-top:8px"><i style="width:${busy[v.key]}%"></i></span>` : ''}</span>
-        <span class="vact">${have ? `${using ? '' : `<button class="btn sm pri" data-vuse="${esc(v.key)}">Use</button>`}<button class="ib" data-vdel="${esc(v.key)}" aria-label="Remove ${esc(cap(v.name))}">${ico('trash', 18)}</button>`
-          : `<button class="btn sm" data-vget="${esc(v.key)}" ${busy[v.key] != null ? 'disabled' : ''}>${busy[v.key] != null ? Math.round(busy[v.key]) + '%' : ico('dl', 16) + 'Get'}</button>`}</span></div>`;
-    };
-    const ql = q.toLowerCase();
-    const match = v => (!ql || (v.language + ' ' + v.country + ' ' + v.name + ' ' + v.lang).toLowerCase().includes(ql)) && (!lang || v.language === lang) && (!qual || v.quality === qual);
-    const have = cat.filter(v => mine.includes(v.key)), more = cat.filter(v => !mine.includes(v.key) && match(v));
-    const groups = {}; more.forEach(v => (groups[v.language] = groups[v.language] || []).push(v));
-    const langs = [...new Set(cat.map(v => v.language))];
-    const used = mine.reduce((n, k) => n + ((cat.find(v => v.key === k) || {}).size || 0), 0) + (eng ? API.voices.ENGINE_BYTES : 0);
-    body.innerHTML = `<div class="vhero"><div class="vhicon">${ico('head', 28)}</div><div><h3>Natural voices</h3><p class="sm muted">They run on this device, offline, on every platform, and sound like a person reading. Each voice downloads once (most are 20 to 75 MB); the first one also gets the speech engine (${fmtMB(API.voices.ENGINE_BYTES)}, once). ${forBook ? '<b>Use</b> sets the voice for <b>this book</b>.' : '<b>Use</b> sets the voice for every book that doesn\'t have its own.'}</p></div></div>
-      <h4 class="vh">On this device ${have.length ? `<small>${fmtMB(used)} used</small>` : ''}</h4>
-      ${have.length ? `<div class="vgrid">${have.map(v => card(v, true)).join('')}</div>` : '<p class="muted sm">No voices yet. Pick one below: try a few, they\'re easy to remove.</p>'}
-      <h4 class="vh">Get more voices <small>${cat.length} in ${langs.length} languages</small></h4>
-      <div class="vfilters"><input type="search" placeholder="Search by language, country or name" data-vq value="${esc(q)}">
-        <select data-vlang aria-label="Language"><option value="">All languages</option>${langs.map(l => `<option ${l === lang ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
-        <select data-vqual aria-label="Quality"><option value="">Any quality</option>${Object.entries(QL).map(([k, l]) => `<option value="${k}" ${k === qual ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-      ${Object.entries(groups).sort((a, b) => (b[1][0].family === pref) - (a[1][0].family === pref)).map(([l, vs]) => `<h5 class="vlang">${esc(l)} <small>${vs.length}</small></h5><div class="vgrid">${vs.map(v => card(v, false)).join('')}</div>`).join('') || '<p class="muted sm">No voices match.</p>'}
-      <p class="muted xs" style="margin-top:18px">HD voices sound best and are the largest; Light voices are smaller and quicker on older phones. ${eng ? `Speech engine installed. <button class="linkbtn" data-veng>Remove it</button>.` : ''} Voices are from the Piper project; each has its own licence, listed on its page at huggingface.co/rhasspy/piper-voices.</p>`;
-  };
-  try { cat = await API.voices.catalog(); } catch (e) { body.innerHTML = `<p class="muted sm">${esc(String(e.message || e))}</p>`; return; }
-  await draw();
-  let qt; body.addEventListener('input', e => { if (e.target.matches('[data-vq]')) { q = e.target.value; clearTimeout(qt); qt = setTimeout(async () => { await draw(); const i = $('[data-vq]', body); i.focus(); i.setSelectionRange(q.length, q.length); }, 200); } });
-  body.addEventListener('change', e => { if (e.target.matches('[data-vlang]')) { lang = e.target.value; draw(); } if (e.target.matches('[data-vqual]')) { qual = e.target.value; draw(); } });
-  body.addEventListener('click', async e => {
-    const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-    if (d.vget) {
-      const v = cat.find(x => x.key === d.vget); busy[v.key] = 0; await draw();
-      const tick = p => { busy[v.key] = p; const btn = $(`[data-vget="${CSS.escape(v.key)}"]`, body); if (btn) { btn.textContent = Math.round(p) + '%'; const i = btn.closest('.vcard').querySelector('.bar i'); if (i) i.style.width = p + '%'; } };
-      try {
-        if (!(await API.voices.engineReady())) await API.voices.installEngine(p => tick(p * .3));
-        await API.voices.downloadVoice(v, p => tick(30 + p * .7));
-        S.prefs.pv = Object.assign({}, S.prefs.pv, {[v.key]: {name: v.name, language: v.language, country: v.country, quality: v.quality, speakers: v.speakers}}); save('prefs');
-        toast(`${cap(v.name)} is ready`, 'Use it', () => { useVoice('piper:' + v.key); draw(); });
-      } catch (err) { toast(String(err.message || err)); }
-      delete busy[v.key]; return draw();
-    }
-    if (d.vuse) { useVoice('piper:' + d.vuse); return draw(); }
-    if (d.vdel) { await API.voices.removeVoice(d.vdel); const pv = Object.assign({}, S.prefs.pv); delete pv[d.vdel]; S.prefs.pv = pv; save('prefs'); toast('Voice removed'); return draw(); }
-    if (d.veng) { await API.voices.removeEngine(); toast('Speech engine removed'); return draw(); }
-    if (d.vprev) {
-      // the Piper project's own sample of this voice (a few seconds of speech)
-      const v = cat.find(x => x.key === d.vprev), dir = v.onnx.slice(0, v.onnx.lastIndexOf('/'));
-      b.classList.add('busy');
-      try { const r = await fetch(`https://huggingface.co/rhasspy/piper-voices/resolve/main/${dir}/samples/speaker_0.mp3`, {referrerPolicy: 'no-referrer'}); if (!r.ok) throw 0; const a = new Audio(URL.createObjectURL(await r.blob())); await a.play(); } catch { toast("Couldn't play a sample of that voice"); }
-      b.classList.remove('busy');
-    }
-  });
-}
-function useVoice(v) {
-  if (R.el) { S.r.voice = v; save('r'); updateTTSUI(); refreshPanel(); } else { S.prefs.voice = v; save('prefs'); render(true); }
-  PCACHE.clear(); toast(R.el ? 'This book now reads in ' + piperLabel(v).split(' · ')[0] : 'Default voice changed');
-}
-
 if (NTTS) { ntLoad(); document.addEventListener('visibilitychange', () => { if (!document.hidden && NV.back) { NV.back = false; ntLoad(); } }); }
 function sentSpans(i) { return $$(`.s[data-s="${i}"]`, R.el); }
 function firstSentence() {
@@ -596,7 +450,8 @@ function stopTTS() {
   if (R.tts) { R.tts.on = false; R.tts.gen = (R.tts.gen || 0) + 1; }
   API.voices.stop();
   if (NTTS) API.invoke('plugin:flnative|tts_stop').catch(() => {}); else if ('speechSynthesis' in window) speechSynthesis.cancel();
-  if (R.el) $$('.speak,.speakw,.speakp', R.el).forEach(x => x.classList.remove('speak', 'speakw', 'speakp'));
+  if (R.el) { $$('.speak,.speakw,.speakp,.spoken', R.el).forEach(x => x.classList.remove('speak', 'speakw', 'speakp', 'spoken')); const bk = $('.rback', R.el); if (bk) bk.remove(); }
+  if ('mediaSession' in navigator) try { navigator.mediaSession.playbackState = 'paused'; } catch {}
 }
 function showTTSPos(jump) {
   const t = R.tts; if (!t || !R.el) return null;
@@ -605,9 +460,9 @@ function showTTSPos(jump) {
   $$('.speak,.speakw,.speakp', R.el).forEach(x => x.classList.remove('speak', 'speakw', 'speakp'));
   sp.forEach(s => { s.classList.add('speak'); if (!t.on) s.classList.add('speakp'); });
   const ws = sp.flatMap(s => $$('.w', s)), w = ws[t.w] || ws[0]; if (w && t.on) w.classList.add('speakw');
+  $$('.spoken', R.el).forEach(x => x.classList.remove('spoken'));
   const s = sp[0];
-  if (S.r.layout !== 'scroll' && R.W) { const pg = Math.floor((w || s).offsetLeft / step()); if (pg !== R.page) { if (jump || Math.abs(pg - R.page) > 1) { setPage(pg); drawInk(); } else turn(pg > R.page ? 1 : -1); } }
-  else if (S.r.layout === 'scroll') (w || s).scrollIntoView({block: 'center', behavior: jump || !animOn() ? 'auto' : 'smooth'});
+  followTo(w || s, jump);
   return s;
 }
 function ttsSpeak() {
@@ -621,7 +476,8 @@ function ttsSpeak() {
   }
   const ws = sp.flatMap(s => $$('.w', s)), words = ws.map(w => w.textContent);
   const text = words.join(' '); const starts = []; let k = 0; words.forEach(w => { starts.push(k); k += w.length + 1; });
-  if (isPiper(ttsVoiceSel())) return piperSpeak(t, text, ws, starts);
+  mediaUpdate(text);
+  if (isBuiltin(ttsVoiceSel())) return voiceSpeak(t, text, ws, starts);
   if (NTTS) {
     const gen = t.gen = (t.gen || 0) + 1;
     t.w = 0; showTTSPos(false); touchSess();
@@ -635,7 +491,7 @@ function ttsSpeak() {
   const v = ttsVoices().find(x => x.name === ttsVoiceSel()); if (v) u.voice = v;
   const gen = t.gen = (t.gen || 0) + 1;
   t.w = 0; showTTSPos(false); touchSess();
-  u.onboundary = e => { if (gen !== t.gen || e.name === 'sentence') return; let i = starts.findIndex((s, j) => e.charIndex >= s && (j === starts.length - 1 || e.charIndex < starts[j + 1])); if (i < 0) i = 0; t.w = i; $$('.speakw', R.el).forEach(x => x.classList.remove('speakw')); if (ws[i]) { ws[i].classList.add('speakw'); if (S.r.layout !== 'scroll' && R.W) { const pg = Math.floor(ws[i].offsetLeft / step()); if (pg > R.page) turn(1); } } };
+  u.onboundary = e => { if (gen !== t.gen || e.name === 'sentence') return; let i = starts.findIndex((s, j) => e.charIndex >= s && (j === starts.length - 1 || e.charIndex < starts[j + 1])); if (i < 0) i = 0; t.w = i; markWord(ws, i); };
   u.onend = () => { if (gen !== t.gen || !t.on) return; t.s++; t.w = 0; setTimeout(() => { if (gen === t.gen && t.on) { ttsSpeak(); savePos(); } }, ttsPause(t.s - 1) * 1000); };
   u.onerror = e => { if (gen !== t.gen || e.error === 'interrupted' || e.error === 'canceled') return; t.on = false; updateTTSUI(); toast('Reading aloud stopped: ' + e.error); };
   speechSynthesis.cancel(); speechSynthesis.speak(u);

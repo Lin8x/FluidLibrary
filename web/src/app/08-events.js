@@ -170,6 +170,28 @@ document.addEventListener('click', e => {
   if (d.copy || d.copytext) { const txt = d.copytext || $('#' + d.copy).textContent; (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copied'), () => toast('Copying is blocked in this preview; select the text instead')); return; }
   if (d.pal) return;
   if (d.ttsget !== undefined) return ttsGet();
+  // read-aloud controls (11-voices.js)
+  const inBook = !!(R.el && t.closest('.reader'));
+  const ttsRefresh = () => inBook ? refreshPanel() : render(true);
+  if (d.lspeed) { setTts('ttsSpeed', +d.lspeed, !!d.book); if (inBook) updateTTSUI(); return ttsRefresh(); }
+  if (d.tpause) { setTts('ttsPause', d.tpause, !!d.book); return ttsRefresh(); }
+  if (d.tfollow) { S.prefs.ttsFollow = d.tfollow; save('prefs'); if (R.el) R.el.className = readerClasses(); return ttsRefresh(); }
+  if (d.rback !== undefined) { t.parentNode.removeChild(t); const s0 = sentSpans(R.tts ? R.tts.s : 0), w0 = s0.flatMap(x => $$('.w', x))[R.tts ? R.tts.w : 0]; if (w0 || s0[0]) followTo(w0 || s0[0], true); return; }
+  if (d.ownv) { delete S.bookR[d.ownv]; save('bookR'); toast('That book now reads with your defaults'); return render(true); }
+  if (d.sayscope) { R.sayScope = d.sayscope; return ttsRefresh(); }
+  if (d.saysug) { const i = $('[data-say1]', t.closest('.laccb') || document); if (i) { i.value = d.saysug; $('[data-say2]', t.closest('.laccb') || document).focus(); } return; }
+  if (d.sayhear) return hearVoice(ttsVoiceSel(), d.sayhear, t);
+  if (d.sayadd !== undefined) {
+    const box = t.closest('.laccb') || document, w = $('[data-say1]', box).value.trim(), x = $('[data-say2]', box).value.trim();
+    if (!w || !x) return toast('Type the word, and how to say it');
+    const book = !!d.book && (R.sayScope || 'book') === 'book', list = (book ? S.r.ttsSays : S.prefs.ttsSays) || [];
+    const next = list.filter(([a]) => a.toLowerCase() !== w.toLowerCase()).concat([[w, x]]);
+    if (book) { S.r.ttsSays = next; save('r'); } else { S.prefs.ttsSays = next; save('prefs'); }
+    PCACHE.clear(); toast(`“${w}” will be said “${x}”`); return ttsRefresh();
+  }
+  if (d.saydel) { const [sc, ...rest] = d.saydel.split(':'), w = rest.join(':'); if (sc === 'book') { S.r.ttsSays = (S.r.ttsSays || []).filter(([a]) => a !== w); if (!S.r.ttsSays.length) delete S.r.ttsSays; save('r'); } else { S.prefs.ttsSays = (S.prefs.ttsSays || []).filter(([a]) => a !== w); save('prefs'); } PCACHE.clear(); return ttsRefresh(); }
+  if (d.sayexport !== undefined) return exportSays(!!d.book);
+  if (d.sayimport !== undefined) return importSays(!!d.book);
   if (t.closest('.reader') && readerClick(t, d, e)) return;
   if (t.closest('.reader')) { const ln = t.closest('a[data-href],a[data-ext]'); if (ln) { e.preventDefault(); return followLink(ln); } }
   if (d.act) { e.preventDefault(); return act(d.act, t); }
@@ -244,10 +266,10 @@ function readerClick(t, d, e) {
   if (d.tts === 'get') { ttsGet(); return true; }
   if (d.tts) {
     if ((d.tts === 'back' || d.tts === 'fwd') && !R.tts) R.tts = {on: false, s: firstSentence(), w: 0, sleep: 0};
-    if (d.tts === 'toggle') { if (!R.tts || !R.tts.on) { startTTS(); } else { R.tts.on = false; clearTimeout(R.tts.h); R.tts.w = Math.max(0, R.tts.w - 1); showTTSPos(true); } }
+    if (d.tts === 'toggle') { if (!R.tts || !R.tts.on) { startTTS(); } else { R.tts.on = false; R.tts.gen = (R.tts.gen || 0) + 1; clearTimeout(R.tts.h); pauseVoices(); R.tts.w = 0; showTTSPos(true); mediaUpdate(sentenceText(R.tts.s)); } }
     if (d.tts === 'back') { if (R.tts.w > 1) R.tts.w = 0; else R.tts.s = Math.max(0, R.tts.s - 1); R.tts.w = 0; clearTimeout(R.tts.h); showTTSPos(true); if (R.tts.on) R.tts.h = setTimeout(ttsStep, 350); }
     if (d.tts === 'fwd') { R.tts.s++; R.tts.w = 0; clearTimeout(R.tts.h); showTTSPos(true); if (R.tts.on) R.tts.h = setTimeout(ttsStep, 350); }
-    if (d.tts === 'stop') { stopTTS(); R.tts = null; }
+    if (d.tts === 'stop') { stopTTS(); R.tts = null; mediaStop(); }
     updateTTSUI(); return true;
   }
   if (d.pc) { penCfg.color = d.pc; $$('.pentools .cdot', R.el).forEach(b => b.classList.toggle('on', b === t)); return true; }
@@ -297,14 +319,17 @@ function act(a, t) {
     defdraft: () => { act('savedesign', t); S.defDesign = S.draft.id; save('defDesign'); toast('Saved and set as your default'); },
     printbm: () => printSheet(), fakeprint: () => window.print(),
     fromcover: () => menu(t, mItems(['Use colors from', ...allBooks().slice(0, 12).map(b => [b.id, b.t])]), v => { const b = byId(v); Object.assign(S.draft, {c1: b.c[0], c2: b.c[2], preset: 'cover'}); render(true); }),
-    rdefault: () => { ['voice', ...Object.keys(TTS_DEF)].forEach(k => { if (S.r[k] != null) S.prefs[k] = S.r[k]; delete S.r[k]; }); save('prefs'); Object.assign(S.rDef, clone(S.r)); store.set('r', S.rDef); delete S.bookR[R.b.id]; save('bookR'); refreshPanel(); toast('These are now your defaults for every book'); },
+    rdefault: () => { ['voice', 'ttsSays', ...Object.keys(TTS_DEF)].forEach(k => { if (S.r[k] != null) S.prefs[k] = S.r[k]; delete S.r[k]; }); save('prefs'); Object.assign(S.rDef, clone(S.r)); store.set('r', S.rDef); delete S.bookR[R.b.id]; save('bookR'); refreshPanel(); toast('These are now your defaults for every book'); },
     rbookreset: () => { delete S.bookR[R.b.id]; save('bookR'); S.r = clone(S.rDef); R.cdir = S.r.cdir; R.cmode = S.r.cmode; R.focus = S.r.focus === 'guide' ? 'guide' : null; buildReader(); toast('This book is back on your defaults'); },
     rsetdef: () => rGlobalSheet(),
     rglobal: () => rGlobalSheet(),
     rgoset: () => { while ($('#layer > .ov')) closeOv(); if (R.el) closeReader(); go('prefs-reading'); },
     totext: () => setView('text'),
-    voices: () => voicesSheet(),
-    ttsreset: () => { const keys = Object.keys(TTS_DEF); if (R.el && t.closest('.reader')) { keys.forEach(k => delete S.r[k]); save('r'); refreshPanel(); updateTTSUI(); } else { keys.forEach(k => delete S.prefs[k]); save('prefs'); render(true); } PCACHE.clear(); toast('Voice settings reset'); },
+    voices: () => voicesPage(),
+    ttsdefault: () => { ['voice', 'ttsSays', ...Object.keys(TTS_DEF)].forEach(k => { if (S.r[k] != null) S.prefs[k] = S.r[k]; delete S.r[k]; }); save('prefs'); save('r'); PCACHE.clear(); refreshPanel(); toast('These are now your read-aloud defaults for every book'); },
+    ttsglobal: () => { closeReader(); go('prefs-listening'); },
+    savetweak: () => voicesPage('create', {id: 'c' + Date.now().toString(36), name: '', base: (v => /^custom:/.test(v) ? (customVoice(v.slice(7)) || {}).base || '' : /^kokoro:/.test(v) ? 'kokoro' : v)(ttsVoiceSel()), mix: (v => /^kokoro:/.test(v) ? [[v.slice(7), 100]] : /^custom:/.test(v) ? ((customVoice(v.slice(7)) || {}).mix || []) : [])(ttsVoiceSel()), pitch: ttsOpt('ttsPitch'), expr: ttsOpt('ttsExpr'), var: ttsOpt('ttsVar'), bass: ttsOpt('ttsBass'), treble: ttsOpt('ttsTreble'), dlg: ''}),
+    ttsreset: () => { if (R.el && t.closest('.reader')) { ['voice', 'ttsSays', ...Object.keys(TTS_DEF)].forEach(k => delete S.r[k]); save('r'); refreshPanel(); updateTTSUI(); toast('This book reads with your defaults again'); } else { Object.keys(TTS_DEF).forEach(k => delete S.prefs[k]); save('prefs'); render(true); toast('Read-aloud defaults reset (your voice and pronunciations are kept)'); } PCACHE.clear(); },
     bookrpage: () => { while ($('#layer > .ov')) closeOv(); if (R.el) closeReader(true); go('prefs-bookr'); },
     bropen: () => openReader(byId(id)),
     bookrall: () => { S.bookR = {}; save('bookR'); toast('Every book now uses your defaults'); if (R.el) { loadBookR(R.b); buildReader(); return refreshGlobal(); } render(true); },
@@ -371,11 +396,14 @@ document.addEventListener('change', e => {
   if (d.rb) { S.r[d.rb] = t.checked; save('r'); buildReader(); return; }
   if (false) { penCfg.stylusOnly = t.checked; toast(t.checked ? 'Only a stylus draws. Fingers and mouse turn pages and select text.' : 'Mouse and fingers draw too. Use the side arrows or keys to turn pages.'); return; }
   if (d.tset) {
-    const k = d.tset, val = +t.value, book = !!(R.el && t.closest('.reader'));
-    if (book) { S.r[k] = val; save('r'); } else { S.prefs[k] = val; save('prefs'); }
-    const o = t.parentElement.querySelector('output'); if (o) o.textContent = ({ttsSpeed: x => x.toFixed(2).replace(/0$/, '') + '×', ttsPitch: x => (x >= 1 ? '+' : '') + Math.round((x - 1) * 100) + '%', ttsVol: x => Math.round(x * 100) + '%', ttsGap: x => x.toFixed(1) + ' s', ttsParaGap: x => x.toFixed(1) + ' s', ttsBass: x => (x > 0 ? '+' : '') + x + ' dB', ttsTreble: x => (x > 0 ? '+' : '') + x + ' dB'}[k] || (x => Math.round(x * 100) + '%'))(val);
-    PCACHE.clear(); if (book) updateTTSUI(); return;
+    const k = d.tset, val = +t.value, book = !!d.book;
+    setTts(k, val, book);
+    const o = t.parentElement.querySelector('output'), f = d.fmt;
+    if (o) o.textContent = f === 'pct' ? Math.round(val * 100) + '%' : f === 'db' ? (val > 0 ? '+' : '') + val + ' dB' : f === 'sec' ? val.toFixed(1) + ' s' : f === 'pitch' ? (val >= 1 ? '+' : '') + Math.round((val - 1) * 100) + '%' : k === 'ttsSpeed' ? val.toFixed(2).replace(/0$/, '') + '×' : k === 'ttsHuman' || k === 'ttsRoom' ? val + '%' : String(val);
+    if (book) updateTTSUI(); return;
   }
+  if (d.tsw) { setTts(d.tsw, t.checked, !!d.book); return R.el && t.closest('.reader') ? refreshPanel() : render(true); }
+  if (d.tdlg !== undefined) { setTts('ttsDlgVoice', t.value, !!d.book); return; }
   if (d.voice !== undefined) { PCACHE.clear(); if (R.el && t.closest('.reader')) { S.r.voice = t.value; save('r'); updateTTSUI(); refreshPanel(); } else { S.prefs.voice = t.value; save('prefs'); } return; }
   if (d.vocab) { const v = store.get('vocab', null); if (v) { v[+d.vocab][3] = t.checked; store.set('vocab', v); } return; }
   if (d.bmfilter !== undefined) { S.bmFilter = t.value; return render(true); }

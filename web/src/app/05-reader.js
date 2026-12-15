@@ -58,7 +58,7 @@ function closeReader(silent) {
 function savePosNow() { if (!R.el || !R.b || (!R.html && R.b.fmt !== 'CBZ' && !isOrig())) return; clearTimeout(posT); try { API.call('progress', {id: R.b.id, fraction: bookFrac(), locator: curLoc()}); } catch {} }
 function readerClasses() {
   const t = S.prefs.eink ? 'eink' : S.r.theme;
-  return `reader t-${t} ${R.immersive ? 'immersive' : ''} ${animOn() ? '' : 'noanim'} ${R.pen ? 'penon' : ''} ${R.pen && !penCfg.stylusOnly ? 'fingerdraw' : ''}`;
+  return `reader t-${t} rf-${gOpt('ttsFollow') || 'box'} ${gOpt('ttsDim') ? 'rfdim' : ''} ${R.immersive ? 'immersive' : ''} ${animOn() ? '' : 'noanim'} ${R.pen ? 'penon' : ''} ${R.pen && !penCfg.stylusOnly ? 'fingerdraw' : ''}`;
 }
 function buildReader() {
   const b = R.b, el = R.el, r = S.r, comic = b.fmt === 'CBZ';
@@ -438,10 +438,8 @@ function panelBody() {
   if (R.ptab === 'listen') {
     const t = R.tts;
     return `<div class="card" style="text-align:center;margin-top:6px"><div class="big" style="font-size:22px">${t && t.on ? 'Reading aloud' : t ? 'Paused' : 'Ready to read aloud'}</div><p class="muted sm">${!ttsOK() ? 'Pick a voice below, or download a natural one with Voices.' : t ? 'The marked sentence on the page is ' + (t.on ? 'being read now' : 'where it picks up') : 'Starts at the top of this page'}</p>
-      <div style="display:flex;justify-content:center;gap:8px"><button class="ib" data-tts="back" aria-label="Previous sentence">${ico('undo')}</button><button class="btn pri lg" data-tts="toggle">${ico(t && t.on ? 'pause' : 'play', 18)}${t && t.on ? 'Pause' : 'Play'}</button><button class="ib" data-tts="fwd" aria-label="Next sentence">${ico('redo')}</button></div></div>
-      <h4>Voice for this book</h4>${ttsControls(true)}
-      <h4>Sleep timer</h4>${seg('sleep', [[0,'Off'],[15,'15 min'],[30,'30 min'],['ch','End of chapter']], t ? t.sleep || 0 : 0, true)}
-      <p class="muted xs">Built-in natural voices run on this device, offline; your device's own voices work too. Changes here are kept for this book. The page follows along.</p>`;
+      <div style="display:flex;justify-content:center;gap:8px"><button class="ib" data-tts="back" aria-label="Previous sentence">${ico('undo')}</button><button class="btn pri lg" data-tts="toggle">${ico(t && t.on ? 'pause' : 'play', 18)}${t && t.on ? 'Pause' : 'Play'}</button><button class="ib" data-tts="fwd" aria-label="Next sentence">${ico('redo')}</button></div><div class="lsleep">${ico('moon', 14)}<span>Sleep</span>${seg('sleep', [[0,'Off'],[15,'15 min'],[30,'30 min'],['ch','Chapter end']], t ? t.sleep || 0 : 0)}</div></div>
+      ${listenSections(true)}`;
   }
   const hs = S.hl.filter(h => h.book === R.b.id), bms = S.bms.filter(m => m.book === R.b.id), inks = inkPages();
   const hlNote = !hasText(R.b) ? '<p class="muted sm">Highlights need text. Use the pen to mark up the page, or recognize the text first.</p>' : isOrig() ? '<p class="muted sm">Highlight in Reflowed text. The pen works on the original pages.</p>' : '<p class="muted sm">Select text with your mouse or finger, then pick a color.</p>';
