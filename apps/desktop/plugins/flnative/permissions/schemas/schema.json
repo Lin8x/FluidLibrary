@@ -307,6 +307,18 @@
           "markdownDescription": "Denies the app_cert_sha256 command without any pre-configured scope."
         },
         {
+          "description": "Enables the export_files command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-export-files",
+          "markdownDescription": "Enables the export_files command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the export_files command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-export-files",
+          "markdownDescription": "Denies the export_files command without any pre-configured scope."
+        },
+        {
           "description": "Enables the install_apk command without any pre-configured scope.",
           "type": "string",
           "const": "allow-install-apk",
@@ -415,6 +427,18 @@
           "markdownDescription": "Denies the set_secure command without any pre-configured scope."
         },
         {
+          "description": "Enables the share_files command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-share-files",
+          "markdownDescription": "Enables the share_files command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the share_files command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-share-files",
+          "markdownDescription": "Denies the share_files command without any pre-configured scope."
+        },
+        {
           "description": "Enables the tts_get_voices command without any pre-configured scope.",
           "type": "string",
           "const": "allow-tts-get-voices",
@@ -463,10 +487,10 @@
           "markdownDescription": "Denies the tts_voices command without any pre-configured scope."
         },
         {
-          "description": "Everything FluidLibrary's own window needs.\n#### This default permission set includes:\n\n- `allow-install-source`\n- `allow-install-apk`\n- `allow-keystore-put`\n- `allow-keystore-get`\n- `allow-keystore-clear`\n- `allow-app-cert-sha256`\n- `allow-set-secure`\n- `allow-tts-voices`\n- `allow-tts-speak`\n- `allow-tts-stop`\n- `allow-tts-get-voices`\n- `allow-media-update`\n- `allow-media-poll`\n- `allow-media-stop`",
+          "description": "Everything FluidLibrary's own window needs.\n#### This default permission set includes:\n\n- `allow-install-source`\n- `allow-install-apk`\n- `allow-keystore-put`\n- `allow-keystore-get`\n- `allow-keystore-clear`\n- `allow-app-cert-sha256`\n- `allow-set-secure`\n- `allow-tts-voices`\n- `allow-tts-speak`\n- `allow-tts-stop`\n- `allow-tts-get-voices`\n- `allow-media-update`\n- `allow-media-poll`\n- `allow-media-stop`\n- `allow-export-files`\n- `allow-share-files`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Everything FluidLibrary's own window needs.\n#### This default permission set includes:\n\n- `allow-install-source`\n- `allow-install-apk`\n- `allow-keystore-put`\n- `allow-keystore-get`\n- `allow-keystore-clear`\n- `allow-app-cert-sha256`\n- `allow-set-secure`\n- `allow-tts-voices`\n- `allow-tts-speak`\n- `allow-tts-stop`\n- `allow-tts-get-voices`\n- `allow-media-update`\n- `allow-media-poll`\n- `allow-media-stop`"
+          "markdownDescription": "Everything FluidLibrary's own window needs.\n#### This default permission set includes:\n\n- `allow-install-source`\n- `allow-install-apk`\n- `allow-keystore-put`\n- `allow-keystore-get`\n- `allow-keystore-clear`\n- `allow-app-cert-sha256`\n- `allow-set-secure`\n- `allow-tts-voices`\n- `allow-tts-speak`\n- `allow-tts-stop`\n- `allow-tts-get-voices`\n- `allow-media-update`\n- `allow-media-poll`\n- `allow-media-stop`\n- `allow-export-files`\n- `allow-share-files`"
         }
       ]
     }

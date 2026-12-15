@@ -157,6 +157,44 @@ async fn media_stop<R: Runtime>(_app: tauri::AppHandle<R>) -> Result<(), String>
     Ok(())
 }
 
+#[derive(Serialize, Deserialize, Default, Debug)]
+pub struct OutFile {
+    pub name: String,
+    #[serde(default)]
+    pub mime: String,
+    /// base64
+    pub data: String,
+}
+
+/// Android: save files where the reader picks (one file: a "save as" screen; several: a folder),
+/// or hand them to another app with the share sheet. Desktop uses the app's own export_files.
+#[tauri::command]
+async fn export_files<R: Runtime>(_app: tauri::AppHandle<R>, files: Vec<OutFile>) -> Result<serde_json::Value, String> {
+    #[cfg(target_os = "android")]
+    return _app.native().0.run_mobile_plugin_async("exportFiles", serde_json::json!({ "files": files })).await.map_err(|e| e.to_string());
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = files;
+        Err("not on this platform".into())
+    }
+}
+#[tauri::command]
+async fn share_files<R: Runtime>(_app: tauri::AppHandle<R>, files: Vec<OutFile>) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    return _app
+        .native()
+        .0
+        .run_mobile_plugin_async::<serde_json::Value>("shareFiles", serde_json::json!({ "files": files }))
+        .await
+        .map(|_| ())
+        .map_err(|e| e.to_string());
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = files;
+        Err("not on this platform".into())
+    }
+}
+
 pub trait NativeExt<R: Runtime> {
     fn native(&self) -> &Native<R>;
 }
@@ -211,7 +249,9 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             tts_get_voices,
             media_update,
             media_poll,
-            media_stop
+            media_stop,
+            export_files,
+            share_files
         ])
         .setup(|app, _api| {
             #[cfg(target_os = "android")]

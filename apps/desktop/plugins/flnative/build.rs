@@ -13,6 +13,8 @@ const COMMANDS: &[&str] = &[
     "media_update",
     "media_poll",
     "media_stop",
+    "export_files",
+    "share_files",
 ];
 
 fn main() {

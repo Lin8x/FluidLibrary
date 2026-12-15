@@ -12,7 +12,7 @@ function piperSpk(v) { return +(String(v).split('#')[1] || 0); }
 function isBuiltin(v) { return /^(piper|kokoro|custom|server):/.test(v || ''); }
 function cap(s) { return String(s).replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()); }
 function fmtMB(n) { return Math.round(n / 1048576) + ' MB'; }
-function customVoice(id) { return (S.prefs.customVoices || []).find(c => c.id === id); }
+function customVoice(id) { return customVoicesFixed().find(c => c.id === id); }
 function kvMeta(k) { return (S.prefs.kv || []).find(v => v.key === k) || {key: k, name: cap(k.split('_')[1] || k), language: k[0] === 'b' ? 'en-gb' : 'en-us', gender: k[1] === 'm' ? 'Male' : 'Female'}; }
 const KLANG = {'en-us': 'American English', 'en-gb': 'British English'};
 
@@ -40,7 +40,7 @@ function curVoiceName() { return voiceInfo(ttsVoiceSel()).name; }
 // Every voice the reader has, newest kinds first, for pickers.
 function myVoices() {
   const out = [];
-  (S.prefs.customVoices || []).forEach(c => out.push('custom:' + c.id));
+  customVoicesFixed().forEach(c => out.push('custom:' + c.id));
   (S.prefs.kv || []).forEach(v => out.push('kokoro:' + v.key));
   Object.keys(S.prefs.pv || {}).forEach(k => { const spk = (S.prefs.pv[k].speakers || []); if (spk.length > 1) spk.slice(0, 12).forEach((s, i) => out.push('piper:' + k + '#' + i)); else out.push('piper:' + k); });
   ((S.prefs.vserver || {}).voices || []).forEach(v => out.push('server:' + v));
@@ -69,7 +69,8 @@ function ttsPause(i) {
   const blk = el => el && el.closest('p,li,h1,h2,h3,h4,h5,h6,blockquote,div');
   const para = a && b && blk(a) !== blk(b);
   const heading = b && b.closest('h1,h2,h3');
-  return sp + ttsOpt('ttsGap') + (para ? pp + ttsOpt('ttsParaGap') : 0) + (heading ? .5 : 0);
+  const c = (r => r && r.u9 ? r : null)(resolveVoice(ttsVoiceSel()).tw);
+  return sp * (c ? c.psent / 100 : 1) + ttsOpt('ttsGap') + (para ? pp * (c ? c.ppara / 100 : 1) + ttsOpt('ttsParaGap') : 0) + (heading ? .5 : 0);
 }
 
 /* ---------- the Listen panel and Settings › Read aloud (same layout) ---------- */
@@ -144,6 +145,8 @@ async function voicesPage(tab = 'mine', draft) {
   const forBook = !!R.el;
   const ov = sheet(forBook ? 'Voice for this book' : 'Voices', '<div id="vbody"><p class="muted sm">Loading…</p></div>', {page: true, onClose: stopPreview});
   const body = $('#vbody', ov); let cat = null, kcat = S.prefs.kv ? null : null, q = '', fam = 'all', lang = '', busy = {}, engine = false, studio = false;
+  if (draft && !draft.u9) draft = fixVoice(draft);
+  const openG = {}; // which editor sections are open
   const QL = {high: 'HD', medium: 'Natural', low: 'Light', x_low: 'Extra light'};
   const pref = String((R.b && R.b.lang) || navigator.language || 'en').slice(0, 2).toLowerCase();
   const using = () => forBook ? ttsVoiceSel() : S.prefs.voice;
@@ -153,8 +156,9 @@ async function voicesPage(tab = 'mine', draft) {
     const vs = myVoices().filter(v => !/#([1-9]|1[01])$/.test(v)), u = using();
     return `${tryBox()}<div class="vlist">${vs.map(v => { const i = voiceInfo(v), on = u === v || (isPiper(u) && isPiper(v) && piperKey(u) === piperKey(v));
       return `<div class="vitem ${on ? 'on' : ''}"><button class="vplay" data-vhear="${esc(v)}" data-name="${esc(i.name)}" aria-label="Hear ${esc(i.name)}">${ico('play', 20)}</button><span class="grow"><b>${esc(i.name)} <span class="pill ${{Studio: 'acc', Custom: 'ok'}[i.kind] || ''}">${i.kind}</span>${on ? ' <span class="pill acc">In use</span>' : ''}</b><small>${esc(i.sub)}</small></span>
-        <span class="vact">${on ? '' : `<button class="btn sm pri" data-vuse="${esc(v)}">Use</button>`}<button class="ib" data-vmore="${esc(v)}" aria-label="More for ${esc(i.name)}">${ico('more', 18)}</button></span></div>`; }).join('') || '<p class="muted sm">No voices yet: get some in Discover. Until then your device\'s own voice reads.</p>'}</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn pri" data-vtab="discover">${ico('search', 16)}Get more voices</button><button class="btn" data-vtab="create">${ico('wand', 16)}Create a custom voice</button>${u ? `<button class="btn ghost" data-vuse="">Use the device's voice</button>` : ''}</div>`;
+        <span class="vact">${i.kind === 'Custom' ? `<button class="ib" data-vedit="${esc(v)}" aria-label="Edit ${esc(i.name)}" title="Edit">${ico('edit', 18)}</button>` : ''}${on ? '' : `<button class="btn sm pri" data-vuse="${esc(v)}">Use</button>`}<button class="ib" data-vmore="${esc(v)}" aria-label="More for ${esc(i.name)}">${ico('more', 18)}</button></span></div>`; }).join('') || '<p class="muted sm">No voices yet: get some in Discover. Until then your device\'s own voice reads.</p>'}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn pri" data-vtab="discover">${ico('search', 16)}Get more voices</button><button class="btn" data-vtab="create">${ico('wand', 16)}Create a custom voice</button><button class="btn ghost" data-vimport>${ico('dl', 16)}Import</button>${customVoicesFixed().length ? `<button class="btn ghost" data-vexport>${ico('share', 16)}Export…</button>` : ''}${u ? `<button class="btn ghost" data-vuse="">Use the device's voice</button>` : ''}</div>
+      <p class="muted xs" style="margin-top:8px">Custom voices save as small .flvoice files you can back up, send to someone or open on your other devices. The voices they're made from are downloaded there when needed.</p>`;
   };
   const discover = () => {
     const ql = q.toLowerCase(), have = Object.keys(S.prefs.pv || {}), kHave = (S.prefs.kv || []).map(v => v.key);
@@ -176,24 +180,25 @@ async function voicesPage(tab = 'mine', draft) {
       <p class="muted xs" style="margin-top:18px">${engine ? `Light engine installed. <button class="linkbtn" data-veng>Remove it</button>. ` : ''}${studio ? `Studio engine installed. <button class="linkbtn" data-vstudiorm>Remove it</button>. ` : ''}Light voices are from the Piper project and Studio voices from Kokoro; each has its own licence.</p>`;
   };
   const create = () => {
-    const d = draft || (draft = {id: 'c' + Date.now().toString(36), name: '', base: (S.prefs.kv || []).length ? 'kokoro' : (myVoices().find(isPiper) || ''), mix: (S.prefs.kv || []).length ? [[S.prefs.kv[0].key, 100]] : [], pitch: 1, expr: .667, var: .8, bass: 0, treble: 0, dlg: ''});
     const kv = S.prefs.kv || [], lights = myVoices().filter(isPiper);
-    const sl = (k, label, min, max, st, fmt, sub) => `<label class="tslider"><span>${label}${sub ? `<small>${sub}</small>` : ''}</span><input type="range" min="${min}" max="${max}" step="${st}" value="${d[k]}" data-def="${CDEF[k]}" data-cset="${k}"><output>${fmt(d[k])}</output></label>`;
-    if (!kv.length && !lights.length) return `<p class="muted sm">Custom voices start from a voice you have. Get one first.</p><button class="btn pri" data-vtab="discover">${ico('search', 16)}Get voices</button>`;
-    return `<div class="vcreate"><p class="muted sm">Start from a voice you have, then shape it.${kv.length ? ' Studio voices can also be blended: mix two or three to make a new one.' : ''}</p>
+    const d = draft || (draft = Object.assign({}, VDEF, {id: 'c' + Date.now().toString(36), name: '', base: kv.length ? 'kokoro' : (lights[0] || ''), mix: kv.length ? [[kv[0].key, 100]] : [], dlg: ''}));
+    if (!kv.length && !lights.length) return `<p class="muted sm">Custom voices start from a voice you have. Get one first, or import a voice file.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" data-vtab="discover">${ico('search', 16)}Get voices</button><button class="btn" data-vimport>${ico('dl', 16)}Import a voice file</button></div>`;
+    const editing = customVoicesFixed().some(c => c.id === d.id);
+    const fb = (k, l) => `<button class="btn ${k === 'corig' ? 'ghost' : ''}" data-${k} data-label="${l}">${ico('play', 16)}${l}</button>`;
+    return `<div class="vcreate">${editing ? `<div class="vediting">${ico('edit', 18)}<span class="grow"><b>Editing ${esc(customVoice(d.id).name)}</b><small>Changes apply everywhere this voice is used once you save.</small></span><button class="btn sm ghost" data-cnew>New voice</button></div>`
+        : `<div class="vimprow"><p class="muted sm" style="margin:0">Start from a voice you have, then shape it.${kv.length ? ' Studio voices can also be blended: mix two or three to make a new one.' : ''}</p><button class="btn sm" data-vimport>${ico('dl', 16)}Import a voice file</button></div>`}
       <div class="vstep"><span class="vnum">1</span><label class="fld"><span>Name it</span><input type="text" data-cname value="${esc(d.name)}" placeholder="For example: Bedtime, Fast study, Gran"></label></div>
       <div class="vstep"><span class="vnum">2</span><div class="fld"><span>Start from</span><div class="vbases">${kv.length > 1 ? `<button class="vbase ${d.base === 'kokoro' && d.mix.length > 1 ? 'on' : ''}" data-cblend>${ico('layers', 18)}<span><b>Blend Studio voices</b><small>Mix up to three</small></span></button>` : ''}${kv.map(v => `<button class="vbase ${d.base === 'kokoro' && d.mix.length === 1 && d.mix[0][0] === v.key ? 'on' : ''}" data-cone="${esc(v.key)}">${ico('head', 18)}<span><b>${esc(v.name)}</b><small>Studio voice</small></span></button>`).join('')}${lights.map(v => `<button class="vbase ${d.base === v ? 'on' : ''}" data-cbase="${esc(v)}">${ico('head', 18)}<span><b>${esc(voiceInfo(v).name)}${/#/.test(v) ? ' ' + (piperSpk(v) + 1) : ''}</b><small>Light voice</small></span></button>`).join('')}
         <button class="vbase more" data-vtab="discover">${ico('plus', 18)}<span><b>Get more voices</b><small>Studio and Light</small></span></button></div></div></div>
       ${d.base === 'kokoro' && d.mix.length > 1 ? `<div class="vmix">${d.mix.map(([k, w], i) => `<div class="vmixrow"><select data-cmixv="${i}">${kv.map(x => `<option value="${esc(x.key)}" ${x.key === k ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select><input type="range" min="5" max="100" step="5" value="${w}" data-cmixw="${i}" aria-label="How much of this voice"><output>${w}%</output>${d.mix.length > 2 ? `<button class="ib" data-cmixdel="${i}" aria-label="Take out of the blend">${ico('x', 16)}</button>` : '<span></span>'}</div>`).join('')}
         ${d.mix.length < 3 && kv.length > d.mix.length ? `<button class="btn sm ghost" data-cmixadd>${ico('plus', 16)}Blend in another voice</button>` : ''}</div>` : ''}
       <div class="vstep"><span class="vnum">3</span><div class="fld"><span>Shape the sound</span></div></div>
-      ${sl('pitch', 'Pitch', .7, 1.4, .02, x => (x >= 1 ? '+' : '') + Math.round((x - 1) * 100) + '%')}
-      ${d.base !== 'kokoro' ? sl('expr', 'Expression', .2, 1.2, .02, x => Math.round(x * 100) + '%', 'Flatter or livelier') + sl('var', 'Rhythm', .2, 1.4, .02, x => Math.round(x * 100) + '%', 'Steady or more varied timing') : ''}
-      ${sl('bass', 'Warmth', -8, 8, 1, x => (x > 0 ? '+' : '') + x + ' dB', 'Less or more bass')}${sl('treble', 'Clarity', -8, 8, 1, x => (x > 0 ? '+' : '') + x + ' dB', 'Softer or crisper')}
+      ${voiceEditorHTML(d, openG)}
+      ${tryBox()}
       <div class="vstep"><span class="vnum">4</span><div class="fld"><span>Dialogue voice</span><small class="muted" style="display:block;margin:-4px 0 8px">The voice for words in quotes when this voice reads (when dialogue voices are on in Reading style).</small>
         <select data-cdlg><option value="">Use the Reading style setting</option><option value="none" ${d.dlg === 'none' ? 'selected' : ''}>None: read dialogue in this voice</option>${myVoices().filter(v => v !== 'custom:' + d.id).map(v => `<option value="${esc(v)}" ${d.dlg === v ? 'selected' : ''}>${esc(voiceInfo(v).name)}${/#/.test(v) ? ' ' + (piperSpk(v) + 1) : ''} (${voiceInfo(v).kind})</option>`).join('')}</select></div></div>
-      <div class="vstep"><span class="vnum">5</span><div class="fld"><span>Try it, then save</span></div></div>${tryBox()}
-      <div class="vcfoot"><button class="btn" data-chear>${ico('play', 16)}Hear it</button><button class="btn pri" data-csave>${ico('check', 16)}Save voice</button></div></div>`;
+      <div class="vstep"><span class="vnum">5</span><div class="fld"><span>Try it, then save</span></div></div>
+      <div class="vcfoot">${fb('chear', 'Hear it')}${fb('corig', 'Hear the original')}${editing ? '<button class="btn" data-csaveas>Save as a new voice</button>' : ''}<button class="btn pri" data-csave>${ico('check', 16)}${editing ? 'Save changes' : 'Save voice'}</button></div></div>`;
   };
   const server = () => {
     const sv = S.prefs.vserver;
@@ -216,20 +221,30 @@ async function voicesPage(tab = 'mine', draft) {
     if (t.matches('[data-vq]')) { q = t.value; clearTimeout(qt); qt = setTimeout(() => { draw(); keepFocus('[data-vq]'); }, 200); }
     if (t.matches('[data-vtext]')) R.vtext = t.value;
     if (t.matches('[data-cname]')) d.name = t.value;
-    if (t.matches('[data-cset]')) { d[t.dataset.cset] = +t.value; t.parentElement.querySelector('output').textContent = ({pitch: x => (x >= 1 ? '+' : '') + Math.round((x - 1) * 100) + '%', bass: x => (x > 0 ? '+' : '') + x + ' dB', treble: x => (x > 0 ? '+' : '') + x + ' dB'}[t.dataset.cset] || (x => Math.round(x * 100) + '%'))(+t.value); }
+    if (d && voiceEditorInput(t, d)) return;
     if (t.matches('[data-cmixw]')) { d.mix[+t.dataset.cmixw][1] = +t.value; t.parentElement.querySelector('output').textContent = t.value + '%'; }
   });
-  body.addEventListener('change', e => { const t = e.target; if (t.matches('[data-cmixv]')) draft.mix[+t.dataset.cmixv][0] = t.value; if (t.matches('[data-cdlg]')) draft.dlg = t.value; if (t.matches('[data-vlang]')) { lang = t.value; draw(); } });
+  body.addEventListener('toggle', e => { const g = e.target.closest && e.target.closest('[data-vg]'); if (g) openG[g.dataset.vg] = g.open; }, true);
+  body.addEventListener('change', e => { const t = e.target; if (draft && voiceEditorChange(t, draft, draw)) return; if (t.matches('[data-cmixv]')) draft.mix[+t.dataset.cmixv][0] = t.value; if (t.matches('[data-cdlg]')) draft.dlg = t.value; if (t.matches('[data-vlang]')) { lang = t.value; draw(); } });
   body.addEventListener('click', async e => {
+    if (e.target.closest('.vbyp')) return; // the on/off switches in the editor's section headers
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    const hearDraft = () => { const fbtn = $('[data-chear]', body); hearVoice({custom: draft}, ($('[data-vtext]', body) || {}).value, fbtn); };
+    if (draft && tab === 'create' && voiceEditorClick(b, draft, openG, draw, hearDraft)) return;
+    if (d.vimport != null) return importVoicesPick(() => { tab = 'mine'; draw(); });
+    if (d.vexport != null) return exportVoicesSheet([]);
+    if (d.vedit) { const c = customVoice(d.vedit.slice(7)); draft = Object.assign({}, c, {mix: c.mix.map(x => [...x])}); tab = 'create'; draw(); body.closest('.body') && (body.closest('.body').scrollTop = 0); return; }
     if (d.vtab) { tab = d.vtab; if (tab === 'create' && !draft) draft = null; draw(); body.closest('.body') && (body.closest('.body').scrollTop = 0); return; }
     if (d.vfam) { fam = d.vfam; return draw(); }
     if (d.vhear) return hearVoice(d.vhear, ($('[data-vtext]', body) || {}).value, b);
     if (d.vsample) return lightSample(cat.find(x => x.key === d.vsample), b);
     if (d.vuse != null) { useVoice(d.vuse); return draw(); }
-    if (d.vmore) return menu(b, mItems([['edit', 'Make a custom voice from this', 'wand'], ['default', 'Use for every book', 'book'], '-', ['rm', 'Remove', 'trash']]), async v => {
-      const id = d.vmore;
-      if (v === 'edit') { const c = /^custom:/.test(id) && customVoice(id.slice(7)); draft = c ? Object.assign({}, c, {id: 'c' + Date.now().toString(36), name: c.name + ' 2', mix: c.mix.map(x => [...x])}) : {id: 'c' + Date.now().toString(36), name: '', base: /^kokoro:/.test(id) ? 'kokoro' : id, mix: /^kokoro:/.test(id) ? [[id.slice(7), 100]] : [], pitch: 1, expr: .667, var: .8, bass: 0, treble: 0, dlg: ''}; tab = 'create'; return draw(); }
+    if (d.vmore) { e.stopPropagation(); return menu(b, mItems(/^custom:/.test(d.vmore) ? [['cedit', 'Edit', 'edit'], ['copy', 'Duplicate', 'copy'], ['export', 'Export as a file', 'share'], ['default', 'Use for every book', 'book'], '-', ['rm', 'Remove', 'trash']] : [['edit', 'Make a custom voice from this', 'wand'], ['default', 'Use for every book', 'book'], '-', ['rm', 'Remove', 'trash']]), async v => {
+      const id = d.vmore, c = /^custom:/.test(id) && customVoice(id.slice(7));
+      if (v === 'cedit') { draft = Object.assign({}, c, {mix: c.mix.map(x => [...x])}); tab = 'create'; return draw(); }
+      if (v === 'copy') { S.prefs.customVoices = [...customVoicesFixed(), Object.assign({}, c, {id: 'c' + Date.now().toString(36), name: c.name + ' copy', mix: c.mix.map(x => [...x])})]; save('prefs'); toast('Duplicated'); return draw(); }
+      if (v === 'export') return exportVoicesSheet([c.id]);
+      if (v === 'edit') { draft = Object.assign({}, VDEF, {id: 'c' + Date.now().toString(36), name: '', base: /^kokoro:/.test(id) ? 'kokoro' : id, mix: /^kokoro:/.test(id) ? [[id.slice(7), 100]] : [], dlg: ''}); tab = 'create'; return draw(); }
       if (v === 'default') { S.prefs.voice = id; save('prefs'); PCACHE.clear(); toast('Every book without its own voice now reads in ' + voiceInfo(id).name); return draw(); }
       if (v === 'rm') {
         if (isPiper(id)) { await API.voices.removeVoice(piperKey(id)); const pv = Object.assign({}, S.prefs.pv); delete pv[piperKey(id)]; S.prefs.pv = pv; }
@@ -238,7 +253,7 @@ async function voicesPage(tab = 'mine', draft) {
         if (/^server:/.test(id) && S.prefs.vserver) S.prefs.vserver = Object.assign({}, S.prefs.vserver, {voices: S.prefs.vserver.voices.filter(x => 'server:' + x !== id)});
         save('prefs'); toast('Removed'); return draw();
       }
-    });
+    }); }
     if (d.vstudio != null) {
       busy.studio = 0; draw();
       try {
@@ -272,10 +287,15 @@ async function voicesPage(tab = 'mine', draft) {
     if (d.cmixadd != null) { const free = (S.prefs.kv || []).find(k => !draft.mix.some(m => m[0] === k.key)); draft.mix.push([free.key, 30]); return draw(); }
     if (d.cmixdel) { draft.mix.splice(+d.cmixdel, 1); return draw(); }
     if (d.chear != null) return hearVoice({custom: draft}, ($('[data-vtext]', body) || {}).value, b);
-    if (d.csave != null) {
+    if (d.corig != null) { return hearVoice(draft.base === 'kokoro' ? {custom: {base: 'kokoro', mix: draft.mix}} : draft.base, ($('[data-vtext]', body) || {}).value, b); }
+    if (d.cnew != null) { draft = null; return draw(); }
+    if (d.csave != null || d.csaveas != null) {
       if (!draft.name.trim()) { toast('Give your voice a name'); return keepFocus('[data-cname]'); }
-      S.prefs.customVoices = (S.prefs.customVoices || []).filter(c => c.id !== draft.id).concat([Object.assign({}, draft, {name: draft.name.trim()})]); save('prefs');
-      toast(draft.name.trim() + ' saved', 'Use it', () => useVoice('custom:' + draft.id)); const id = draft.id; draft = null; tab = 'mine'; draw(); return id;
+      const all = customVoicesFixed(), c = Object.assign({}, draft, {name: draft.name.trim(), mix: draft.mix.map(x => [...x])}); delete c.pre;
+      if (d.csaveas != null) { c.id = 'c' + Date.now().toString(36); if (all.some(x => x.name === c.name)) c.name += ' 2'; }
+      const i = all.findIndex(x => x.id === c.id);
+      S.prefs.customVoices = i >= 0 ? all.map(x => x.id === c.id ? c : x) : [...all, c]; save('prefs'); PCACHE.clear();
+      toast(c.name + (i >= 0 ? ' updated' : ' saved'), i >= 0 ? null : 'Use it', () => useVoice('custom:' + c.id)); draft = null; tab = 'mine'; draw(); return c.id;
     }
     // Server
     if (d.vsrvgo != null) {
@@ -304,7 +324,7 @@ async function measureStudio() {
 // Previews: one at a time. The play button turns into a stop button while its preview plays;
 // tapping it stops, and starting another preview stops the one playing.
 let preview = null; // {btn, stop}
-function previewIcon(b, playing) { if (!b || !b.isConnected) return; b.classList.toggle('playing', playing); b.innerHTML = b.matches('.btn') ? ico(playing ? 'stop' : 'play', 16) + (playing ? 'Stop' : 'Hear it') : ico(playing ? 'stop' : 'play', b.matches('.vplay') ? 20 : 18); b.setAttribute('aria-label', (playing ? 'Stop ' : 'Hear ') + (b.dataset.name || 'this voice')); }
+function previewIcon(b, playing) { if (!b || !b.isConnected) return; b.classList.toggle('playing', playing); b.innerHTML = b.matches('.btn') ? ico(playing ? 'pause' : 'play', 16) + (playing ? 'Pause' : b.dataset.label || 'Hear it') : ico(playing ? 'stop' : 'play', b.matches('.vplay') ? 20 : 18); b.setAttribute('aria-label', (playing ? 'Stop ' : 'Hear ') + (b.dataset.name || 'this voice')); }
 function stopPreview() { const p = preview; preview = null; if (p) { try { p.stop(); } catch {} previewIcon(p.btn, false); } }
 function startPreview(b, stop) { stopPreview(); preview = {btn: b, stop}; previewIcon(b, true); }
 function endPreview(b) { if (preview && preview.btn === b) { preview = null; previewIcon(b, false); } }
@@ -385,14 +405,18 @@ async function synthOne(v, text, o) {
   let seed = 0; for (let i = 0; i < text.length; i++) seed = (seed * 31 + text.charCodeAt(i)) | 0;
   const rnd = () => { seed = (seed * 1103515245 + 12345) | 0; return ((seed >>> 8) & 0xffff) / 0xffff; };
   const human = o.sentence ? ttsOpt('ttsHuman') / 100 : 0, jit = () => 1 + (rnd() * 2 - 1) * human * .035;
-  const speed = ttsOpt('ttsSpeed') * (o.stress ? .93 : 1) * jit(), pitch = ttsOpt('ttsPitch') * (tw.pitch || 1) * (o.stress ? 1.03 : 1) * jit();
-  const key = [v && v.custom ? JSON.stringify(v.custom) : v, text, speed.toFixed(3), pitch.toFixed(3), ttsOpt('ttsExpr'), ttsOpt('ttsVar')].join('|');
+  // A custom voice (u9) is made in two steps: the engine reads at the voice's rate and stability,
+  // then the effects engine (12-voicefx.js) does pitch, formant and the whole effect chain.
+  const fx = voiceFxNeeded(tw), eo = fx ? voiceEngineOpts(tw) : null;
+  const speed = ttsOpt('ttsSpeed') * (fx ? tw.speed || 1 : 1) * (o.stress ? .93 : 1) * jit(), pitch = ttsOpt('ttsPitch') * (fx ? 1 : tw.pitch || 1) * (o.stress ? 1.03 : 1) * jit();
+  const key = [v && v.custom ? JSON.stringify(v.custom) : v, fx ? JSON.stringify(tw) : '', text, speed.toFixed(3), pitch.toFixed(3), ttsOpt('ttsExpr'), ttsOpt('ttsVar')].join('|');
   if (PCACHE.has(key)) return PCACHE.get(key);
   let p;
-  if (r.eng === 'piper') p = API.voices.synth(r.voice, text, {speed, pitch, expression: tw.expr != null && !r.mix ? tw.expr : ttsOpt('ttsExpr'), variation: tw.var != null ? tw.var : ttsOpt('ttsVar'), speaker: r.speaker});
+  if (r.eng === 'piper') p = API.voices.synth(r.voice, text, {speed, pitch, expression: eo ? eo.expr : tw.expr != null && !r.mix ? tw.expr : ttsOpt('ttsExpr'), variation: eo ? eo.var : tw.var != null ? tw.var : ttsOpt('ttsVar'), speaker: r.speaker});
   else if (r.eng === 'kokoro') p = API.voices.studioSynth(r.voice, text, {speed, pitch, mix: r.mix});
   else if (r.eng === 'server') p = serverSynth(r.voice, text, speed);
   else throw new Error('Pick a built-in voice to use this');
+  if (fx) p = p.then(async a => { const buf = await VFX_ENGINE.render(a.pcm, a.rate, Object.assign({}, tw, {speed: 1})); return {pcm: buf.getChannelData(0), rate: buf.sampleRate}; });
   p = p.then(a => Object.assign(a, {pitch}));
   PCACHE.set(key, p); p.catch(() => PCACHE.delete(key));
   while (PCACHE.size > 12) PCACHE.delete(PCACHE.keys().next().value);
@@ -442,7 +466,10 @@ function voiceSpeak(t, text, ws, starts) {
       if (gen !== t.gen) return; const c = o0 + f * len; let i = starts.findIndex((s, q) => c >= s && (q === starts.length - 1 || c < starts[q + 1])); if (i < 0) i = 0;
       if (i !== t.w) { t.w = i; markWord(ws, i); pipWord(i); }
     }}));
-    if (ended) return next(j + 1);
+    if (!ended) return;
+    const cv = resolveVoice(v).tw, extra = cv && cv.u9 && /[,;:—–]$/.test(mine[j].p) ? Math.max(0, (cv.pcomma - 100) / 100) * .25 : 0; // a custom voice's longer comma pauses
+    if (extra) await new Promise(r => setTimeout(r, extra * 1000));
+    return next(j + 1);
   };
   next(0).catch(stopped);
 }

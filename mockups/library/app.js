@@ -3621,7 +3621,10 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
       chorus, delay, reverb, output with a limiter. */
 const VFX_ENGINE = (() => {
   // --- pitch tracking: normalised autocorrelation per 10 ms frame, 60-450 Hz ---
-  function track(x, rate) {
+  function track(x0, rate0) {
+    // work on a copy at about 8 kHz (plenty for 60-450 Hz): nine times less work on a phone
+    const q = Math.max(1, Math.floor(rate0 / 8000)), rate = rate0 / q, x = new Float32Array(Math.floor(x0.length / q));
+    for (let i = 0; i < x.length; i++) { let a = 0; for (let k = 0; k < q; k++) a += x0[i * q + k]; x[i] = a / q; }
     const hop = Math.round(rate * .01), win = Math.round(rate * .04), lo = Math.floor(rate / 450), hi = Math.ceil(rate / 60);
     const f0 = new Float32Array(Math.ceil(x.length / hop));
     for (let f = 0; f < f0.length; f++) {
@@ -3633,11 +3636,15 @@ const VFX_ENGINE = (() => {
         let c = 0, e1 = 0; for (let i = 0; i < win; i++) { c += x[st + i] * x[st + i + l]; e1 += x[st + i + l] * x[st + i + l]; }
         const r = c / Math.sqrt(e0 * e1 + 1e-12); if (r > best) { best = r; bl = l; }
       }
-      if (best > .6) f0[f] = rate / bl;
+      if (best > .6) {
+        // refine the period between samples (parabola through the neighbouring lags)
+        const ac = l => { let c = 0; for (let i = 0; i < win; i++) c += x[st + i] * x[st + i + l]; return c; };
+        const y0 = ac(bl - 1), y1 = ac(bl), y2 = ac(bl + 1), den = y0 - 2 * y1 + y2, off = den ? .5 * (y0 - y2) / den : 0;
+        f0[f] = rate / (bl + Math.max(-.5, Math.min(.5, off)));
+      }
     }
-    // smooth out octave jumps and single-frame dropouts
     for (let f = 1; f < f0.length - 1; f++) { if (!f0[f] && f0[f - 1] && f0[f + 1]) f0[f] = (f0[f - 1] + f0[f + 1]) / 2; if (f0[f] && f0[f - 1] && f0[f + 1] && Math.abs(Math.log2(f0[f] / f0[f - 1])) > .6 && Math.abs(Math.log2(f0[f] / f0[f + 1])) > .6) f0[f] = (f0[f - 1] + f0[f + 1]) / 2; }
-    return {f0, hop};
+    return {f0, hop: hop * q};
   }
   const f0At = (t, tr) => { const i = Math.min(tr.f0.length - 1, Math.max(0, Math.round(t / tr.hop))); return tr.f0[i]; };
   // --- analysis marks: one per period in voiced parts (on the waveform peak), every 5 ms elsewhere ---

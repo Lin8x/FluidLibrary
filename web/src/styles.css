@@ -845,3 +845,49 @@ body.pipmode #app>*{visibility:hidden}
 .sl:has(.rsout){grid-template-columns:7.5em minmax(0,1fr) 74px!important}
 .tslider:has(.rsout){grid-template-columns:minmax(7em,auto) 1fr 6em}
 .vpane .tslider:has(.rsout),.laccb .tslider:has(.rsout){grid-template-columns:1fr 6em}
+
+/* custom voice editor (approved mockup round 8) */
+/* round 8: voice properties with exact numbers, editing, import and export */
+.vgroup{margin:6px 0;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
+.vgroup>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer}.vgroup>summary::-webkit-details-marker{display:none}
+.vgroup>summary b{flex:1}.vgroup>summary svg{transition:transform .2s}.vgroup[open]>summary svg{transform:rotate(90deg)}
+.vgroup>.btn{margin:2px 14px 12px}
+.vprop{display:grid;grid-template-columns:minmax(0,1fr) 5.6em 32px;grid-template-areas:"l l l" "s n r";align-items:center;gap:4px 8px;padding:8px 14px;border-top:1px solid var(--line)}
+.vprop .vpl{grid-area:l;font-size:13.5px;font-weight:600}.vprop .vpl small{display:block;font-weight:400;color:var(--ink2);font-size:11.5px}
+.vprop input[type=range]{grid-area:s;width:100%;accent-color:var(--acc)}
+.vnum2{grid-area:n;display:flex;align-items:center;border:1.5px solid var(--line);border-radius:10px;background:var(--bg2);padding:0 8px 0 0;height:34px}
+.vnum2 input{width:100%;min-width:0;border:0!important;background:transparent!important;text-align:right;font-variant-numeric:tabular-nums;font-weight:600;padding:0 4px!important;height:32px;box-shadow:none!important;-moz-appearance:textfield}
+.vnum2 input::-webkit-inner-spin-button{display:none}.vnum2:focus-within{border-color:var(--acc)}
+.vnum2 i{font-style:normal;font-size:12px;color:var(--ink2);white-space:nowrap}
+.vprop .vreset{grid-area:r;width:32px;height:32px;opacity:.3;pointer-events:none}.vprop.changed .vreset{opacity:1;pointer-events:auto;color:var(--acc)}
+.vprop.changed .vpl{color:var(--acc)}.vprop.changed .vpl small{color:var(--ink2)}
+@container (min-width:620px){.vprop{grid-template-columns:minmax(9em,13em) 1fr 5.6em 32px;grid-template-areas:"l s n r"}.vgroup,.vnote{margin-left:38px}}
+.vnote{margin:4px 0 0}
+.vediting,.vimprow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:14px;background:var(--bg2);margin-bottom:12px}.vimprow{background:transparent;padding:0}.vimprow p{flex:1 1 16em}
+.vediting small{display:block;color:var(--ink2);font-size:12px}
+.vneed{display:flex!important;align-items:center;gap:6px;color:var(--acc)!important;margin-top:2px}
+.vcode pre{max-height:180px;overflow:auto;font-size:11px;background:var(--bg2);padding:10px;border-radius:10px;white-space:pre-wrap}
+
+.vshapes{margin:6px 0 10px}.vshapes .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+
+.vfx{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px;margin-top:6px}
+.vfxb{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-size:12px;font-weight:600;color:var(--ink)}
+.vfxb .vfxi{font-size:22px;line-height:1}.vfxb.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--bg))}
+
+/* round 8d: simple / advanced, module cards with bypass switches */
+.vmodebar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 8px}
+@container (min-width:620px){.vmodebar{margin-left:38px}}
+.vgroup>summary .grow{display:flex;flex-direction:column;min-width:0}.vgroup>summary small{color:var(--ink2);font-size:11.5px;font-weight:400}
+.vgroup.off>summary b{color:var(--ink2)}.vgroup.off .vprop{opacity:.45}
+.vsimple{padding-top:4px}.vsimple .vprop:first-child{border-top:0}
+.vbyp{position:relative;flex:none;width:34px;height:20px;cursor:pointer}.vbyp input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.vbyp span{position:absolute;inset:0;border-radius:99px;background:var(--line);transition:background .15s}.vbyp span::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
+.vbyp input:checked+span{background:var(--acc)}.vbyp input:checked+span::after{transform:translateX(14px)}.vbyp input:focus-visible+span{outline:2px solid var(--acc);outline-offset:2px}
+.vgroup>summary .grow{flex:1 1 auto}.vgroup>summary .grow b{flex:none}
+
+.vexphead{display:flex;align-items:center;justify-content:space-between;margin:8px 0 4px}
+.vexplist{border:1px solid var(--line);border-radius:12px;max-height:280px;overflow:auto}.vexprow{padding:10px 12px;gap:12px;cursor:pointer}.vexprow+.vexprow{border-top:1px solid var(--line)}.vexprow input{width:18px;height:18px;accent-color:var(--acc);flex:none}
+.vfname{display:flex;align-items:center;gap:6px}.vfname input{flex:1}.vfname i{font-style:normal;color:var(--ink2);font-size:13px}
+.vexpfoot{padding:12px 0 0!important;border:0!important;flex-wrap:wrap}
+.vcfoot{flex-wrap:wrap}
+@container (min-width:620px){.vshapes{margin-left:38px}}

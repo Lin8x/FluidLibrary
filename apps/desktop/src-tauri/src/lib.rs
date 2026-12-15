@@ -225,12 +225,58 @@ async fn http_request(req: HttpReq) -> Result<HttpRes, String> {
     Ok(HttpRes { status: res.status().as_u16(), body: res.text().await.map_err(|e| e.to_string())? })
 }
 
+#[derive(serde::Deserialize)]
+struct OutFile {
+    name: String,
+    /// base64
+    data: String,
+}
+
+/// Save files the reader exports (custom voices) where they choose: the system's save dialog for one
+/// file, a folder picker for several. Returns how many were saved (0 if they cancelled). The path
+/// never comes from the web view, only from the dialog. (Android: flnative's export_files.)
+#[tauri::command]
+async fn export_files(app: AppHandle, files: Vec<OutFile>) -> Result<u32, String> {
+    #[cfg(desktop)]
+    {
+        use base64::Engine;
+        use tauri_plugin_dialog::DialogExt;
+        let dec = |s: &str| base64::engine::general_purpose::STANDARD.decode(s.as_bytes()).map_err(|_| "invalid data".to_string());
+        let clean =
+            |n: &str| std::path::Path::new(n).file_name().map(|s| s.to_string_lossy().to_string()).filter(|s| !s.is_empty()).unwrap_or_else(|| "export".into());
+        if files.len() == 1 {
+            let f = &files[0];
+            let name = clean(&f.name);
+            let ext = name.rsplit_once('.').map(|x| x.1.to_string()).unwrap_or_default();
+            let mut d = app.dialog().file().set_file_name(&name);
+            if !ext.is_empty() {
+                d = d.add_filter(ext.to_uppercase(), &[ext.as_str()]);
+            }
+            let Some(p) = d.blocking_save_file() else { return Ok(0) };
+            let path = p.into_path().map_err(|e| e.to_string())?;
+            std::fs::write(path, dec(&f.data)?).map_err(|e| e.to_string())?;
+            return Ok(1);
+        }
+        let Some(dir) = app.dialog().file().blocking_pick_folder() else { return Ok(0) };
+        let dir = dir.into_path().map_err(|e| e.to_string())?;
+        for f in &files {
+            std::fs::write(dir.join(clean(&f.name)), dec(&f.data)?).map_err(|e| e.to_string())?;
+        }
+        Ok(files.len() as u32)
+    }
+    #[cfg(mobile)]
+    {
+        let _ = (app, files);
+        Err("not on this platform".into())
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let mut b = tauri::Builder::default().plugin(tauri_plugin_opener::init()).plugin(tauri_plugin_process::init()).plugin(flnative::init());
     #[cfg(desktop)]
     {
-        b = b.plugin(tauri_plugin_updater::Builder::new().build());
+        b = b.plugin(tauri_plugin_updater::Builder::new().build()).plugin(tauri_plugin_dialog::init());
     }
     b.setup(|app| {
         update::finish_pending(app.handle());
@@ -250,6 +296,7 @@ pub fn run() {
         file_read_b64,
         delete_file,
         http_request,
+        export_files,
         update::install_info,
         update::update_check,
         update::update_download,

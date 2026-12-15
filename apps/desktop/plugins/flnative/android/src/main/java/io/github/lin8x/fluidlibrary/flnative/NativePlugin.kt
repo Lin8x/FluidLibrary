@@ -17,6 +17,9 @@ import android.view.WindowManager
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.content.FileProvider
+import androidx.activity.result.ActivityResult
+import android.provider.DocumentsContract
+import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
@@ -35,6 +38,8 @@ import javax.crypto.spec.GCMParameterSpec
 @InvokeArg class PathArgs { lateinit var path: String }
 @InvokeArg class ValueArgs { lateinit var value: String }
 @InvokeArg class SecureArgs { var on: Boolean = true }
+@InvokeArg class OutFile { var name: String = "export"; var mime: String = ""; var data: String = "" }
+@InvokeArg class FilesArgs { var files: Array<OutFile> = arrayOf() }
 @InvokeArg class MediaArgs { var title: String = ""; var text: String = ""; var playing: Boolean = false; var bg: Boolean = true; var pip: Boolean = true }
 @InvokeArg class SpeakArgs { lateinit var text: String; var rate: Float = 1f; var pitch: Float = 1f; var volume: Float = 1f; var lang: String? = null; var voice: String? = null }
 
@@ -68,6 +73,67 @@ class NativePlugin(private val activity: Activity) : Plugin(activity) {
             }
             ViewCompat.requestApplyInsets(root)
         }
+    }
+
+    // ---- export: save where the reader picks, or share ----
+    private var pendingFiles: Array<OutFile> = arrayOf()
+    private fun safeName(n: String) = n.replace(Regex("[\\\\/:*?\"<>|]+"), " ").trim().ifEmpty { "export" }
+    private fun mimeOf(f: OutFile) = f.mime.ifEmpty { "application/octet-stream" }
+
+    /** One file: the system's "save as" screen. Several: pick a folder, and each is saved in it. */
+    @Command
+    fun exportFiles(invoke: Invoke) {
+        val files = invoke.parseArgs(FilesArgs::class.java).files
+        if (files.isEmpty()) { invoke.resolve(JSObject().put("saved", 0)); return }
+        pendingFiles = files
+        if (files.size == 1) {
+            val i = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mimeOf(files[0])).putExtra(Intent.EXTRA_TITLE, safeName(files[0].name))
+            startActivityForResult(invoke, i, "exportOneDone")
+        } else {
+            startActivityForResult(invoke, Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), "exportTreeDone")
+        }
+    }
+    @ActivityCallback
+    fun exportOneDone(invoke: Invoke, result: ActivityResult) {
+        val uri = result.data?.data
+        if (result.resultCode != Activity.RESULT_OK || uri == null) { invoke.resolve(JSObject().put("saved", 0)); return }
+        try {
+            activity.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(Base64.decode(pendingFiles[0].data, Base64.DEFAULT)) }
+            invoke.resolve(JSObject().put("saved", 1))
+        } catch (e: Exception) { invoke.reject("Couldn't save: " + e.message) }
+    }
+    @ActivityCallback
+    fun exportTreeDone(invoke: Invoke, result: ActivityResult) {
+        val tree = result.data?.data
+        if (result.resultCode != Activity.RESULT_OK || tree == null) { invoke.resolve(JSObject().put("saved", 0)); return }
+        try {
+            val dir = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+            var n = 0
+            for (f in pendingFiles) {
+                val doc = DocumentsContract.createDocument(activity.contentResolver, dir, mimeOf(f), safeName(f.name)) ?: continue
+                activity.contentResolver.openOutputStream(doc, "wt")!!.use { it.write(Base64.decode(f.data, Base64.DEFAULT)) }
+                n++
+            }
+            invoke.resolve(JSObject().put("saved", n))
+        } catch (e: Exception) { invoke.reject("Couldn't save: " + e.message) }
+    }
+    /** Hand files to another app (messages, mail, Drive...) with the share sheet. */
+    @Command
+    fun shareFiles(invoke: Invoke) {
+        val files = invoke.parseArgs(FilesArgs::class.java).files
+        try {
+            val dir = File(activity.cacheDir, "shared").apply { deleteRecursively(); mkdirs() }
+            val uris = ArrayList<Uri>()
+            for (f in files) {
+                val file = File(dir, safeName(f.name)); file.writeBytes(Base64.decode(f.data, Base64.DEFAULT))
+                uris.add(FileProvider.getUriForFile(activity, activity.packageName + ".fbupdates", file))
+            }
+            val send = if (uris.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])
+                       else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            send.setType(if (files.isNotEmpty()) mimeOf(files[0]) else "*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            activity.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+            invoke.resolve(JSObject())
+        } catch (e: Exception) { invoke.reject("Couldn't share: " + e.message) }
     }
 
     @Command

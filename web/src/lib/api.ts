@@ -2,7 +2,7 @@
 export { call, flush, bookFile, onWrite } from "./core";
 export { readFile, addImported, coverFrom, colorsFor, ACCEPT, guessGenre } from "./books";
 export { openPdf, renderPage, pageText, reflow } from "./pdf";
-export { storage, kind, isTauri, isAndroid, invoke, getJSON, openExternal, download, pickFiles } from "./platform";
+export { storage, kind, isTauri, isAndroid, invoke, getJSON, openExternal, download, pickFiles, saveFiles, shareFiles, canShareFiles } from "./platform";
 export * as sync from "./sync";
 export * as updates from "./updates";
 export * as voices from "./voices";

@@ -18,6 +18,8 @@ Everything FluidLibrary's own window needs.
 - `allow-media-update`
 - `allow-media-poll`
 - `allow-media-stop`
+- `allow-export-files`
+- `allow-share-files`
 
 ## Permission Table
 
@@ -50,6 +52,32 @@ Enables the app_cert_sha256 command without any pre-configured scope.
 <td>
 
 Denies the app_cert_sha256 command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`flnative:allow-export-files`
+
+</td>
+<td>
+
+Enables the export_files command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`flnative:deny-export-files`
+
+</td>
+<td>
+
+Denies the export_files command without any pre-configured scope.
 
 </td>
 </tr>
@@ -284,6 +312,32 @@ Enables the set_secure command without any pre-configured scope.
 <td>
 
 Denies the set_secure command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`flnative:allow-share-files`
+
+</td>
+<td>
+
+Enables the share_files command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`flnative:deny-share-files`
+
+</td>
+<td>
+
+Denies the share_files command without any pre-configured scope.
 
 </td>
 </tr>

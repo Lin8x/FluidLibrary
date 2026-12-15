@@ -178,6 +178,47 @@ export function download(name: string, data: BlobPart, type = "application/octet
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
+export interface OutFile { name: string; data: string | Uint8Array; type?: string }
+const bytesOf = (d: string | Uint8Array) => (typeof d === "string" ? new TextEncoder().encode(d) : d);
+/**
+ * Save files where the reader picks: the system's save dialog for one file, a folder for several.
+ * Resolves with how many were saved (0 if they cancelled). The web app uses the File System
+ * Access API where the browser has it, and downloads otherwise.
+ */
+export async function saveFiles(files: OutFile[]): Promise<number> {
+  const enc = () => files.map((f) => ({ name: f.name, mime: f.type || "application/octet-stream", data: b64.enc(bytesOf(f.data)) }));
+  if (isAndroid) return ((await invoke<{ saved: number }>("plugin:flnative|export_files", { files: enc() })) || { saved: 0 }).saved;
+  if (isTauri) return invoke<number>("export_files", { files: enc() });
+  const w = window as any;
+  try {
+    if (files.length === 1 && w.showSaveFilePicker) {
+      const ext = files[0].name.split(".").pop() || "";
+      const h = await w.showSaveFilePicker({ suggestedName: files[0].name, types: ext ? [{ description: ext.toUpperCase() + " file", accept: { [files[0].type || "application/octet-stream"]: ["." + ext] } }] : undefined });
+      const st = await h.createWritable(); await st.write(bytesOf(files[0].data) as BlobPart); await st.close(); return 1;
+    }
+    if (files.length > 1 && w.showDirectoryPicker) {
+      const dir = await w.showDirectoryPicker({ mode: "readwrite" });
+      for (const f of files) { const h = await dir.getFileHandle(f.name, { create: true }); const st = await h.createWritable(); await st.write(bytesOf(f.data) as BlobPart); await st.close(); }
+      return files.length;
+    }
+  } catch (e: any) {
+    if (e && e.name === "AbortError") return 0;
+    throw e;
+  }
+  files.forEach((f) => download(f.name, bytesOf(f.data) as BlobPart, f.type));
+  return files.length;
+}
+/** Whether files can be handed to another app here (Android's share sheet, or the browser's). */
+export function canShareFiles(): boolean {
+  if (isAndroid) return true;
+  if (isTauri) return false;
+  try { return !!(navigator.canShare && navigator.canShare({ files: [new File(["{}"], "a.json", { type: "application/json" })] })); } catch { return false; }
+}
+export async function shareFiles(files: OutFile[]): Promise<void> {
+  if (isAndroid) return invoke("plugin:flnative|share_files", { files: files.map((f) => ({ name: f.name, mime: f.type || "application/octet-stream", data: b64.enc(bytesOf(f.data)) })) });
+  await navigator.share({ files: files.map((f) => new File([bytesOf(f.data) as BlobPart], f.name, { type: f.type || "application/octet-stream" })) });
+}
+
 export function pickFiles(accept: string, multiple = true): Promise<File[]> {
   return new Promise((res) => {
     const i = Object.assign(document.createElement("input"), { type: "file", accept, multiple });
