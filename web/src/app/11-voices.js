@@ -380,7 +380,11 @@ function splitEmph(text, words) {
 }
 async function synthOne(v, text, o) {
   const r = resolveVoice(v), tw = r.tw || {};
-  const human = o.sentence ? ttsOpt('ttsHuman') / 100 : 0, jit = () => 1 + (Math.random() * 2 - 1) * human * .035;
+  // Humanize: a small change of pace and pitch per sentence. Seeded by the text, so a sentence made
+  // ahead of time is the same one found in the cache when its turn comes.
+  let seed = 0; for (let i = 0; i < text.length; i++) seed = (seed * 31 + text.charCodeAt(i)) | 0;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) | 0; return ((seed >>> 8) & 0xffff) / 0xffff; };
+  const human = o.sentence ? ttsOpt('ttsHuman') / 100 : 0, jit = () => 1 + (rnd() * 2 - 1) * human * .035;
   const speed = ttsOpt('ttsSpeed') * (o.stress ? .93 : 1) * jit(), pitch = ttsOpt('ttsPitch') * (tw.pitch || 1) * (o.stress ? 1.03 : 1) * jit();
   const key = [v && v.custom ? JSON.stringify(v.custom) : v, text, speed.toFixed(3), pitch.toFixed(3), ttsOpt('ttsExpr'), ttsOpt('ttsVar')].join('|');
   if (PCACHE.has(key)) return PCACHE.get(key);
@@ -408,19 +412,39 @@ function audioOpts(v) {
 function sentenceText(i) { return sentSpans(i).flatMap(s => $$('.w', s)).map(w => w.textContent).join(' '); }
 function sentenceEmph(i) { return sentSpans(i).flatMap(s => $$('em .w, i .w', s)).map(w => w.textContent.replace(/[^\p{L}'-]/gu, '')); }
 // Read sentence t.s with a built-in voice: make it (and the next ones meanwhile), play it, follow the words.
+// Long sentences are read in pieces (split at commas, semicolons and dashes): the first piece starts
+// playing while the rest are still being made, and the pieces are made on several workers at once,
+// so a long sentence no longer means a long silence first.
+function speechPieces(text) {
+  const MAX = 120, out = []; let cur = '';
+  for (const bit of text.split(/(?<=[,;:—–])\s+/)) {
+    if (cur && (cur + ' ' + bit).length > MAX) { out.push(cur); cur = bit; } else cur = cur ? cur + ' ' + bit : bit;
+    while (cur.length > MAX * 1.6) { const cut = cur.lastIndexOf(' ', MAX); if (cut < 40) break; out.push(cur.slice(0, cut)); cur = cur.slice(cut + 1); }
+  }
+  if (cur) out.push(cur);
+  return out;
+}
 function voiceSpeak(t, text, ws, starts) {
   const gen = t.gen = (t.gen || 0) + 1, v = ttsVoiceSel();
   t.w = 0; showTTSPos(false); touchSess();
-  const line = i => synthLine(v, sentenceText(i), {sentence: true, emph: sentenceEmph(i)});
-  const now = line(t.s);
-  for (let k = 1; k <= 3; k++) if (sentenceText(t.s + k)) line(t.s + k).catch(() => {}); // made while this one plays
-  now.then(parts => {
+  const piecesOf = i => { const tx = sentenceText(i), emph = sentenceEmph(i); return speechPieces(tx).map(p => ({p, make: () => synthLine(v, p, {sentence: true, emph})})); };
+  const mine = piecesOf(t.s);
+  const made = mine.map(x => x.make()); // all pieces of this sentence at once, in order
+  for (let k = 1; k <= 2; k++) if (sentenceText(t.s + k)) piecesOf(t.s + k).slice(0, 2).forEach(x => x.make().catch(() => {})); // the next ones meanwhile
+  const stopped = e => { if (gen !== t.gen) return; t.on = false; updateTTSUI(); const m = friendlyVoiceErr(e); if (/isn't on this device/.test(m)) toast(m, 'Voices', () => voicesPage()); else toast('Reading aloud stopped: ' + m); };
+  let off = 0;
+  const next = async j => {
     if (gen !== t.gen || !t.on) return;
-    return API.voices.play(parts, Object.assign(audioOpts(v), {onTime: f => {
-      if (gen !== t.gen) return; const c = f * text.length; let i = starts.findIndex((s, j) => c >= s && (j === starts.length - 1 || c < starts[j + 1])); if (i < 0) i = 0;
+    if (j >= mine.length) { t.s++; t.w = 0; setTimeout(() => { if (gen === t.gen && t.on) { ttsSpeak(); savePos(); } }, ttsPause(t.s - 1) * 1000); return; }
+    const parts = await made[j]; if (gen !== t.gen || !t.on) return;
+    const o0 = off, len = mine[j].p.length + 1; off += len;
+    const ended = await API.voices.play(parts, Object.assign(audioOpts(v), {onTime: f => {
+      if (gen !== t.gen) return; const c = o0 + f * len; let i = starts.findIndex((s, q) => c >= s && (q === starts.length - 1 || c < starts[q + 1])); if (i < 0) i = 0;
       if (i !== t.w) { t.w = i; markWord(ws, i); pipWord(i); }
-    }})).then(ended => { if (!ended || gen !== t.gen || !t.on) return; t.s++; t.w = 0; setTimeout(() => { if (gen === t.gen && t.on) { ttsSpeak(); savePos(); } }, ttsPause(t.s - 1) * 1000); });
-  }).catch(e => { if (gen !== t.gen) return; t.on = false; updateTTSUI(); const m = friendlyVoiceErr(e); if (/isn't on this device/.test(m)) toast(m, 'Voices', () => voicesPage()); else toast('Reading aloud stopped: ' + m); });
+    }}));
+    if (ended) return next(j + 1);
+  };
+  next(0).catch(stopped);
 }
 
 /* ---------- smart reading: say numbers, money, dates and abbreviations like a narrator ---------- */

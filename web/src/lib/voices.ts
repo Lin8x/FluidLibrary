@@ -267,7 +267,14 @@ export function play(parts: Part | Part[], o: PlayOpts & { pitch?: number } = {}
   const list = Array.isArray(parts) ? parts : [Object.assign({}, parts, { pitch: o.pitch ?? parts.pitch })];
   ctx ??= new AudioContext();
   const c = ctx;
-  void c.resume();
+  // wait for the audio output to be running (it can be paused by the system); a stop() or a newer
+  // play() meanwhile replaces the token, and this one then never starts
+  const token = { srcs: [] as AudioBufferSourceNode[], done: (_e: boolean) => {} };
+  current = token;
+  const go = c.state === "running" ? Promise.resolve() : Promise.race([c.resume().catch(() => undefined), new Promise((r) => setTimeout(r, 1500))]);
+  return go.then(() => current === token ? start(c, list, o) : false);
+}
+function start(c: AudioContext, list: Part[], o: PlayOpts & { pitch?: number }): Promise<boolean> {
   // The chain: warmth and clarity shelves, then (studio sound) a rumble filter, a de-esser, a little
   // presence and a gentle compressor, the loudness evened out, and a touch of room.
   const out = c.createGain();
@@ -314,6 +321,9 @@ export function play(parts: Part | Part[], o: PlayOpts & { pitch?: number } = {}
     const done = (ended: boolean) => { clearInterval(timer); if (current?.srcs === srcs) current = undefined; setTimeout(() => out.disconnect(), 600); res(ended); };
     current = { srcs, done };
     srcs[srcs.length - 1].onended = () => done(true);
+    // if the "ended" event never comes (audio output paused by the system), don't hang the reading
+    const guard = setTimeout(() => { if (current?.srcs === srcs) { srcs.forEach((s) => { s.onended = null; }); done(c.state === "running"); } }, (dur + 3) * 1000);
+    srcs[srcs.length - 1].addEventListener("ended", () => clearTimeout(guard));
     if (o.onTime) timer = setInterval(() => o.onTime!(Math.max(0, Math.min(1, (c.currentTime - t0) / dur))), 80);
   });
 }
