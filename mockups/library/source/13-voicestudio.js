@@ -77,7 +77,10 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
         `<label class="tslider"><span>Humanize<small>Tiny natural changes in pace and pitch from sentence to sentence, so it never sounds like a loop</small></span><input type="range" min="0" max="100" step="5" value="${n.human}" data-nrange="human"><output>${n.human}%</output></label>`)}
       ${group('Sound', row('master', 'Studio sound', 'Audiobook mastering: even loudness (to the ACX audiobook standard), no low rumble, softer harsh "s" sounds, a touch of presence') +
         `<label class="tslider"><span>Room<small>From a dry booth to a warm, quiet room</small></span><input type="range" min="0" max="100" step="5" value="${n.room}" data-nrange="room"><output>${n.room}%</output></label>`)}
-      ${group('Pronunciations', `<p class="muted xs" style="margin:6px 0">Fix how names and words are said. Applies to every voice.</p>` + n.says.map(([w, s], i) => `<div class="row"><span class="grow"><b>${esc(w)}</b><small>said as “${esc(s)}”</small></span><button class="ib" data-vhear="say" aria-label="Hear it">${ico('play', 18)}</button><button class="ib" data-nsaydel="${i}" aria-label="Remove">${ico('trash', 18)}</button></div>`).join('') +
+      ${group('Pronunciations', `<p class="muted xs" style="margin:6px 0">Fix how names and words are said. Applies to every voice.</p>
+        <div class="seg wide" role="group" style="margin:4px 0 8px">${[['all', 'All books'], ['book', forBook ? 'This book' : 'One book…']].map(([k, l]) => `<button type="button" data-nscope="${k}" class="${(S.prefs.narr.scope || 'all') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 8px"><button class="btn sm" data-nimport>${ico('dl', 16)}Import a file</button><button class="btn sm ghost" data-nexport>${ico('share', 16)}Export</button></div>
+        <p class="muted xs" style="margin:0 0 8px">Imports pronunciation lexicons (.pls, the W3C standard used by audiobook tools), spreadsheets (.csv or .tsv: word, then how to say it), and .json or .txt lists. You see what's new or changed before anything is added.</p>` + n.says.map(([w, s], i) => `<div class="row"><span class="grow"><b>${esc(w)}</b><small>said as “${esc(s)}”</small></span><button class="ib" data-vhear="say" aria-label="Hear it">${ico('play', 18)}</button><button class="ib" data-nsaydel="${i}" aria-label="Remove">${ico('trash', 18)}</button></div>`).join('') +
         `<div class="vsay"><input type="text" placeholder="Word" data-nsw1><input type="text" placeholder="Say it like" data-nsw2><button class="btn sm" data-nsayadd>Add</button></div>
         <p class="muted xs">Names found in this book: <button class="linkbtn" data-nsug>Saltmere</button> · <button class="linkbtn" data-nsug>Corrin</button> · <button class="linkbtn" data-nsug>Wren</button></p>`)}`; };
   const server = () => `<p class="muted sm">For voices beyond what a phone can run, like cloning a voice from a recording: connect a voice server you run yourself. Any server with an OpenAI-compatible speech API works (for example Kokoro-FastAPI, or a Chatterbox or XTTS server for cloned voices). Your book's text goes only to your server.</p>
@@ -122,6 +125,13 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
     if (d.seg === 'npause' || b.closest('[data-seg="npause"]')) { const v = b.dataset.v || b.value; if (v) { S.prefs.narr.pauses = v; save('prefs'); return draw(); } }
     if (d.nsaydel) { S.prefs.narr.says.splice(+d.nsaydel, 1); save('prefs'); return draw(); }
     if (d.nsayadd != null) { const w = $('[data-nsw1]', body).value.trim(), s2 = $('[data-nsw2]', body).value.trim(); if (!w || !s2) return toast('Type the word and how to say it'); S.prefs.narr.says.push([w, s2]); save('prefs'); return draw(); }
+    if (d.nscope) { S.prefs.narr.scope = d.nscope; save('prefs'); return draw(); }
+    if (d.nimport != null) {
+      const ov2 = sheet('Import pronunciations', `<p class="sm"><b>fantasy-names.pls</b> · 26 words</p><div class="row"><span class="grow"><b>Aerith</b><small>said as “AIR-ith” · new</small></span><input type="checkbox" checked></div><div class="row"><span class="grow"><b>Caelum</b><small>said as “KAY-lum” · new</small></span><input type="checkbox" checked></div><div class="row"><span class="grow"><b>Saltmere</b><small>“SALT-mare” (you have “SALT-meer”) · changed</small></span><input type="checkbox"></div><p class="muted xs">…and 23 more new words</p>`, {center: true, foot: '<button class="btn ghost" data-sclose>Cancel</button><button class="btn pri" data-nimpok>Add 25 words</button>'});
+      ov2.querySelector('[data-nimpok]').onclick = () => { S.prefs.narr.says.push(['Aerith', 'AIR-ith'], ['Caelum', 'KAY-lum']); save('prefs'); closeOv(ov2); toast('Added 25 pronunciations'); draw(); };
+      return;
+    }
+    if (d.nexport != null) return toast('Saved FluidLibrary pronunciations.pls (also opens in other audiobook tools)');
     if (d.nsug != null) { $('[data-nsw1]', body).value = b.textContent; $('[data-nsw2]', body).focus(); }
   });
 };
