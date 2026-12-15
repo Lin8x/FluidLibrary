@@ -834,3 +834,17 @@ mark{background:rgba(255,200,0,.5);color:inherit;border-radius:3px}
 .lks{font-size:13px;margin:6px 0;line-height:1.4}.lks .pw{background:rgba(255,255,255,.3);border-radius:3px}.lks .pd{opacity:.65}
 .lkbar{height:3px;background:rgba(255,255,255,.25);border-radius:3px}.lkbar i{display:block;height:100%;background:#fff;border-radius:3px}
 .lkc{display:flex;gap:6px;width:100%;justify-content:center}.lkc .ib{color:#fff}
+
+/* round 7b fixes: roomier tabs and Create steps */
+.vtabs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.vtabs button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;font-size:12px;letter-spacing:0;line-height:1.2;min-width:0}
+.vtabs button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.vcreate{gap:14px}.vcreate>p{margin:0}
+.vstep{display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:start}.vstep .fld{margin:0}.vstep .fld>span{font-size:14px;font-weight:700;color:var(--ink);display:block;margin:3px 0 8px}
+.vnum{width:26px;height:26px;border-radius:50%;background:var(--accs);color:var(--acc);font-weight:700;font-size:13px;display:grid;place-items:center}
+.vbases{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.vbase{display:flex;gap:10px;align-items:center;text-align:left;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;line-height:1.25}
+.vbase b{display:block;font-size:13.5px}.vbase small{display:block;font-size:11.5px;color:var(--ink2)}.vbase.on{border-color:var(--acc);background:var(--accs)}.vbase.more{border-style:dashed;color:var(--acc)}
+.vmix{margin:0 0 0 38px}.vmixrow{grid-template-columns:minmax(7em,1fr) 1.4fr 3em auto}
+.vcreate .tslider{margin:4px 0 4px 38px}
+.vcfoot{margin-left:38px}

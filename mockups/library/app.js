@@ -3156,14 +3156,14 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
   const body = $('#vbody', ov); const forBook = !!R.el; let busy = {}, q = '', fam = 'all';
   let draft = edit || null;
   const sel = () => forBook ? curPV() : (S.prefs.voiceId || 'en_US-lessac-medium');
-  const tabs = () => `<div class="vtabs" role="tablist">${[['mine', 'My voices'], ['discover', 'Discover'], ['create', 'Create'], ['narration', 'Narration'], ['server', 'Voice server']].map(([k, l]) => `<button role="tab" class="${tab === k ? 'on' : ''}" data-vtab="${k}">${l}</button>`).join('')}</div>`;
+  const tabs = () => `<div class="vtabs" role="tablist">${[['mine', 'Mine', 'user'], ['discover', 'Discover', 'search'], ['create', 'Create', 'wand'], ['narration', 'Narration', 'book'], ['server', 'Server', 'cloud']].map(([k, l, i]) => `<button role="tab" class="${tab === k ? 'on' : ''}" data-vtab="${k}" aria-selected="${tab === k}">${ico(i, 18)}<span>${l}</span></button>`).join('')}</div>`;
   const tryBox = () => `<div class="vtry"><input type="text" data-vtext value="It was a quiet night in Saltmere, and the lanterns were moving again."><span class="muted xs">Type anything to hear it in a voice</span></div>`;
   const mine = () => {
     const m = allMine(), using = sel();
     return `${tryBox()}<div class="vlist">${m.map(v => `<div class="vitem ${using === v.id || using === v.id.slice(2) ? 'on' : ''}"><button class="vplay" data-vhear="${v.id}" aria-label="Hear ${esc(v.name)}">${ico('play', 20)}</button>
       <span class="grow"><b>${esc(v.name)} <span class="pill ${KINDC[v.kind]}">${v.kind}</span>${using === v.id || using === v.id.slice(2) ? ' <span class="pill acc">In use</span>' : ''}</b><small>${esc(v.sub)}</small></span>
       <span class="vact"><button class="btn sm pri" data-vuse2="${v.id}">Use</button><button class="ib" data-vmore="${v.id}" aria-label="More">${ico('more', 18)}</button></span></div>`).join('') || '<p class="muted sm">No voices yet: find some in Discover.</p>'}</div>
-      <button class="btn" data-vtab="create" style="margin-top:12px">${ico('plus', 16)}Create a custom voice</button>`;
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn pri" data-vtab="discover">${ico('search', 16)}Get more voices</button><button class="btn" data-vtab="create">${ico('wand', 16)}Create a custom voice</button></div>`;
   };
   const discover = () => {
     const ql = q.toLowerCase();
@@ -3182,14 +3182,17 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
     const d = draft || (draft = {id: 'c' + Date.now(), name: '', base: VS.kIn.length ? 'kokoro' : (S.prefs.pvIn[0] ? 'p:' + S.prefs.pvIn[0] : ''), mix: VS.kIn.length ? [[VS.kIn[0], 100]] : [], speed: 1, pitch: 1, expr: .67, warmth: 0, clarity: 0});
     const sl = (k, label, min, max, st, fmt, sub) => `<label class="tslider"><span>${label}${sub ? `<small>${sub}</small>` : ''}</span><input type="range" min="${min}" max="${max}" step="${st}" value="${d[k]}" data-cset="${k}"><output>${fmt(d[k])}</output></label>`;
     const studioOK = VS.kIn.length > 0;
-    return `<div class="vcreate"><p class="muted sm">Start from a voice you have, then shape it. ${studioOK ? 'Studio voices can also be blended: mix two or three to make a new one.' : 'Add a Studio voice in Discover to blend voices together.'}</p>
-      <label class="fld"><span>Name</span><input type="text" data-cname value="${esc(d.name)}" placeholder="For example: Bedtime, Fast study, Gran"></label>
-      <div class="fld"><span>Start from</span><div class="chips">${studioOK ? `<button class="chip ${d.base === 'kokoro' ? 'on' : ''}" data-cbase="kokoro">A blend of Studio voices</button>` : ''}${S.prefs.pvIn.map(k => `<button class="chip ${d.base === 'p:' + k ? 'on' : ''}" data-cbase="p:${k}">${esc((PVOICES.find(v => v.key === k) || {}).name || k)}</button>`).join('')}</div></div>
+    return `<div class="vcreate"><p class="muted sm">Start from a voice you have, then shape it. ${studioOK ? 'Studio voices can also be blended: mix two or three to make a new one.' : 'Get a Studio voice to blend voices together.'}</p>
+      <div class="vstep"><span class="vnum">1</span><label class="fld"><span>Name it</span><input type="text" data-cname value="${esc(d.name)}" placeholder="For example: Bedtime, Fast study, Gran"></label></div>
+      <div class="vstep"><span class="vnum">2</span><div class="fld"><span>Start from</span><div class="vbases">${studioOK ? `<button class="vbase ${d.base === 'kokoro' ? 'on' : ''}" data-cbase="kokoro">${ico('layers', 18)}<span><b>Blend Studio voices</b><small>Mix up to three</small></span></button>` : ''}${S.prefs.pvIn.map(k => `<button class="vbase ${d.base === 'p:' + k ? 'on' : ''}" data-cbase="p:${k}">${ico('head', 18)}<span><b>${esc((PVOICES.find(v => v.key === k) || {}).name || k)}</b><small>Light voice</small></span></button>`).join('')}${VS.kIn.map(k => `<button class="vbase ${d.base === 'kokoro' && d.mix.length === 1 && d.mix[0][0] === k ? 'on' : ''}" data-cone="${k}">${ico('head', 18)}<span><b>${KVOICES.find(v => v.key === k).name}</b><small>Studio voice</small></span></button>`).join('')}
+        <button class="vbase more" data-vtab="discover">${ico('plus', 18)}<span><b>Get more voices</b><small>Studio and Light</small></span></button></div></div></div>
+      <div class="vstep"><span class="vnum">3</span><div class="fld"><span>Shape the sound</span></div></div>
       ${d.base === 'kokoro' ? `<div class="vmix">${d.mix.map(([k, w], i) => `<div class="vmixrow"><select data-cmixv="${i}">${VS.kIn.map(x => `<option value="${x}" ${x === k ? 'selected' : ''}>${KVOICES.find(v => v.key === x).name}</option>`).join('')}</select><input type="range" min="0" max="100" step="5" value="${w}" data-cmixw="${i}"><output>${w}%</output>${d.mix.length > 1 ? `<button class="ib" data-cmixdel="${i}" aria-label="Remove from the blend">${ico('x', 16)}</button>` : ''}</div>`).join('')}
         ${d.mix.length < 3 && VS.kIn.length > d.mix.length ? `<button class="btn sm ghost" data-cmixadd>${ico('plus', 16)}Blend in another voice</button>` : ''}</div>` : ''}
       ${sl('speed', 'Speed', .5, 3, .05, x => (+x).toFixed(2).replace(/0$/, '') + '×')}${sl('pitch', 'Pitch', .7, 1.4, .02, x => (x >= 1 ? '+' : '') + Math.round((x - 1) * 100) + '%')}
       ${sl('expr', 'Expression', .2, 1.2, .02, x => Math.round(x * 100) + '%', 'Flatter or livelier')}${sl('warmth', 'Warmth', -8, 8, 1, x => (x > 0 ? '+' : '') + x + ' dB', 'Less or more bass')}${sl('clarity', 'Clarity', -8, 8, 1, x => (x > 0 ? '+' : '') + x + ' dB', 'Softer or crisper')}
       ${tryBox()}
+      <div class="vstep"><span class="vnum">4</span><div class="fld"><span>Try it, then save</span></div></div>
       <div class="vcfoot"><button class="btn" data-chear>${ico('play', 16)}Hear it</button><button class="btn pri" data-csave>${ico('check', 16)}Save voice</button></div></div>`;
   };
   const narration = () => { const n = S.prefs.narr, row = (k, t, s) => `<div class="row"><span class="grow">${t}<small>${s}</small></span><label class="sw2"><input type="checkbox" data-nsw="${k}" ${n[k] ? 'checked' : ''}><span></span></label></div>`;
@@ -3234,6 +3237,7 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
     if (d.vstudio != null) { busy.studio = 0; const tk = setInterval(() => { busy.studio += 8; if (busy.studio >= 100) { clearInterval(tk); delete busy.studio; VS.studio = true; save('prefs'); toast('Studio engine ready'); } draw(); }, 150); return; }
     if (d.vkget) { VS.kIn.push(d.vkget); save('prefs'); toast(KVOICES.find(v => v.key === d.vkget).name + ' added'); return draw(); }
     if (d.vget2) { busy[d.vget2] = 0; draw(); const k = d.vget2, tk = setInterval(() => { busy[k] += 12; if (busy[k] >= 100) { clearInterval(tk); delete busy[k]; S.prefs.pvIn.push(k); save('prefs'); toast('Voice ready'); } draw(); }, 150); return; }
+    if (d.cone) { draft.base = 'kokoro'; draft.mix = [[d.cone, 100]]; return draw(); }
     if (d.cbase) { draft.base = d.cbase; if (d.cbase === 'kokoro' && !draft.mix.length) draft.mix = [[VS.kIn[0], 100]]; return draw(); }
     if (d.cmixadd != null) { const free = VS.kIn.find(k => !draft.mix.some(m => m[0] === k)); draft.mix.push([free, 30]); return draw(); }
     if (d.cmixdel) { draft.mix.splice(+d.cmixdel, 1); return draw(); }
