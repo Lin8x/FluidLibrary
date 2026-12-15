@@ -378,8 +378,11 @@ self.onmessage = async (e) => {
 };`;
 // Kokoro runs single-threaded in a WebView (no SharedArrayBuffer), slower than real time on most
 // devices, so a small pool of workers makes the next sentences in parallel while one plays.
-const POOL = Math.max(1, Math.min(3, /Android|iPhone|iPad/i.test(navigator.userAgent) ? 2 : Math.floor((navigator.hardwareConcurrency || 4) / 3)));
-interface KW { w: Worker; busy: number; ready: Promise<StudioVoice[]> }
+// Each worker holds its own copy of the model (a few hundred MB once running), so phones with little
+// memory get one: two could make the system stop a worker in the middle of a sentence.
+const mem = (navigator as any).deviceMemory as number | undefined;
+const POOL = Math.max(1, Math.min(3, /Android|iPhone|iPad/i.test(navigator.userAgent) ? (mem && mem <= 4 ? 1 : 2) : Math.floor((navigator.hardwareConcurrency || 4) / 3)));
+interface KW { w: Worker; busy: number; ready: Promise<StudioVoice[]>; ids: Set<number> }
 let pool: KW[] = [];
 let kseq = 0;
 const kwait = new Map<number, { res: (m: any) => void; prog?: (p: number) => void }>();
@@ -387,9 +390,21 @@ function kcall(k: KW, msg: any, prog?: (p: number) => void): Promise<any> {
   k.busy++;
   return new Promise<any>((res, rej) => {
     const id = ++kseq;
-    kwait.set(id, { res: (m) => (m.ok ? res(m) : rej(new Error(m.error))), prog });
+    // A sentence should never take minutes: if it does, the worker is stuck (or was stopped by the
+    // system for memory). Start a fresh one, and let the caller try again, instead of waiting forever.
+    const limit = msg.type === "synth" ? 45_000 + String(msg.text || "").length * 400 : msg.type === "init" ? 600_000 : 60_000;
+    const t = setTimeout(() => { kdead(k, "The studio voice stopped responding"); }, limit);
+    k.ids.add(id);
+    kwait.set(id, { res: (m) => { clearTimeout(t); k.ids.delete(id); m.ok ? res(m) : rej(new Error(m.error)); }, prog });
     k.w.postMessage({ ...msg, id });
   }).finally(() => k.busy--);
+}
+// A worker that crashed or hung: fail what it was doing, take it out of the pool and end it.
+function kdead(k: KW, why: string): void {
+  pool = pool.filter((x) => x !== k);
+  for (const id of k.ids) { const w = kwait.get(id); kwait.delete(id); w?.res({ ok: false, error: why }); }
+  k.ids.clear();
+  try { k.w?.terminate(); } catch { /* gone */ }
 }
 export async function studioReady(): Promise<boolean> {
   return (await get<string>("studio:ok")) === "1";
@@ -423,11 +438,12 @@ function workerSource() {
   return srcP;
 }
 function startOne(onProgress?: (pct: number) => void): Promise<StudioVoice[]> {
-  const k = { w: undefined as unknown as Worker, busy: 0, ready: undefined as unknown as Promise<StudioVoice[]> };
+  const k = { w: undefined as unknown as Worker, busy: 0, ready: undefined as unknown as Promise<StudioVoice[]>, ids: new Set<number>() };
   k.ready = (async () => {
     const { src, wasm } = await workerSource();
     k.w = new Worker(src, { type: "module" });
     k.w.onmessage = (e) => { const w = kwait.get(e.data.id); if (!w) return; if (e.data.progress != null) return w.prog?.(e.data.progress); kwait.delete(e.data.id); w.res(e.data); };
+    k.w.onerror = () => kdead(k as KW, "The studio voice stopped (the device may be low on memory)");
     const r = await kcall(k, { type: "init", wasm }, onProgress);
     for (const [name, mix] of blends) await kcall(k, { type: "blend", name, mix });
     return r.voices as StudioVoice[];
@@ -437,6 +453,8 @@ function startOne(onProgress?: (pct: number) => void): Promise<StudioVoice[]> {
   return k.ready;
 }
 async function studioPool(): Promise<KW[]> {
+  if (!pool.length) startOne();
+  await pool[0].ready.catch(() => undefined);
   if (!pool.length) startOne();
   await pool[0].ready;
   while (pool.length < POOL) startOne(); // the rest warm up in the background
@@ -476,6 +494,13 @@ async function studioVoice(voice: string, mix?: [string, number][]): Promise<str
 export async function studioSynth(voice: string, text: string, o: SpeakOpts & { mix?: [string, number][] } = {}): Promise<{ pcm: Float32Array; rate: number }> {
   const v = await studioVoice(voice, o.mix);
   const k = await freeWorker();
-  const r = await kcall(k, { type: "synth", voice: v, text, speed: (o.speed || 1) / (o.pitch || 1) }).finally(() => k.busy--);
+  let r;
+  try { r = await kcall(k, { type: "synth", voice: v, text, speed: (o.speed || 1) / (o.pitch || 1) }).finally(() => k.busy--); }
+  catch (e) {
+    // the worker died or hung: once more on a fresh one (it learns any blend first)
+    if (!/stopped/.test(String((e as Error).message))) throw e;
+    const k2 = await freeWorker();
+    r = await kcall(k2, { type: "synth", voice: await studioVoice(voice, o.mix), text, speed: (o.speed || 1) / (o.pitch || 1) }).finally(() => k2.busy--);
+  }
   return { pcm: r.pcm, rate: r.rate };
 }

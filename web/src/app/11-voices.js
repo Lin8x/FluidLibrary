@@ -440,10 +440,12 @@ function sentenceEmph(i) { return sentSpans(i).flatMap(s => $$('em .w, i .w', s)
 // playing while the rest are still being made, and the pieces are made on several workers at once,
 // so a long sentence no longer means a long silence first.
 function speechPieces(text) {
-  const MAX = 120, out = []; let cur = '';
+  // the first piece is short, so the voice starts quickly even on a slow phone
+  const out = []; let cur = '';
+  const max = () => out.length ? 120 : 60;
   for (const bit of text.split(/(?<=[,;:—–])\s+/)) {
-    if (cur && (cur + ' ' + bit).length > MAX) { out.push(cur); cur = bit; } else cur = cur ? cur + ' ' + bit : bit;
-    while (cur.length > MAX * 1.6) { const cut = cur.lastIndexOf(' ', MAX); if (cut < 40) break; out.push(cur.slice(0, cut)); cur = cur.slice(cut + 1); }
+    if (cur && (cur + ' ' + bit).length > max()) { out.push(cur); cur = bit; } else cur = cur ? cur + ' ' + bit : bit;
+    while (cur.length > max() * 1.6) { const cut = cur.lastIndexOf(' ', max()); if (cut < 30) break; out.push(cur.slice(0, cut)); cur = cur.slice(cut + 1); }
   }
   if (cur) out.push(cur);
   return out;
