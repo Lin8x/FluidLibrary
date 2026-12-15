@@ -43,7 +43,7 @@ async function openReader(b, opts = {}) {
   buildReader();
   if (b.prog > 0 && b.prog < 1 && !opts.loc) setTimeout(() => toast(`Picked up where you left off${b.last ? ', ' + ago(+b.last) : ''}`), 300);
   if (opts.loc && opts.msg) setTimeout(() => toast(opts.msg), 300);
-  if (opts.listen && hasText(b) && R.view !== 'orig') { R.ptab = 'listen'; R.panel = true; buildReader(); setTimeout(startTTS, 120); }
+  if (opts.listen && hasText(b)) { if (R.view === 'orig') await setView('text', true); if (R.el !== el) return; R.ptab = 'listen'; R.panel = true; buildReader(); setTimeout(startTTS, 120); }
   else if (S.r.focus === 'rsvp' || S.r.focus === 'tele') setTimeout(() => { if (R.el && R.b === b) { R.focus = S.r.focus; S.r.focus === 'rsvp' ? rsvp() : tele(); } }, 700);
 }
 function closeReader(silent) {
@@ -434,7 +434,7 @@ function panelBody() {
       ${sw('prefs.eink', S.prefs.eink, 'E-ink mode', 'No animations, pure black on white')}<div class="rown">${S.prefs.forceR ? `<b>Every book uses your defaults</b><span>Per-book settings are switched off, so changes here change your defaults.</span>` : S.bookR[R.b.id] ? `<b>This book has its own settings</b><span>${esc(rSummary(S.bookR[R.b.id]))}</span>` : `<b>This book uses your defaults</b><span>Change anything here and it's kept for this book only.</span>`}<div>${!S.prefs.forceR && S.bookR[R.b.id] ? `<button class="btn sm" data-act="rdefault">Make these my defaults</button><button class="btn sm" data-act="rbookreset">Reset this book</button>` : ''}<button class="btn sm" data-act="rglobal">${ico('gear', 16)}Settings for all books</button></div></div>`;
   }
   if (R.ptab === 'listen' && !hasText(R.b)) return noText('Listening');
-  if (R.ptab === 'listen' && isOrig()) return `<div class="lockcard">${ico('head', 20)}<span class="grow"><b>Listening reads the text version</b><small>Switch to Reflowed text to follow along word by word.</small></span><button class="btn sm pri" data-act="totext">Switch</button></div>`;
+  if (R.ptab === 'listen' && isOrig()) return `<div class="lockcard">${ico('head', 20)}<span class="grow"><b>Listening reads the text version</b><small>Reading aloud uses the reflowed text, so you can follow along word by word.</small></span><button class="btn sm pri" data-act="totextplay">${ico('play', 16)}Read aloud</button></div>`;
   if (R.ptab === 'listen') {
     const t = R.tts;
     return `<div class="card" style="text-align:center;margin-top:6px"><div class="big" style="font-size:22px">${t && t.on ? 'Reading aloud' : t ? 'Paused' : 'Ready to read aloud'}</div><p class="muted sm">${!ttsOK() ? 'Pick a voice below, or download a natural one with Voices.' : t ? 'The marked sentence on the page is ' + (t.on ? 'being read now' : 'where it picks up') : 'Starts at the top of this page'}</p>
