@@ -297,12 +297,14 @@ function act(a, t) {
     defdraft: () => { act('savedesign', t); S.defDesign = S.draft.id; save('defDesign'); toast('Saved and set as your default'); },
     printbm: () => printSheet(), fakeprint: () => window.print(),
     fromcover: () => menu(t, mItems(['Use colors from', ...allBooks().slice(0, 12).map(b => [b.id, b.t])]), v => { const b = byId(v); Object.assign(S.draft, {c1: b.c[0], c2: b.c[2], preset: 'cover'}); render(true); }),
-    rdefault: () => { if (S.r.ttsSpeed) S.prefs.ttsSpeed = S.r.ttsSpeed; if (S.r.voice != null) S.prefs.voice = S.r.voice; save('prefs'); delete S.r.ttsSpeed; delete S.r.voice; Object.assign(S.rDef, clone(S.r)); store.set('r', S.rDef); delete S.bookR[R.b.id]; save('bookR'); refreshPanel(); toast('These are now your defaults for every book'); },
+    rdefault: () => { ['voice', ...Object.keys(TTS_DEF)].forEach(k => { if (S.r[k] != null) S.prefs[k] = S.r[k]; delete S.r[k]; }); save('prefs'); Object.assign(S.rDef, clone(S.r)); store.set('r', S.rDef); delete S.bookR[R.b.id]; save('bookR'); refreshPanel(); toast('These are now your defaults for every book'); },
     rbookreset: () => { delete S.bookR[R.b.id]; save('bookR'); S.r = clone(S.rDef); R.cdir = S.r.cdir; R.cmode = S.r.cmode; R.focus = S.r.focus === 'guide' ? 'guide' : null; buildReader(); toast('This book is back on your defaults'); },
     rsetdef: () => rGlobalSheet(),
     rglobal: () => rGlobalSheet(),
     rgoset: () => { while ($('#layer > .ov')) closeOv(); if (R.el) closeReader(); go('prefs-reading'); },
     totext: () => setView('text'),
+    voices: () => voicesSheet(),
+    ttsreset: () => { const keys = Object.keys(TTS_DEF); if (R.el && t.closest('.reader')) { keys.forEach(k => delete S.r[k]); save('r'); refreshPanel(); updateTTSUI(); } else { keys.forEach(k => delete S.prefs[k]); save('prefs'); render(true); } PCACHE.clear(); toast('Voice settings reset'); },
     bookrpage: () => { while ($('#layer > .ov')) closeOv(); if (R.el) closeReader(true); go('prefs-bookr'); },
     bropen: () => openReader(byId(id)),
     bookrall: () => { S.bookR = {}; save('bookR'); toast('Every book now uses your defaults'); if (R.el) { loadBookR(R.b); buildReader(); return refreshGlobal(); } render(true); },
@@ -368,7 +370,13 @@ document.addEventListener('change', e => {
   if (d.rtime) { t.closest('.ov')._r.times[+d.rtime] = t.value; return; }
   if (d.rb) { S.r[d.rb] = t.checked; save('r'); buildReader(); return; }
   if (false) { penCfg.stylusOnly = t.checked; toast(t.checked ? 'Only a stylus draws. Fingers and mouse turn pages and select text.' : 'Mouse and fingers draw too. Use the side arrows or keys to turn pages.'); return; }
-  if (d.voice !== undefined) { if (R.el && t.closest('.reader')) { S.r.voice = t.value; save('r'); updateTTSUI(); } else { S.prefs.voice = t.value; save('prefs'); } return; }
+  if (d.tset) {
+    const k = d.tset, val = +t.value, book = !!(R.el && t.closest('.reader'));
+    if (book) { S.r[k] = val; save('r'); } else { S.prefs[k] = val; save('prefs'); }
+    const o = t.parentElement.querySelector('output'); if (o) o.textContent = ({ttsSpeed: x => x.toFixed(2).replace(/0$/, '') + '×', ttsPitch: x => (x >= 1 ? '+' : '') + Math.round((x - 1) * 100) + '%', ttsVol: x => Math.round(x * 100) + '%', ttsGap: x => x.toFixed(1) + ' s', ttsParaGap: x => x.toFixed(1) + ' s', ttsBass: x => (x > 0 ? '+' : '') + x + ' dB', ttsTreble: x => (x > 0 ? '+' : '') + x + ' dB'}[k] || (x => Math.round(x * 100) + '%'))(val);
+    PCACHE.clear(); if (book) updateTTSUI(); return;
+  }
+  if (d.voice !== undefined) { PCACHE.clear(); if (R.el && t.closest('.reader')) { S.r.voice = t.value; save('r'); updateTTSUI(); refreshPanel(); } else { S.prefs.voice = t.value; save('prefs'); } return; }
   if (d.vocab) { const v = store.get('vocab', null); if (v) { v[+d.vocab][3] = t.checked; store.set('vocab', v); } return; }
   if (d.bmfilter !== undefined) { S.bmFilter = t.value; return render(true); }
   if (d.citebook !== undefined) { $('#cite').textContent = citation(byId(t.value)); return; }

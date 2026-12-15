@@ -74,6 +74,8 @@ async fn tts_speak<R: Runtime>(
     _app: tauri::AppHandle<R>,
     text: String,
     rate: f32,
+    pitch: Option<f32>,
+    volume: Option<f32>,
     lang: Option<String>,
     voice: Option<String>,
 ) -> Result<serde_json::Value, String> {
@@ -81,12 +83,15 @@ async fn tts_speak<R: Runtime>(
     return _app
         .native()
         .0
-        .run_mobile_plugin_async("ttsSpeak", serde_json::json!({ "text": text, "rate": rate, "lang": lang, "voice": voice }))
+        .run_mobile_plugin_async(
+            "ttsSpeak",
+            serde_json::json!({ "text": text, "rate": rate, "pitch": pitch.unwrap_or(1.0), "volume": volume.unwrap_or(1.0), "lang": lang, "voice": voice }),
+        )
         .await
         .map_err(|e| e.to_string());
     #[cfg(not(target_os = "android"))]
     {
-        let _ = (text, rate, lang, voice);
+        let _ = (text, rate, pitch, volume, lang, voice);
         Err("no-engine".into())
     }
 }

@@ -5,6 +5,7 @@ export { openPdf, renderPage, pageText, reflow } from "./pdf";
 export { storage, kind, isTauri, isAndroid, invoke, getJSON, openExternal, download, pickFiles } from "./platform";
 export * as sync from "./sync";
 export * as updates from "./updates";
+export * as voices from "./voices";
 export const VERSION: string = __APP_VERSION__;
 import qrcode from "qrcode-generator";
 /** A QR code as an SVG string (black on white). */

@@ -35,7 +35,7 @@ import javax.crypto.spec.GCMParameterSpec
 @InvokeArg class PathArgs { lateinit var path: String }
 @InvokeArg class ValueArgs { lateinit var value: String }
 @InvokeArg class SecureArgs { var on: Boolean = true }
-@InvokeArg class SpeakArgs { lateinit var text: String; var rate: Float = 1f; var lang: String? = null; var voice: String? = null }
+@InvokeArg class SpeakArgs { lateinit var text: String; var rate: Float = 1f; var pitch: Float = 1f; var volume: Float = 1f; var lang: String? = null; var voice: String? = null }
 
 @TauriPlugin
 class NativePlugin(private val activity: Activity) : Plugin(activity) {
@@ -202,9 +202,11 @@ class NativePlugin(private val activity: Activity) : Plugin(activity) {
             if (v != null) t.voice = v
             else if (!a.lang.isNullOrEmpty()) t.language = java.util.Locale.forLanguageTag(a.lang!!)
             t.setSpeechRate(a.rate)
+            t.setPitch(a.pitch)
             val id = "fl" + (++utt)
             speaking[id] = invoke
-            if (t.speak(a.text, TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) speaking.remove(id)?.reject("error")
+            val params = android.os.Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, a.volume.coerceIn(0f, 1f)) }
+            if (t.speak(a.text, TextToSpeech.QUEUE_FLUSH, params, id) != TextToSpeech.SUCCESS) speaking.remove(id)?.reject("error")
         }
     }
 

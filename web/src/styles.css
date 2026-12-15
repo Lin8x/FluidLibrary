@@ -714,3 +714,15 @@ mark{background:rgba(255,200,0,.5);color:inherit;border-radius:3px}
 .qb.dim{opacity:.5}
 
 .secthead a{text-decoration:none}
+
+/* read-aloud controls */
+.tsel{display:flex;gap:8px;align-items:center}.tsel select{flex:1;min-width:0}
+.tslider{display:grid;grid-template-columns:minmax(7em,auto) 1fr 4.2em;align-items:center;gap:10px;margin:10px 0;font-size:13.5px;font-weight:600;color:var(--ink)}
+.tslider small{display:block;font-weight:400;color:var(--ink2);font-size:11.5px}
+.tslider input{width:100%;accent-color:var(--acc)}.tslider output{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink2);font-weight:500}
+.vrow .grow{min-width:0}.vrow .bar{display:block}
+.linkbtn{background:none;border:0;padding:0;color:var(--acc);text-decoration:underline;cursor:pointer;font:inherit}
+/* the read-aloud bar sits on the page, so it takes the page's colours, not the app's */
+.reader .rbot .pill{background:color-mix(in srgb,var(--pk) 10%,transparent);color:var(--pk)}
+.reader .rbot .btn:not(.pri){background:color-mix(in srgb,var(--pk) 8%,transparent);color:var(--pk);border-color:color-mix(in srgb,var(--pk) 20%,transparent)}
+.reader .rbot .ib{color:var(--pk)}

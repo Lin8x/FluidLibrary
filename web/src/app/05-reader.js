@@ -437,12 +437,11 @@ function panelBody() {
   if (R.ptab === 'listen' && isOrig()) return `<div class="lockcard">${ico('head', 20)}<span class="grow"><b>Listening reads the text version</b><small>Switch to Reflowed text to follow along word by word.</small></span><button class="btn sm pri" data-act="totext">Switch</button></div>`;
   if (R.ptab === 'listen') {
     const t = R.tts;
-    return `<div class="card" style="text-align:center;margin-top:6px"><div class="big" style="font-size:22px">${t && t.on ? 'Reading aloud' : t ? 'Paused' : 'Ready to read aloud'}</div><p class="muted sm">${!ttsOK() ? (NTTS ? 'This phone has no text-to-speech app yet. Tap Get voices below.' : 'This device has no read-aloud voices.') : t ? 'The marked sentence on the page is ' + (t.on ? 'being read now' : 'where it picks up') : 'Starts at the top of this page'}</p>
+    return `<div class="card" style="text-align:center;margin-top:6px"><div class="big" style="font-size:22px">${t && t.on ? 'Reading aloud' : t ? 'Paused' : 'Ready to read aloud'}</div><p class="muted sm">${!ttsOK() ? 'Pick a voice below, or download a natural one with Voices.' : t ? 'The marked sentence on the page is ' + (t.on ? 'being read now' : 'where it picks up') : 'Starts at the top of this page'}</p>
       <div style="display:flex;justify-content:center;gap:8px"><button class="ib" data-tts="back" aria-label="Previous sentence">${ico('undo')}</button><button class="btn pri lg" data-tts="toggle">${ico(t && t.on ? 'pause' : 'play', 18)}${t && t.on ? 'Pause' : 'Play'}</button><button class="ib" data-tts="fwd" aria-label="Next sentence">${ico('redo')}</button></div></div>
-      <h4>Speed</h4>${seg('ttsspeed', [[.75,'0.75×'],[1,'1×'],[1.25,'1.25×'],[1.5,'1.5×'],[2,'2×']], ttsRate(), true)}
-      <h4>Voice</h4><select data-voice aria-label="Voice"><option value="">System default</option>${voiceOpts()}</select>${NTTS ? '<button class="btn sm" data-tts="get" style="margin-top:6px">Get more voices</button>' : ''}
+      <h4>Voice for this book</h4>${ttsControls(true)}
       <h4>Sleep timer</h4>${seg('sleep', [[0,'Off'],[15,'15 min'],[30,'30 min'],['ch','End of chapter']], t ? t.sleep || 0 : 0, true)}
-      <p class="muted xs">Uses your device's own voices${S.plat === 'desktop' ? '' : ' (natural voices can be added in your system settings)'}. The page follows along.</p>`;
+      <p class="muted xs">Built-in natural voices run on this device, offline; your device's own voices work too. Changes here are kept for this book. The page follows along.</p>`;
   }
   const hs = S.hl.filter(h => h.book === R.b.id), bms = S.bms.filter(m => m.book === R.b.id), inks = inkPages();
   const hlNote = !hasText(R.b) ? '<p class="muted sm">Highlights need text. Use the pen to mark up the page, or recognize the text first.</p>' : isOrig() ? '<p class="muted sm">Highlight in Reflowed text. The pen works on the original pages.</p>' : '<p class="muted sm">Select text with your mouse or finger, then pick a color.</p>';
