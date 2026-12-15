@@ -93,3 +93,18 @@ function voicesPage() {
 }
 
 document.addEventListener('click', e => { const b = e.target.closest('[data-follow7]'); if (!b) return; S.prefs.follow = b.dataset.follow7; save('prefs'); if (R.el) { R.el.className = readerClasses(); refreshPanel(); } });
+
+// Picture-in-picture and lock-screen previews (the real app uses Android's picture-in-picture and a
+// media notification, and the Document Picture-in-Picture window on Windows, Linux and the web).
+function curSentence() { const t = R.tts, ss = R.el ? $$('.s', R.el) : []; const s = ss[(t && t.s) || 0]; return s ? $$('.w', s).map((w, i) => `<span class="${t && i === t.w ? 'pw' : t && i < t.w ? 'pd' : ''}">${esc(w.textContent)}</span>`).join(' ') : 'The light did not fall where it should.'; }
+function pipDemo() {
+  $$('.pipwin').forEach(x => x.remove());
+  const w = document.createElement('div'); w.className = 'pipwin'; w.innerHTML = `<div class="piph"><span class="grow">${esc(R.b ? R.b.t : 'Static Over Ardent')}<small>Chapter 2 · ${esc(pvName(curPV()).split(' · ')[0])}</small></span><button class="ib" data-pipx aria-label="Close">${ico('x', 16)}</button></div><p class="pipt">${curSentence()}</p><div class="pipc"><button class="ib" data-tts="back" aria-label="Previous sentence">${ico('undo', 18)}</button><button class="pipplay" data-tts="toggle" aria-label="Play or pause">${ico(R.tts && R.tts.on ? 'pause' : 'play', 20)}</button><button class="ib" data-tts="fwd" aria-label="Next sentence">${ico('redo', 18)}</button></div>`;
+  document.body.appendChild(w); w.querySelector('[data-pipx]').onclick = () => { clearInterval(w._t); w.remove(); };
+  w._t = setInterval(() => { if (!w.isConnected) return clearInterval(w._t); w.querySelector('.pipt').innerHTML = curSentence(); }, 250);
+  toast('This floats over other apps while FluidLibrary reads');
+}
+function lockDemo() {
+  const ov = sheet('Lock screen', `<div class="lockdemo"><div class="lkclock">9:41</div><div class="lkcard"><div class="lkart">${R.b ? cover(R.b, 'xs') : ''}</div><div class="grow"><b>${esc(R.b ? R.b.t : 'Static Over Ardent')}</b><small>FluidLibrary · Chapter 2</small><p class="lks">${curSentence()}</p><div class="lkbar"><i style="width:34%"></i></div></div><div class="lkc"><button class="ib">${ico('undo', 20)}</button><button class="ib">${ico(R.tts && R.tts.on ? 'pause' : 'play', 24)}</button><button class="ib">${ico('redo', 20)}</button></div></div></div><p class="muted sm">Play, pause and skip a sentence from the lock screen, the notification shade, headphones or a car. The sentence being read shows too.</p>`, {center: true});
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-act7]'); if (!b) return; if (b.dataset.act7 === 'pipdemo') pipDemo(); if (b.dataset.act7 === 'lockdemo') lockDemo(); }, true);

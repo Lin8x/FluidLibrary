@@ -823,3 +823,14 @@ mark{background:rgba(255,200,0,.5);color:inherit;border-radius:3px}
 .reader.rf-karaoke .speak{background:transparent;box-shadow:none}.reader.rf-karaoke .speak .w.spoken,.reader.rf-karaoke .speakw{color:var(--acc)!important;background:transparent!important}.reader.rf-karaoke .speakw{text-decoration:underline 2px var(--acc);text-underline-offset:4px}
 .reader.rfdim .flow .w{opacity:.38;transition:opacity .25s}.reader.rfdim .flow .speak .w{opacity:1}
 .rback{position:absolute;left:50%;bottom:110px;transform:translateX(-50%);z-index:8;display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:99px;border:0;background:var(--acc);color:#fff;font-weight:600;font-size:14px;box-shadow:0 8px 24px -6px rgba(0,0,0,.45);cursor:pointer}
+
+/* picture-in-picture sentence window and lock screen preview */
+.pipwin{position:fixed;right:16px;bottom:96px;width:min(320px,86vw);z-index:400;background:#14151a;color:#f3f1ec;border-radius:16px;box-shadow:0 18px 50px -10px rgba(0,0,0,.6);padding:12px 14px;font-family:Inter,system-ui,sans-serif;animation:pop .2s}
+.piph{display:flex;align-items:flex-start;gap:8px;font-weight:600;font-size:13px}.piph small{display:block;font-weight:400;opacity:.65;font-size:11.5px}.piph .ib{color:#fff;width:28px;height:28px}
+.pipt{font-family:Literata,Georgia,serif;font-size:17px;line-height:1.45;margin:10px 0}.pipt .pw{background:var(--acc);color:#fff;border-radius:4px;padding:0 2px}.pipt .pd{opacity:.6}
+.pipc{display:flex;justify-content:center;align-items:center;gap:14px}.pipc .ib{color:#fff}.pipplay{width:44px;height:44px;border-radius:50%;border:0;background:var(--acc);color:#fff;display:grid;place-items:center;cursor:pointer}
+.lockdemo{background:linear-gradient(160deg,#1d2440,#3a2a4a);border-radius:18px;padding:18px;color:#fff;margin:6px 0 12px}.lkclock{font-size:54px;font-weight:300;text-align:center;margin:6px 0 16px}
+.lkcard{display:flex;gap:12px;align-items:center;background:rgba(255,255,255,.14);backdrop-filter:blur(10px);border-radius:16px;padding:12px;flex-wrap:wrap}.lkcard .grow{flex:1;min-width:0}.lkcard small{display:block;opacity:.7;font-size:12px}
+.lks{font-size:13px;margin:6px 0;line-height:1.4}.lks .pw{background:rgba(255,255,255,.3);border-radius:3px}.lks .pd{opacity:.65}
+.lkbar{height:3px;background:rgba(255,255,255,.25);border-radius:3px}.lkbar i{display:block;height:100%;background:#fff;border-radius:3px}
+.lkc{display:flex;gap:6px;width:100%;justify-content:center}.lkc .ib{color:#fff}

@@ -1200,6 +1200,10 @@ function panelBody() {
       <p class="muted xs" style="margin:6px 0">${{box: 'The word being read gets a solid box; its sentence is softly tinted.', under: 'The word being read is underlined; nothing else changes.', karaoke: 'Words change colour as they are read, like song lyrics.'}[S.prefs.follow || 'box']}</p>
       ${sw('prefs.followTurn', S.prefs.followTurn !== false, 'Turn pages for me', 'The page turns when reading moves onto the next one. Page away yourself and it waits, with a button back.')}
       ${sw('prefs.followDim', !!S.prefs.followDim, 'Dim the rest of the page', 'Only the sentence being read stays bright')}
+      <h4>When you leave the app</h4>
+      ${sw('prefs.bgRead', S.prefs.bgRead !== false, 'Keep reading in the background', 'Reading carries on with the screen off or in another app, with play, pause and skip on the lock screen and in the notification')}
+      ${sw('prefs.pip', S.prefs.pip !== false, 'Floating sentence window', 'When you leave the app while it reads, a small window shows the sentence being read, word by word')}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 2px"><button class="btn sm" data-act7="pipdemo">${ico('expand', 16)}Show the floating window</button><button class="btn sm ghost" data-act7="lockdemo">${ico('bell', 16)}Show the lock screen</button></div>
       <h4>Audiobook</h4>${R.b.audio ? `<div class="row"><span class="grow">The Lantern Cartographer (audiobook)<small>Paired · 11 h 20 min · synced to this page</small></span><button class="btn sm" data-act="audiobook">Switch</button></div>` : `<div class="row"><span class="grow">No audiobook paired<small>Add an M4B or MP3 folder and FluidLibrary lines it up with the text</small></span><button class="btn sm ghost">Pair</button></div>`}`;
   }
   const hs = S.hl.filter(h => h.book === R.b.id), bms = S.bms.filter(m => m.book === R.b.id), inks = inkPages();
@@ -3107,6 +3111,21 @@ function voicesPage() {
 }
 
 document.addEventListener('click', e => { const b = e.target.closest('[data-follow7]'); if (!b) return; S.prefs.follow = b.dataset.follow7; save('prefs'); if (R.el) { R.el.className = readerClasses(); refreshPanel(); } });
+
+// Picture-in-picture and lock-screen previews (the real app uses Android's picture-in-picture and a
+// media notification, and the Document Picture-in-Picture window on Windows, Linux and the web).
+function curSentence() { const t = R.tts, ss = R.el ? $$('.s', R.el) : []; const s = ss[(t && t.s) || 0]; return s ? $$('.w', s).map((w, i) => `<span class="${t && i === t.w ? 'pw' : t && i < t.w ? 'pd' : ''}">${esc(w.textContent)}</span>`).join(' ') : 'The light did not fall where it should.'; }
+function pipDemo() {
+  $$('.pipwin').forEach(x => x.remove());
+  const w = document.createElement('div'); w.className = 'pipwin'; w.innerHTML = `<div class="piph"><span class="grow">${esc(R.b ? R.b.t : 'Static Over Ardent')}<small>Chapter 2 · ${esc(pvName(curPV()).split(' · ')[0])}</small></span><button class="ib" data-pipx aria-label="Close">${ico('x', 16)}</button></div><p class="pipt">${curSentence()}</p><div class="pipc"><button class="ib" data-tts="back" aria-label="Previous sentence">${ico('undo', 18)}</button><button class="pipplay" data-tts="toggle" aria-label="Play or pause">${ico(R.tts && R.tts.on ? 'pause' : 'play', 20)}</button><button class="ib" data-tts="fwd" aria-label="Next sentence">${ico('redo', 18)}</button></div>`;
+  document.body.appendChild(w); w.querySelector('[data-pipx]').onclick = () => { clearInterval(w._t); w.remove(); };
+  w._t = setInterval(() => { if (!w.isConnected) return clearInterval(w._t); w.querySelector('.pipt').innerHTML = curSentence(); }, 250);
+  toast('This floats over other apps while FluidLibrary reads');
+}
+function lockDemo() {
+  const ov = sheet('Lock screen', `<div class="lockdemo"><div class="lkclock">9:41</div><div class="lkcard"><div class="lkart">${R.b ? cover(R.b, 'xs') : ''}</div><div class="grow"><b>${esc(R.b ? R.b.t : 'Static Over Ardent')}</b><small>FluidLibrary · Chapter 2</small><p class="lks">${curSentence()}</p><div class="lkbar"><i style="width:34%"></i></div></div><div class="lkc"><button class="ib">${ico('undo', 20)}</button><button class="ib">${ico(R.tts && R.tts.on ? 'pause' : 'play', 24)}</button><button class="ib">${ico('redo', 20)}</button></div></div></div><p class="muted sm">Play, pause and skip a sentence from the lock screen, the notification shade, headphones or a car. The sentence being read shows too.</p>`, {center: true});
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-act7]'); if (!b) return; if (b.dataset.act7 === 'pipdemo') pipDemo(); if (b.dataset.act7 === 'lockdemo') lockDemo(); }, true);
 /* ---------- round 7b: the Voices page redesigned: My voices, Discover, Create, Voice server ---------- */
 // Simulated. Real app: Piper voices (light, 59 languages), Kokoro "Studio" voices (most natural,
 // English first; one ~90 MB engine, then each voice is half a megabyte), custom voices made from a

@@ -498,6 +498,10 @@ function panelBody() {
       <p class="muted xs" style="margin:6px 0">${{box: 'The word being read gets a solid box; its sentence is softly tinted.', under: 'The word being read is underlined; nothing else changes.', karaoke: 'Words change colour as they are read, like song lyrics.'}[S.prefs.follow || 'box']}</p>
       ${sw('prefs.followTurn', S.prefs.followTurn !== false, 'Turn pages for me', 'The page turns when reading moves onto the next one. Page away yourself and it waits, with a button back.')}
       ${sw('prefs.followDim', !!S.prefs.followDim, 'Dim the rest of the page', 'Only the sentence being read stays bright')}
+      <h4>When you leave the app</h4>
+      ${sw('prefs.bgRead', S.prefs.bgRead !== false, 'Keep reading in the background', 'Reading carries on with the screen off or in another app, with play, pause and skip on the lock screen and in the notification')}
+      ${sw('prefs.pip', S.prefs.pip !== false, 'Floating sentence window', 'When you leave the app while it reads, a small window shows the sentence being read, word by word')}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 2px"><button class="btn sm" data-act7="pipdemo">${ico('expand', 16)}Show the floating window</button><button class="btn sm ghost" data-act7="lockdemo">${ico('bell', 16)}Show the lock screen</button></div>
       <h4>Audiobook</h4>${R.b.audio ? `<div class="row"><span class="grow">The Lantern Cartographer (audiobook)<small>Paired · 11 h 20 min · synced to this page</small></span><button class="btn sm" data-act="audiobook">Switch</button></div>` : `<div class="row"><span class="grow">No audiobook paired<small>Add an M4B or MP3 folder and FluidLibrary lines it up with the text</small></span><button class="btn sm ghost">Pair</button></div>`}`;
   }
   const hs = S.hl.filter(h => h.book === R.b.id), bms = S.bms.filter(m => m.book === R.b.id), inks = inkPages();
