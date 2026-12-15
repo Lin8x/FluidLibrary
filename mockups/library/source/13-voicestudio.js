@@ -202,7 +202,7 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
       return `<details class="vgroup ${modOn(g) ? '' : 'off'}" ${openG[g] != null ? (openG[g] ? 'open' : '') : gi < 2 || !adv ? 'open' : ''} data-vg="${g}"><summary>${m ? `<label class="vbyp" title="On or off (bypass)"><input type="checkbox" data-cmod="${m[0]}" ${d[m[0]] ? 'checked' : ''} aria-label="${g} on"><span></span></label>` : ''}<span class="grow"><b>${g}</b><small>${m ? m[2] : VMODHELP[g] || ''}</small></span><span class="muted xs">${!modOn(g) ? 'Off' : changed(ps) ? changed(ps) + ' changed' : m ? 'On' : 'Default'}</span>${ico('chevr', 16)}</summary>
         ${shown.map(row).join('')}${changed(ps) ? `<button class="btn sm ghost" data-cresetg="${gi}">${ico('undo', 14)}Reset ${g.toLowerCase()}</button>` : ''}</details>`; };
     // Simple: the controls most people need, in one card
-    const simpleCard = () => `<div class="vgroup vsimple">${VPROPS.flatMap(([, ps]) => ps).filter(x => x[9] && !(x[8] && !light)).map(row).join('')}<p class="muted xs" style="padding:8px 14px 12px;margin:0">Advanced shows every control: EQ bands, compressor, de-esser and each effect, with on/off switches and Mix.</p></div>`;
+    const simpleCard = () => `<div class="vgroup vsimple">${VPROPS.flatMap(([g, ps]) => ps.map(x => x[1] === 'Mix' ? [x[0], g, 'How much of the ' + g.toLowerCase() + ' you hear', ...x.slice(3)] : x)).filter(x => x[9] && !(x[8] && !light)).map(row).join('')}<p class="muted xs" style="padding:8px 14px 12px;margin:0">Advanced shows every control: EQ bands, compressor, de-esser and each effect, with on/off switches and Mix.</p></div>`;
     const studioOK = VS.kIn.length > 0;
     const editing = VS.custom.some(c => c.id === d.id);
     return `<div class="vcreate">${editing ? `<div class="vediting">${ico('edit', 18)}<span class="grow"><b>Editing ${esc(VS.custom.find(c => c.id === d.id).name)}</b><small>Changes apply everywhere this voice is used once you save.</small></span><button class="btn sm ghost" data-cnew>New voice</button></div>` : `<div class="vimprow"><p class="muted sm" style="margin:0">Start from a voice you have, then shape it. ${studioOK ? 'Studio voices can also be blended: mix two or three to make a new one.' : 'Get a Studio voice to blend voices together.'}</p><button class="btn sm" data-vimport>${ico('dl', 16)}Import a voice file</button></div>`}
@@ -214,14 +214,13 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
         ${d.mix.length < 3 && VS.kIn.length > d.mix.length ? `<button class="btn sm ghost" data-cmixadd>${ico('plus', 16)}Blend in another voice</button>` : ''}</div>` : ''}
       <div class="vshapes"><span class="muted xs">Presets</span><div class="vfx">${VFX.map(([k, l]) => `<button class="vfxb ${(d.fx || 'none') === k ? 'on' : ''}" data-cfx="${k}"><span class="vfxi">${{none: '○', demon: '😈', robot: '🤖', radio: '📻', phone: '☎️', walkie: '📟', cave: '🏔️', ghost: '👻', giant: '🗿', tiny: '🐭', alien: '👽', announcer: '🏟️'}[k]}</span>${l}</button>`).join('')}</div></div>
       <div class="vshapes"><span class="muted xs">Quick changes: tap again to go further</span><div class="chips">${VSHAPES.map(([k, l]) => `<button class="chip" data-cshape="${k}">${l}</button>`).join('')}</div></div>
-      <div class="vmodebar">${seg('vadv', [['simple', 'Simple'], ['adv', 'Advanced']], adv ? 'adv' : 'simple')}<span class="grow"></span><button class="btn sm ghost" data-cresetall title="Every control back to its default">${ico('undo', 16)}Reset all</button><button class="btn sm ghost" data-cab title="Hold to hear the voice with none of these changes (A/B)">${ico('swap', 16)}Hold to hear original</button></div>
+      <div class="vmodebar">${seg('vadv', [['simple', 'Simple'], ['adv', 'Advanced']], adv ? 'adv' : 'simple')}<span class="grow"></span><button class="btn sm ghost" data-cresetall title="Every control back to its default">${ico('undo', 16)}Reset all</button></div>
       ${adv ? VPROPS.map(card).join('') : simpleCard()}
-      ${!light ? '<p class="muted xs vnote">Expression and Rhythm are for Light voices. Studio voices set their own delivery.</p>' : ''}
       ${tryBox()}
       <div class="vstep"><span class="vnum">4</span><div class="fld"><span>Dialogue voice</span><small class="muted" style="display:block;margin:-4px 0 8px">The voice for words in quotes when this voice is reading. Pick one to pair with it, or leave it to the Narration setting.</small>
         <select data-cdlg><option value="">Use the Narration setting</option><option value="none" ${d.dlg === 'none' ? 'selected' : ''}>None: read dialogue in this voice</option>${allMine().filter(v => v.id !== 'c:' + d.id).map(v => `<option value="${v.id}" ${d.dlg === v.id ? 'selected' : ''}>${esc(v.name)} (${v.kind})</option>`).join('')}</select></div></div>
       <div class="vstep"><span class="vnum">5</span><div class="fld"><span>Try it, then save</span></div></div>
-      <div class="vcfoot"><button class="btn" data-chear>${ico('play', 16)}Hear it</button>${editing ? `<button class="btn" data-csaveas>Save as a new voice</button>` : ''}<button class="btn pri" data-csave>${ico('check', 16)}${editing ? 'Save changes' : 'Save voice'}</button></div></div>`;
+      <div class="vcfoot"><button class="btn" data-chear>${ico('play', 16)}Hear it</button><button class="btn ghost" data-corig>${ico('play', 16)}Hear the original</button>${editing ? `<button class="btn" data-csaveas>Save as a new voice</button>` : ''}<button class="btn pri" data-csave>${ico('check', 16)}${editing ? 'Save changes' : 'Save voice'}</button></div></div>`;
   };
   const narration = () => { const n = S.prefs.narr, row = (k, t, s) => `<div class="row"><span class="grow">${t}<small>${s}</small></span><label class="sw2"><input type="checkbox" data-nsw="${k}" ${n[k] ? 'checked' : ''}><span></span></label></div>`;
     return `<p class="muted sm">How audiobook studios make speech sound natural, applied to every voice${forBook ? ' (for this book)' : ''}.</p>
@@ -279,8 +278,6 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
   });
   body.addEventListener('change', e => { const t = e.target; if (t.matches('[data-cmod]')) { draft[t.dataset.cmod] = t.checked ? 1 : 0; draw(); } });
   body.addEventListener('click', e => { const sb = e.target.closest('[data-seg="vadv"] button'); if (sb) { e.stopPropagation(); S.prefs.vadv = sb.dataset.v === 'adv'; save('prefs'); draw(); } const by = e.target.closest('.vbyp'); if (by) e.stopPropagation(); }, true);
-  body.addEventListener('pointerdown', e => { if (e.target.closest('[data-cab]')) { e.preventDefault(); vfxPlay(null); } });
-  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => body.addEventListener(ev, e => { if (e.target.closest && e.target.closest('[data-cab]')) vfxStop(); }));
   body.addEventListener('toggle', e => { const g = e.target.closest && e.target.closest('[data-vg]'); if (g) openG[g.dataset.vg] = g.open; }, true);
   body.addEventListener('change', e => { const t = e.target; if (t.matches('[data-cmixv]')) draft.mix[+t.dataset.cmixv][0] = t.value; if (t.matches('[data-cdlg]')) draft.dlg = t.value;
     if (t.matches('[data-cnum]')) { const pr = VPROPS.flatMap(([, ps]) => ps).find(x => x[0] === t.dataset.cnum); const v = t.value === '' || isNaN(+t.value) ? draft[pr[0]] : Math.min(pr[4], Math.max(pr[3], +t.value)); if (+t.value !== v) toast(pr[1] + ' goes from ' + fmtV(pr[3], pr[6]) + ' to ' + fmtV(pr[4], pr[6])); draft[pr[0]] = v; t.value = v; t.closest('.vprop').querySelector('[data-cset]').value = v; draw(); }
@@ -324,16 +321,20 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
       VPROPS.forEach(([g, ps]) => { if (ps.some(x => sh[2][x[0]] != null)) openG[g] = true; }); draw(); vfxPlay(Object.assign({}, VDEF, draft)).catch(() => {}); return; }
     if (d.cresetall != null) { const keep = {id: draft.id, name: draft.name, base: draft.base, mix: draft.mix, dlg: draft.dlg}; draft = Object.assign({}, VDEF, keep); toast('Every control is back to its default'); return draw(); }
     if (d.cbypass != null) { Object.values(VMOD).forEach(([k]) => { if (!['eqOn', 'compOn', 'deessOn', 'revOn'].includes(k)) draft[k] = 0; }); draft.fx = 'none'; delete draft.pre; toast('Effects off. EQ, compressor, de-esser and reverb stay as they are.'); return draw(); }
-    if (d.cab != null) return;
     if (d.creset) { const pr = VPROPS.flatMap(([, ps]) => ps).find(x => x[0] === d.creset); draft[pr[0]] = pr[7]; return draw(); }
     if (d.cresetg != null) { VPROPS[+d.cresetg][1].forEach(x => { draft[x[0]] = x[7]; }); return draw(); }
     if (d.cnew != null) { draft = null; return draw(); }
     if (d.csaveas != null) { draft = Object.assign({}, draft, {id: 'c' + Date.now(), name: draft.name + ' 2', mix: draft.mix.map(x => [...x])}); VS.custom.push(draft); save('prefs'); toast(draft.name + ' saved as a new voice'); draft = null; tab = 'mine'; return draw(); }
     if (d.vimport != null) return importVoices();
     if (d.vexportall != null) return exportVoices(VS.custom);
-    if (d.chear != null) { if (b.classList.contains('playing')) { vfxStop(); return; }
-      b.disabled = true; b.innerHTML = ico('timer', 16) + 'Making it…';
-      return vfxPlay(Object.assign({}, VDEF, draft), () => { b.disabled = false; b.classList.add('playing'); b.innerHTML = ico('x', 16) + 'Stop'; }).catch(e => toast('Couldn\'t play: ' + e.message)).finally(() => { b.disabled = false; b.classList.remove('playing'); b.innerHTML = ico('play', 16) + 'Hear it'; }); }
+    if (d.chear != null || d.corig != null) {
+      const label = x => x.dataset.chear != null ? 'Hear it' : 'Hear the original';
+      const idle = () => $$('[data-chear],[data-corig]', body).forEach(x => { x.disabled = false; x.classList.toggle('playing', false); x.innerHTML = ico('play', 16) + label(x); });
+      if (b.classList.contains('playing')) { vfxStop(); return idle(); }
+      vfxStop(); idle(); b.disabled = true; b.innerHTML = ico('timer', 16) + 'Making it…';
+      const me = {}; VFXP.who = me;
+      return vfxPlay(d.chear != null ? Object.assign({}, VDEF, draft) : null, () => { b.disabled = false; b.classList.add('playing'); b.innerHTML = ico('pause', 16) + 'Pause'; })
+        .catch(e => toast('Couldn\'t play: ' + e.message)).finally(() => { if (VFXP.who === me) idle(); }); }
     if (false) return toast('Playing your voice: “' + $('[data-vtext]', body).value.slice(0, 40) + '…”');
     if (d.csave != null) { if (!draft.name.trim()) return toast('Give your voice a name'); const i = VS.custom.findIndex(c => c.id === draft.id); if (i >= 0) VS.custom[i] = draft; else VS.custom.push(draft); save('prefs'); toast(draft.name + (i >= 0 ? ' updated' : ' saved')); draft = null; tab = 'mine'; return draw(); }
     if (d.vsrvgo != null) { const u = ($('[data-vsrv]', body) || {}).value || 'https://voices.my-server.example'; VS.server = {url: u.replace(/^https?:\/\//, ''), voices: ['Narrator (cloned)', 'Grandpa (cloned)', 'af_heart']}; save('prefs'); toast('Connected'); return draw(); }
