@@ -128,9 +128,10 @@ function listenOrganized(book = true) {
   return `<div class="lvoice"><div class="lav">${esc(name[0])}</div><div class="grow"><b>${esc(name)} <span class="pill ${KINDC[kind] || ''}">${kind}</span></b><small>${esc(sub)}</small><small class="muted">${book ? (own ? 'Chosen for this book' : 'Same as your other books') : 'Every book reads with this unless you change it for that book'}</small></div><button class="btn sm pri" data-act7="voices">Change</button></div>
     ${book ? `<div class="lscope ${changed.length ? 'own' : ''}">${changed.length ? `${ico('book', 16)}<span class="grow">This book has its own voice settings<small>${changed.length} change${changed.length > 1 ? 's' : ''} from your defaults</small></span><button class="btn sm ghost" data-act7="ttsdefault">Use for all books</button><button class="btn sm ghost" data-act7="ttsreset" data-book="1">Reset</button>` : `${ico('book', 16)}<span class="grow">This book uses your read-aloud defaults<small>Change anything here and it's kept for this book only</small></span><button class="btn sm ghost" data-act7="ttsglobal">${ico('gear', 16)}Defaults</button>`}</div>` : ''}
     <div class="lspeed"><span>Speed</span><div class="lchips">${[.75, 1, 1.25, 1.5, 2].map(x => `<button class="chip ${Math.abs(sp - x) < .01 ? 'on' : ''}" data-lspeed="${x}" data-book="${bk}">${x}×</button>`).join('')}</div></div>
-    ${acc('fine', 'sliders', 'Speed, pitch and volume', `${sp}× · pitch ${pitch(opt('ttsPitch'))} · ${pct(opt('ttsVol'))}`, sl('ttsSpeed', 'Speed', .5, 3, .05, x => (+x).toFixed(2).replace(/0$/, '') + '×') + sl('ttsPitch', 'Pitch', .7, 1.4, .02, pitch) + sl('ttsVol', 'Volume', .1, 1, .05, pct))}
-    ${nat ? acc('character', 'wand', 'Voice character', `expression ${pct(opt('ttsExpr'))} · warmth ${db(opt('ttsBass'))}`, sl('ttsExpr', 'Expression', .2, 1.2, .02, pct, 'Flatter or livelier') + sl('ttsVar', 'Rhythm', .2, 1.4, .02, pct, 'Steady or more varied timing') + sl('ttsBass', 'Warmth', -8, 8, 1, db, 'Less or more bass') + sl('ttsTreble', 'Clarity', -8, 8, 1, db, 'Softer or crisper')) : ''}
-    ${acc('pauses', 'timer', 'Pauses', `${sec(opt('ttsGap'))} between sentences · ${sec(opt('ttsParaGap'))} more at paragraphs`, sl('ttsGap', 'Between sentences', 0, 1.5, .1, sec) + sl('ttsParaGap', 'Extra at a new paragraph', 0, 2, .1, sec))}
+    ${acc('fine', 'sliders', 'Speed and volume', `${sp}× · ${pct(opt('ttsVol'))}`, sl('ttsSpeed', 'Exact speed', .5, 3, .05, x => (+x).toFixed(2).replace(/0$/, '') + '×') + sl('ttsVol', 'Volume', .1, 1, .05, pct))}
+    ${nat ? acc('character', 'wand', 'Voice tweaks', `pitch ${pitch(opt('ttsPitch'))} · expression ${pct(opt('ttsExpr'))} · warmth ${db(opt('ttsBass'))}`, `<p class="rsnote">Adjust how this voice sounds${book ? ' in this book' : ''}. To keep a tweak as a voice of its own, save it as a custom voice.</p>` + sl('ttsPitch', 'Pitch', .7, 1.4, .02, pitch) + sl('ttsExpr', 'Expression', .2, 1.2, .02, pct, 'Flatter or livelier') + sl('ttsVar', 'Rhythm', .2, 1.4, .02, pct, 'Steady or more varied timing') + sl('ttsBass', 'Warmth', -8, 8, 1, db, 'Less or more bass') + sl('ttsTreble', 'Clarity', -8, 8, 1, db, 'Softer or crisper') + `<button class="btn sm" data-act7="savetweak">${ico('wand', 16)}Save as a custom voice</button>`) : ''}
+    ${acc('style', 'book', 'Reading style', readingStyleSummary(), readingStyleHTML(book, sl, sec))}
+    ${acc('says', 'aa', 'Pronunciations', `${S.prefs.narr.says.length} word${S.prefs.narr.says.length === 1 ? '' : 's'} fixed`, pronunciationsHTML(book))}
     ${acc('follow', 'eye', 'Follow along', `${{box: 'Word box', under: 'Underline', karaoke: 'Karaoke'}[S.prefs.follow || 'box']}${S.prefs.followTurn !== false ? ' · turns pages' : ''}`,
       `<div class="seg wide" role="group">${[['box', 'Word box'], ['under', 'Underline'], ['karaoke', 'Karaoke']].map(([v, l]) => `<button type="button" data-follow7="${v}" class="${(S.prefs.follow || 'box') === v ? 'on' : ''}">${l}</button>`).join('')}</div>
       <p class="muted xs" style="margin:6px 0">${{box: 'The word being read gets a solid box; its sentence is softly tinted.', under: 'The word being read is underlined; nothing else changes.', karaoke: 'Words change colour as they are read, like song lyrics.'}[S.prefs.follow || 'box']}</p>
@@ -138,7 +139,6 @@ function listenOrganized(book = true) {
     ${acc('leave', 'bell', 'When you leave the app', `${S.prefs.bgRead !== false ? 'keeps reading' : 'stops'}${S.prefs.pip !== false ? ' · floating window' : ''}`,
       `${sw('prefs.bgRead', S.prefs.bgRead !== false, 'Keep reading in the background', 'Lock screen, notification, headphone and car controls')}${sw('prefs.pip', S.prefs.pip !== false, 'Floating sentence window', 'Shows the sentence word by word over other apps')}
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 2px"><button class="btn sm" data-act7="pipdemo">${ico('expand', 16)}Preview the window</button><button class="btn sm ghost" data-act7="lockdemo">${ico('bell', 16)}Preview the lock screen</button></div>`)}
-    ${acc('narration', 'book', 'Narration', `${S.prefs.narr && S.prefs.narr.master ? 'studio sound' : 'plain'}${S.prefs.narr && S.prefs.narr.dialogue ? ' · dialogue voice' : ''}`, `<p class="muted sm" style="margin:4px 0 8px">Smart reading, emphasis, a dialogue voice, studio sound and pronunciations.</p><button class="btn sm" data-act7="narr">Open narration settings</button>`)}
     ${book ? '' : `<div class="lfoot"><button class="btn sm ghost" data-act7="ttsreset">Reset read-aloud defaults</button></div>`}`;
 }
 document.addEventListener('click', e => {
@@ -160,3 +160,52 @@ function ownVoiceBooks() {
   return group(`Books with their own voice settings ${L.length ? `<span class="pill">${L.length}</span>` : ''}`, L.length ? L.map(([id, o]) => { const b = byId(id); return `<div class="row">${cover(b, 'xs')}<span class="grow"><b>${esc(b.t)}</b><small>${Object.keys(o).map(k => k === 'voice' ? pvName(o[k]).split(' · ')[0] : k === 'ttsSpeed' ? o[k] + '×' : {ttsPitch: 'pitch', ttsVol: 'volume', ttsGap: 'pauses', ttsParaGap: 'pauses', ttsExpr: 'expression', ttsVar: 'rhythm', ttsBass: 'warmth', ttsTreble: 'clarity'}[k]).filter((x, i, a) => a.indexOf(x) === i).join(' · ')}</small></span><button class="btn sm ghost" data-ownv="${id}">Use defaults</button></div>`; }).join('') : '<p class="muted sm">None yet. Every book reads with your defaults.</p>');
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-ownv]'); if (!b) return; delete S.prefs.bookVoice[b.dataset.ownv]; save('prefs'); toast('That book now reads with your defaults'); render(true); }, true);
+
+// Reading style: how the book is read, whatever the voice.
+function readingStyleSummary() { const n = S.prefs.narr; return [{tight: 'tight pauses', natural: 'natural pauses', relaxed: 'relaxed pauses'}[n.pauses], n.dialogue ? 'dialogue voice' : '', n.master ? 'studio sound' : ''].filter(Boolean).join(' · '); }
+function readingStyleHTML(book, sl, sec) {
+  const n = S.prefs.narr, row = (k, t, sub) => `<div class="row"><span class="grow">${t}<small>${sub}</small></span><label class="sw2"><input type="checkbox" data-rsw="${k}" ${n[k] ? 'checked' : ''}><span></span></label></div>`;
+  return `<h5 class="vlang">Pauses</h5><div class="seg wide" role="group">${[['tight', 'Tight'], ['natural', 'Natural'], ['relaxed', 'Relaxed']].map(([k, l]) => `<button type="button" data-rpause="${k}" class="${n.pauses === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <p class="rsnote">Short at commas and dashes, longer at paragraphs, a beat at scene breaks, a breath before each chapter. Fine-tune:</p>
+    ${sl('ttsGap', 'Extra between sentences', 0, 1.5, .1, sec)}${sl('ttsParaGap', 'Extra at a new paragraph', 0, 2, .1, sec)}
+    <h5 class="vlang">Narration</h5>
+    ${row('clean', 'Smart reading', 'Numbers, dates, money, abbreviations and Roman numerals read the way a narrator says them')}
+    ${row('emph', 'Emphasis', 'Words in italics get a little stress')}
+    ${row('dialogue', 'A different voice for dialogue', 'Words in quotes are read in a second voice')}
+    ${n.dialogue ? `<div class="row"><span class="grow">Dialogue voice<small>A custom voice's own partner is used when it has one</small></span><select data-rdv style="width:auto;max-width:180px">${allMine().map(v => `<option value="${v.id}" ${v.id === n.dvoice ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></div>` : ''}
+    <label class="tslider"><span>Humanize<small>Tiny natural changes in pace and pitch, so it never sounds like a loop</small></span><input type="range" min="0" max="100" step="5" value="${n.human}" data-rrange="human"><output>${n.human}%</output></label>
+    <h5 class="vlang">Sound</h5>
+    ${row('master', 'Studio sound', 'Audiobook mastering: even loudness, no rumble, softer harsh "s" sounds')}
+    <label class="tslider"><span>Room<small>From a dry booth to a warm, quiet room</small></span><input type="range" min="0" max="100" step="5" value="${n.room}" data-rrange="room"><output>${n.room}%</output></label>`;
+}
+function pronunciationsHTML(book) {
+  const n = S.prefs.narr;
+  return `<p class="rsnote">Fix how names and words are said, for every voice.</p>
+    <div class="seg wide" role="group" style="margin:0 0 8px">${[['all', 'All books'], ['book', book ? 'This book' : 'One book…']].map(([k, l]) => `<button type="button" data-rscope="${k}" class="${(n.scope || 'all') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    ${n.says.map(([w, x], i) => `<div class="row"><span class="grow"><b>${esc(w)}</b><small>said as “${esc(x)}”</small></span><button class="ib" aria-label="Hear it" data-rhear>${ico('play', 18)}</button><button class="ib" data-rsaydel="${i}" aria-label="Remove">${ico('trash', 18)}</button></div>`).join('')}
+    <div class="vsay"><input type="text" placeholder="Word" data-rsw1><input type="text" placeholder="Say it like" data-rsw2><button class="btn sm" data-rsayadd>Add</button></div>
+    <p class="muted xs">Names found in this book: <button class="linkbtn" data-rsug>Saltmere</button> · <button class="linkbtn" data-rsug>Corrin</button> · <button class="linkbtn" data-rsug>Wren</button></p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0"><button class="btn sm" data-rimport>${ico('dl', 16)}Import a file</button><button class="btn sm ghost" data-rexport>${ico('share', 16)}Export</button></div>
+    <p class="muted xs">Imports .pls (the W3C standard audiobook tools use), .csv or .tsv (word, then how to say it), .json and .txt. You review new and changed words first.</p>`;
+}
+const rsRefresh = () => { if (R.el) refreshPanel(); else render(true); };
+document.addEventListener('change', e => { const t = e.target; if (!t.matches) return;
+  if (t.matches('[data-rsw]')) { S.prefs.narr[t.dataset.rsw] = t.checked; save('prefs'); rsRefresh(); }
+  if (t.matches('[data-rdv]')) { S.prefs.narr.dvoice = t.value; save('prefs'); } });
+document.addEventListener('input', e => { const t = e.target; if (t.matches && t.matches('[data-rrange]')) { S.prefs.narr[t.dataset.rrange] = +t.value; t.parentElement.querySelector('output').textContent = t.value + '%'; save('prefs'); } });
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-rpause],[data-rscope],[data-rsaydel],[data-rsayadd],[data-rsug],[data-rimport],[data-rexport],[data-rhear],[data-act7="savetweak"]'); if (!b) return; e.stopPropagation(); const d = b.dataset, n = S.prefs.narr;
+  if (d.rpause) { n.pauses = d.rpause; save('prefs'); return rsRefresh(); }
+  if (d.rscope) { n.scope = d.rscope; save('prefs'); return rsRefresh(); }
+  if (d.rsaydel) { n.says.splice(+d.rsaydel, 1); save('prefs'); return rsRefresh(); }
+  if (d.rsayadd != null) { const w = $('[data-rsw1]').value.trim(), x = $('[data-rsw2]').value.trim(); if (!w || !x) return toast('Type the word and how to say it'); n.says.push([w, x]); save('prefs'); return rsRefresh(); }
+  if (d.rsug != null) { $('[data-rsw1]').value = b.textContent; return $('[data-rsw2]').focus(); }
+  if (d.rhear != null) return toast('(sample of the pronunciation)');
+  if (d.rexport != null) return toast('Saved FluidLibrary pronunciations.pls');
+  if (d.rimport != null) {
+    const ov2 = sheet('Import pronunciations', `<p class="sm"><b>fantasy-names.pls</b> · 26 words</p><div class="row"><span class="grow"><b>Aerith</b><small>said as “AIR-ith” · new</small></span><input type="checkbox" checked></div><div class="row"><span class="grow"><b>Caelum</b><small>said as “KAY-lum” · new</small></span><input type="checkbox" checked></div><div class="row"><span class="grow"><b>Saltmere</b><small>“SALT-mare” (you have “SALT-meer”) · changed</small></span><input type="checkbox"></div><p class="muted xs">…and 23 more new words</p>`, {center: true, foot: '<button class="btn pri" data-rimpok>Add 25 words</button>'});
+    ov2.querySelector('[data-rimpok]').onclick = () => { n.says.push(['Aerith', 'AIR-ith'], ['Caelum', 'KAY-lum']); save('prefs'); closeOv(ov2); toast('Added 25 pronunciations'); rsRefresh(); };
+    return;
+  }
+  if (d.act7 === 'savetweak') { voicesPage('create'); toast('Name it and save: it starts from these tweaks'); }
+}, true);

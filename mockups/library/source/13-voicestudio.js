@@ -28,7 +28,7 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
   const body = $('#vbody', ov); const forBook = !!R.el; let busy = {}, q = '', fam = 'all';
   let draft = edit || null;
   const sel = () => forBook ? curPV() : (S.prefs.voiceId || 'en_US-lessac-medium');
-  const tabs = () => `<div class="vtabs" role="tablist">${[['mine', 'Mine', 'user'], ['discover', 'Discover', 'search'], ['create', 'Create', 'wand'], ['narration', 'Narration', 'book'], ['server', 'Server', 'cloud']].map(([k, l, i]) => `<button role="tab" class="${tab === k ? 'on' : ''}" data-vtab="${k}" aria-selected="${tab === k}">${ico(i, 18)}<span>${l}</span></button>`).join('')}</div>`;
+  const tabs = () => `<div class="vtabs" role="tablist">${[['mine', 'My voices', 'user'], ['discover', 'Discover', 'search'], ['create', 'Create', 'wand'], ['server', 'Server', 'cloud']].map(([k, l, i]) => `<button role="tab" class="${tab === k ? 'on' : ''}" data-vtab="${k}" aria-selected="${tab === k}">${ico(i, 18)}<span>${l}</span></button>`).join('')}</div>`;
   const tryBox = () => `<div class="vtry"><input type="text" data-vtext value="It was a quiet night in Saltmere, and the lanterns were moving again."><span class="muted xs">Type anything to hear it in a voice</span></div>`;
   const mine = () => {
     const m = allMine(), using = sel();
@@ -86,7 +86,7 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
   const server = () => `<p class="muted sm">For voices beyond what a phone can run, like cloning a voice from a recording: connect a voice server you run yourself. Any server with an OpenAI-compatible speech API works (for example Kokoro-FastAPI, or a Chatterbox or XTTS server for cloned voices). Your book's text goes only to your server.</p>
     ${VS.server ? `<div class="vitem on"><span class="grow"><b>${esc(VS.server.url)}</b><small>Connected · ${VS.server.voices.length} voices</small></span><button class="btn sm ghost" data-vsrvoff>Disconnect</button></div>` : `<label class="fld"><span>Server address</span><input type="url" data-vsrv placeholder="https://voices.my-server.example"></label><label class="fld"><span>Key (if it needs one)</span><input type="password" placeholder="Optional"></label><button class="btn pri" data-vsrvgo>Connect</button>`}
     <p class="muted xs" style="margin-top:12px">How to set one up is in the guide: one Docker command next to your FluidLibrary server.</p>`;
-  const draw = () => { body.innerHTML = `<div class="vhead2"><h3>${forBook ? 'Voice for this book' : 'Voices'}</h3><p class="muted sm">${forBook ? 'Use sets the voice for this book.' : 'Use sets the voice for every book without its own.'}</p></div>${tabs()}<div class="vpane">${tab === 'mine' ? mine() : tab === 'discover' ? discover() : tab === 'create' ? create() : tab === 'narration' ? narration() : server()}</div>`; };
+  const draw = () => { body.innerHTML = `<div class="vhead2"><h3>${forBook ? 'Voice for this book' : 'Voices'}</h3></div><div class="vintro"><b>A voice is who reads.</b> Find voices, or create your own from one you have. <b>How</b> the book is read (speed, pauses, dialogue, pronunciations) is in Reading style, in the Listen panel and Settings. ${forBook ? '<b>Use</b> sets the voice for this book.' : '<b>Use</b> sets the voice for every book without its own.'}</div>${tabs()}<div class="vpane">${tab === 'mine' ? mine() : tab === 'discover' ? discover() : tab === 'create' ? create() : tab === 'narration' ? narration() : server()}</div>`; };
   draw();
   body.addEventListener('input', e => {
     const t = e.target, d = draft;
