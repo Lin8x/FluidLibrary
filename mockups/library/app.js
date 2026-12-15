@@ -3248,7 +3248,11 @@ const KINDC = {Light: '', Studio: 'acc', Custom: 'ok', Server: ''};
 const VPROPS = [
   ['Voice', [
     ['speed', 'Speed', 'How fast this voice reads', .5, 3, .05, '×', 1],
-    ['pitch', 'Pitch', 'Lower or higher', -30, 40, 1, '%', 0],
+    ['pitch', 'Pitch', 'The note the voice speaks on, lower or higher. The voice stays the same person', -12, 12, .5, 'st', 0],
+    ['depth', 'Voice depth', 'The size of the voice: deeper and fuller (more masculine) or lighter and smaller (more feminine)', -30, 30, 1, '%', 0],
+    ['inton', 'Intonation', 'How much the pitch moves: flat and calm, or lively and sing-song', 0, 200, 5, '%', 100],
+    ['breath', 'Breathiness', 'Clear, or soft and airy like a whisper', 0, 100, 1, '%', 0],
+    ['rasp', 'Rasp', 'Smooth, or rough and gravelly', 0, 100, 1, '%', 0],
     ['expr', 'Expression', 'Flatter or livelier delivery', 20, 120, 1, '%', 67, true],
     ['rhythm', 'Rhythm', 'Steady or more varied timing', 20, 140, 1, '%', 80, true],
     ['vary', 'Variation', 'Small natural changes from sentence to sentence', 0, 100, 1, '%', 30],
@@ -3273,9 +3277,17 @@ const VPROPS = [
   ]],
 ];
 const VDEF = Object.assign(Object.fromEntries(VPROPS.flatMap(([, ps]) => ps.map(x => [x[0], x[7]]))), {u8: 1});
-const fmtV = (v, u) => u === '×' ? (+v).toFixed(2).replace(/0$/, '') + '×' : (u === 'dB' || (u === '%' && v < 0) ? ((v > 0 ? '+' : '') + v) : v) + (u === '×' ? '' : u === 'dB' ? ' dB' : '%');
+const fmtV = (v, u) => u === '×' ? (+v).toFixed(2).replace(/0$/, '') + '×' : (u === 'dB' || u === 'st' || (u === '%' && v < 0) ? ((v > 0 ? '+' : '') + v) : v) + (u === 'dB' ? ' dB' : u === 'st' ? ' semitones' : '%');
+/* One-tap shapes: each nudges several controls, like a starting point you then fine-tune. */
+const VSHAPES = [
+  ['deeper', 'Deeper', {pitch: -3, depth: -12, warmth: 3}], ['lighter', 'Lighter', {pitch: 3, depth: 12, clarity: 2}],
+  ['masc', 'More masculine', {pitch: -4, depth: -18, body: 2}], ['fem', 'More feminine', {pitch: 4, depth: 16, presence: 2}],
+  ['older', 'Older', {speed: .9, pitch: -1, rasp: 30, vary: 45, breath: 10}], ['younger', 'Younger', {speed: 1.08, pitch: 2, depth: 8, inton: 125}],
+  ['calm', 'Calmer', {speed: .92, inton: 70, room: 30, breath: 15}], ['bright', 'Brighter', {inton: 130, presence: 3, clarity: 3}],
+  ['whisper', 'Whisper', {breath: 85, volume: -3, close: 90, inton: 60}], ['gravel', 'Gravelly', {rasp: 60, depth: -8, warmth: 2}],
+];
 // Older drafts stored pitch as a ratio and expression as a fraction.
-const fixVoice = c => { if (!c.u8) { if (c.pitch != null) c.pitch = Math.round((c.pitch - 1) * 100); if (c.expr != null) c.expr = Math.round(c.expr * 100); } return Object.assign({}, VDEF, c, {u8: 1}); };
+const fixVoice = c => { if (!c.u8) { if (c.pitch != null) c.pitch = Math.round(12 * Math.log2(c.pitch) * 2) / 2; if (c.expr != null) c.expr = Math.round(c.expr * 100); } return Object.assign({}, VDEF, c, {u8: 1}); };
 VS.custom = VS.custom.map(fixVoice);
 const voiceBlurb = c => (c.base === 'kokoro' ? 'Blend of ' + c.mix.map(([k, w]) => (KVOICES.find(v => v.key === k) || {name: k}).name + ' ' + w + '%').join(', ') : 'Based on ' + ((PVOICES.find(v => 'p:' + v.key === c.base) || {}).name || c.base));
 // A voice file: everything needed to rebuild the voice on another device. Base voices are named, not included.
@@ -3327,9 +3339,11 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
       <div class="vstep"><span class="vnum">3</span><div class="fld"><span>Shape the sound</span></div></div>
       ${d.base === 'kokoro' ? `<div class="vmix">${d.mix.map(([k, w], i) => `<div class="vmixrow"><select data-cmixv="${i}">${VS.kIn.map(x => `<option value="${x}" ${x === k ? 'selected' : ''}>${KVOICES.find(v => v.key === x).name}</option>`).join('')}</select><input type="range" min="0" max="100" step="5" value="${w}" data-cmixw="${i}"><output>${w}%</output>${d.mix.length > 1 ? `<button class="ib" data-cmixdel="${i}" aria-label="Remove from the blend">${ico('x', 16)}</button>` : ''}</div>`).join('')}
         ${d.mix.length < 3 && VS.kIn.length > d.mix.length ? `<button class="btn sm ghost" data-cmixadd>${ico('plus', 16)}Blend in another voice</button>` : ''}</div>` : ''}
+      <div class="vshapes"><span class="muted xs">Quick shapes</span><div class="chips">${VSHAPES.map(([k, l]) => `<button class="chip" data-cshape="${k}">${l}</button>`).join('')}</div></div>
       ${VPROPS.map(([g, ps], gi) => `<details class="vgroup" ${gi === 0 || openG[g] ? 'open' : ''} data-vg="${g}"><summary><b>${g}</b><span class="muted xs">${changed(ps) ? changed(ps) + ' changed' : 'Default'}</span>${ico('chevr', 16)}</summary>
         ${ps.map(row).join('')}${changed(ps) ? `<button class="btn sm ghost" data-cresetg="${gi}">${ico('undo', 14)}Reset ${g.toLowerCase()}</button>` : ''}</details>`).join('')}
       ${!light ? '<p class="muted xs vnote">Expression and Rhythm are for Light voices. Studio voices set their own delivery.</p>' : ''}
+      <div class="vclone">${ico('user', 18)}<span class="grow"><b>Want it to sound like a particular person?</b><small>These controls reshape a voice. To copy a real voice from a recording (with their permission), connect a voice server that clones voices.</small></span><button class="btn sm" data-vtab="server">Voice server</button></div>
       ${tryBox()}
       <div class="vstep"><span class="vnum">4</span><div class="fld"><span>Dialogue voice</span><small class="muted" style="display:block;margin:-4px 0 8px">The voice for words in quotes when this voice is reading. Pick one to pair with it, or leave it to the Narration setting.</small>
         <select data-cdlg><option value="">Use the Narration setting</option><option value="none" ${d.dlg === 'none' ? 'selected' : ''}>None: read dialogue in this voice</option>${allMine().filter(v => v.id !== 'c:' + d.id).map(v => `<option value="${v.id}" ${d.dlg === v.id ? 'selected' : ''}>${esc(v.name)} (${v.kind})</option>`).join('')}</select></div></div>
@@ -3363,7 +3377,7 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
     ov2.querySelector('[data-vcopy]').onclick = () => { closeOv(ov2); toast('Copied. Paste it into Import on another device.'); };
   };
   const importVoices = () => {
-    const sample = [fixVoice({u8: 1, name: 'Storm Reader', base: 'kokoro', mix: [['am_michael', 60], ['bm_george', 40]], speed: 1.05, pitch: -4, warmth: 4, presence: 2, room: 35, psent: 120}), fixVoice({u8: 1, name: 'Quick Study', base: 'p:en_US-lessac-medium', mix: [], speed: 1.6, pitch: 0, expr: 50, rhythm: 60, psent: 60, pcomma: 50})];
+    const sample = [fixVoice({u8: 1, name: 'Storm Reader', base: 'kokoro', mix: [['am_michael', 60], ['bm_george', 40]], speed: 1.05, pitch: -1.5, depth: -10, rasp: 20, warmth: 4, presence: 2, room: 35, psent: 120}), fixVoice({u8: 1, name: 'Quick Study', base: 'p:en_US-lessac-medium', mix: [], speed: 1.6, pitch: 0, expr: 50, rhythm: 60, psent: 60, pcomma: 50})];
     const need = c => c.base === 'kokoro' ? c.mix.filter(([k]) => !VS.kIn.includes(k)).map(([k]) => KVOICES.find(v => v.key === k).name + ' (Studio)') : (S.prefs.pvIn.includes(c.base.slice(2)) ? [] : [((PVOICES.find(v => 'p:' + v.key === c.base) || {}).name || c.base) + ' (Light)']);
     const ov2 = sheet('Import voices', `<p class="sm"><b>friends-voices.flvoice</b> · 2 voices</p>
       ${sample.map((c, i) => `<div class="row"><span class="grow"><b>${esc(c.name)}</b><small>${esc(voiceBlurb(c))}</small>${need(c).length ? `<small class="vneed">${ico('dl', 14)}Needs ${need(c).join(' and ')}: downloaded when you add it</small>` : ''}${VS.custom.some(x => x.name === c.name) ? '<small class="vneed">You have a voice with this name: it will be added as a copy</small>' : ''}</span><input type="checkbox" checked data-vimpc="${i}" aria-label="Add ${esc(c.name)}"></div>`).join('')}
@@ -3420,6 +3434,9 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
     if (d.cbase) { draft.base = d.cbase; if (d.cbase === 'kokoro' && !draft.mix.length) draft.mix = [[VS.kIn[0], 100]]; return draw(); }
     if (d.cmixadd != null) { const free = VS.kIn.find(k => !draft.mix.some(m => m[0] === k)); draft.mix.push([free, 30]); return draw(); }
     if (d.cmixdel) { draft.mix.splice(+d.cmixdel, 1); return draw(); }
+    if (d.cshape) { const sh = VSHAPES.find(x => x[0] === d.cshape); const all = VPROPS.flatMap(([, ps]) => ps);
+      Object.entries(sh[2]).forEach(([k, v]) => { const pr = all.find(x => x[0] === k); draft[k] = k === 'speed' ? Math.round(Math.min(pr[4], Math.max(pr[3], draft[k] * v)) * 100) / 100 : Math.min(pr[4], Math.max(pr[3], draft[k] + (k === 'inton' ? v - 100 : v))); });
+      VPROPS.forEach(([g, ps]) => { if (ps.some(x => sh[2][x[0]] != null)) openG[g] = true; }); toast(sh[1] + ': tap again to go further, or fine-tune below'); return draw(); }
     if (d.creset) { const pr = VPROPS.flatMap(([, ps]) => ps).find(x => x[0] === d.creset); draft[pr[0]] = pr[7]; return draw(); }
     if (d.cresetg != null) { VPROPS[+d.cresetg][1].forEach(x => { draft[x[0]] = x[7]; }); return draw(); }
     if (d.cnew != null) { draft = null; return draw(); }

@@ -889,3 +889,7 @@ mark{background:rgba(255,200,0,.5);color:inherit;border-radius:3px}
 .vediting small{display:block;color:var(--ink2);font-size:12px}
 .vneed{display:flex!important;align-items:center;gap:6px;color:var(--acc)!important;margin-top:2px}
 .vcode pre{max-height:180px;overflow:auto;font-size:11px;background:var(--bg2);padding:10px;border-radius:10px;white-space:pre-wrap}
+
+.vshapes{margin:6px 0 10px}.vshapes .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.vclone{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0;padding:12px 14px;border-radius:14px;border:1px dashed var(--line)}.vclone small{display:block;color:var(--ink2);font-size:12px}.vclone .grow{flex:1 1 14em}
+@container (min-width:620px){.vshapes,.vclone{margin-left:38px}}
