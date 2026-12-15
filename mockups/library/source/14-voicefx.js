@@ -108,10 +108,10 @@ const VFX_ENGINE = (() => {
     const chain = n => { node.connect(n); node = n; return n; };
     const biq = (type, f, g = 0, q = .707) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = Math.min(f, rate / 2 - 100); b.gain.value = g; b.Q.value = q; return chain(b); };
     const wetDry = (wetIn, mix) => { const sum = ctx.createGain(), dry = ctx.createGain(), wet = ctx.createGain(); dry.gain.value = 1 - mix; wet.gain.value = mix; node.connect(dry); dry.connect(sum); wetIn(node, wet); wet.connect(sum); node = sum; };
-    // octave doubler before the effects, so they treat both voices together
+    // harmonizer voices before the effects, so they treat both voices together
     if (s.octOn && (s.under || s.over)) {
       const mixIn = (ratio, lvl) => { if (!lvl) return; const d = psola(pcm, rate, {pitch: (s.pitch || 0) + 12 * Math.log2(ratio), cents: s.cents, formant: s.formant, speed: s.speed, inton: (s.inton == null ? 100 : s.inton) / 100}); for (let i = 0; i < x.length && i < d.length; i++) x[i] += d[i] * lvl / 100 * .8; };
-      mixIn(.5, s.under); mixIn(2, s.over); buf.copyToChannel(x, 0);
+      mixIn(Math.pow(2, (s.iv1 ?? -12) / 12), s.under); mixIn(Math.pow(2, (s.iv2 ?? 12) / 12), s.over); buf.copyToChannel(x, 0);
     }
     if (on('eqOn')) {
       biq('highpass', s.lowcut || 70); biq('lowshelf', s.warmf || 150, s.warmth || 0); biq('peaking', s.bodyf || 400, s.body || 0, .9);
