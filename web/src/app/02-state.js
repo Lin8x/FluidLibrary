@@ -312,3 +312,30 @@ function rsdefAdd(root) {
 }
 document.addEventListener('input', e => { if (e.target._rsdef) rsdefSync(e.target); }, true);
 new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && (n.matches('input[type=range][data-def]') || n.querySelector('input[type=range][data-def]'))) rsdefAdd(n); }).observe(document.documentElement, {childList: true, subtree: true});
+
+// Update `el` to match new HTML by changing only what differs, so a redraw doesn't flash, jump or
+// lose focus (used by pages that redraw on every change, like Voices).
+function morphTo(el, html) {
+  const t = document.createElement('div'); t.innerHTML = html; morph(el, t);
+}
+function morph(from, to) {
+  const a = [...from.childNodes], b = [...to.childNodes];
+  if (a.length !== b.length) { from.replaceChildren(...b); return; }
+  a.forEach((x, i) => {
+    const y = b[i];
+    if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName) return x.replaceWith(y);
+    if (x.nodeType === 3 || x.nodeType === 8) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; return; }
+    if (x.nodeType !== 1) return;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(x.tagName)) {
+      for (const at of [...x.attributes]) if (!y.hasAttribute(at.name)) x.removeAttribute(at.name);
+      for (const at of [...y.attributes]) if (x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value);
+      if (x.tagName === 'SELECT') { if (x.innerHTML !== y.innerHTML) x.innerHTML = y.innerHTML; x.value = y.value; }
+      else if (document.activeElement !== x) { if (x.type === 'checkbox' || x.type === 'radio') x.checked = y.hasAttribute('checked'); else if (x.value !== y.value) x.value = y.value; }
+      return;
+    }
+    if (x.isEqualNode(y)) return;
+    for (const at of [...x.attributes]) if (!y.hasAttribute(at.name)) x.removeAttribute(at.name);
+    for (const at of [...y.attributes]) if (x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value);
+    morph(x, y);
+  });
+}
