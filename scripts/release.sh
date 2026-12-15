@@ -114,6 +114,9 @@ if [ $dry = 1 ]; then
   scripts/status.sh --no-fetch
   exit 0
 fi
+# Uncommitted changes to tracked files would leak into the lock file (cargo update reads the working
+# tree) and make it disagree with what is committed, which breaks --locked builds.
+git diff --quiet HEAD -- || die "Commit or stash your changes first: the release must match what is committed."
 say "Releasing v$next"
 if [ "$next" != "$VERSION" ]; then
   sed -i.bak "/^\[workspace.package\]/,/^\[/ s/^version = \".*\"/version = \"$next\"/" Cargo.toml
