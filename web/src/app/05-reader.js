@@ -269,7 +269,7 @@ let penCfg = {tool: 'pen', color: '#c0392b', size: 3, stylusOnly: false, sawStyl
 function penHTML() {
   return `<div class="pentools" role="toolbar" aria-label="Pen tools">${seg('pentool', [['pen','Pen','pen'],['marker','Marker','hl'],['eraser','Eraser','eraser']], penCfg.tool)}
     ${['#c0392b','#1d4ed8','#15803d','#111111','#f59e0b'].map(c => `<button class="cdot ${penCfg.color === c ? 'on' : ''}" style="background:${c}" data-pc="${c}" aria-label="Color ${c}"></button>`).join('')}
-    <input type="range" min="1" max="12" value="${penCfg.size}" data-psize aria-label="Size" style="width:70px">
+    <input type="range" min="1" max="12" value="${penCfg.size}" data-psize data-def="3" aria-label="Size" style="width:70px">
     <button class="ib" data-pu aria-label="Undo" title="Undo">${ico('undo', 18)}</button><button class="btn sm ghost" data-pclear title="Remove the drawings on this page">Clear page</button>
     ${seg('pdraw', [['any', S.plat === 'phone' || S.plat === 'tablet' ? 'Finger draws' : 'Mouse draws'], ['stylus', 'Stylus only']], penCfg.stylusOnly ? 'stylus' : 'any')}
     <button class="btn sm pri" data-q="pen">Done</button></div>`;
@@ -390,7 +390,7 @@ function panelHTML() {
     <div class="ptabs">${tabs.map(([k, l]) => `<button class="chip ${R.ptab === k ? 'on' : ''}" data-ptab="${k}">${l}</button>`).join('')}</div><div class="body" id="pbody">${panelBody()}</div></aside>`;
 }
 function refreshPanel() { const b = $('#pbody', R.el); if (b) { const st = b.scrollTop; b.innerHTML = panelBody(); b.scrollTop = st; } }
-const slider = (k, l, min, max, stp, unit = '') => `<label class="sl"><span>${l}</span><input type="range" min="${min}" max="${max}" step="${stp}" value="${S.r[k]}" data-rs="${k}"><output>${S.r[k]}${unit}</output></label>`;
+const slider = (k, l, min, max, stp, unit = '') => `<label class="sl"><span>${l}</span><input type="range" min="${min}" max="${max}" step="${stp}" value="${S.r[k]}" data-rs="${k}" data-def="${D.r[k]}"><output>${S.r[k]}${unit}</output></label>`;
 const optSvg = {
   single:'<rect x="9" y="3" width="18" height="22" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 8h12M12 12h12M12 16h9" stroke="currentColor" stroke-width="1.3"/>',
   spread:'<rect x="2" y="3" width="15" height="22" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="19" y="3" width="15" height="22" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5 8h9M5 12h9M22 8h9M22 12h9" stroke="currentColor" stroke-width="1.3"/>',
@@ -481,7 +481,7 @@ function playerHTML() {
 function rsvp() {
   const ws = words(); if (!ws.length) return; let i = anchorWord() || 0, wpm = 320, on = true;
   const ov = document.createElement('div'); ov.className = 'rsvp';
-  ov.innerHTML = `<div><div class="word" id="rw"></div><p style="color:var(--pm);margin:22px 0 8px;font-family:Inter;font-size:13px"><span id="wpm">320</span> words a minute</p><input type="range" min="150" max="900" step="25" value="320" id="wpmr" aria-label="Words per minute" style="max-width:280px"><div style="display:flex;gap:8px;justify-content:center;margin-top:12px"><button class="btn sm" id="rp">Pause</button><button class="btn sm ghost" id="rx">Back to the page</button></div></div>`;
+  ov.innerHTML = `<div><div class="word" id="rw"></div><p style="color:var(--pm);margin:22px 0 8px;font-family:Inter;font-size:13px"><span id="wpm">320</span> words a minute</p><input type="range" min="150" max="900" step="25" value="320" data-def="320" id="wpmr" aria-label="Words per minute" style="max-width:280px"><div style="display:flex;gap:8px;justify-content:center;margin-top:12px"><button class="btn sm" id="rp">Pause</button><button class="btn sm ghost" id="rx">Back to the page</button></div></div>`;
   $('#rbody', R.el).appendChild(ov);
   const show = () => { const w = ws[i % ws.length], o = Math.max(0, Math.floor(w.length * .35)); $('#rw', ov).innerHTML = esc(w.slice(0, o)) + '<em>' + esc(w[o] || '') + '</em>' + esc(w.slice(o + 1)); i++; };
   const tick = () => { if (on) show(); R.rsvpH = setTimeout(tick, 60000 / wpm * (/[.,;!?]$/.test(ws[(i - 1) % ws.length]) ? 1.8 : 1)); }; tick();

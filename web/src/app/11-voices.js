@@ -56,6 +56,7 @@ function voiceOpts(sel = ttsVoiceSel()) {
 }
 
 /* ---------- settings: per book, or every book ---------- */
+const CDEF = {pitch: 1, expr: .667, var: .8, bass: 0, treble: 0};
 const TTS_DEF = {ttsSpeed: 1, ttsPitch: 1, ttsVol: 1, ttsExpr: .667, ttsVar: .8, ttsGap: 0, ttsParaGap: 0, ttsBass: 0, ttsTreble: 0,
   ttsPause: 'natural', ttsClean: true, ttsEmph: true, ttsDlg: false, ttsDlgVoice: '', ttsHuman: 25, ttsMaster: true, ttsRoom: 15};
 function ttsOpt(k) { return R.el && S.r[k] != null ? S.r[k] : S.prefs[k] != null ? S.prefs[k] : TTS_DEF[k]; }
@@ -79,7 +80,7 @@ function listenSections(book) {
   const sel = book ? ttsVoiceSel() : S.prefs.voice, vi = voiceInfo(sel), nat = isBuiltin(sel);
   const ownKeys = book ? Object.keys(S.bookR[R.b.id] || {}).filter(k => k === 'voice' || k === 'ttsSays' || k in TTS_DEF) : [];
   const pct = x => Math.round(x * 100) + '%', db = x => (x > 0 ? '+' : '') + x + ' dB', sec = x => (+x).toFixed(1) + ' s', pitch = x => (x >= 1 ? '+' : '') + Math.round((x - 1) * 100) + '%';
-  const sl = (k, label, min, max, st, fmt, sub) => `<label class="tslider"><span>${label}${sub ? `<small>${sub}</small>` : ''}</span><input type="range" min="${min}" max="${max}" step="${st}" value="${opt(k)}" data-tset="${k}" data-book="${bk}" data-fmt="${fmt === pct ? 'pct' : fmt === db ? 'db' : fmt === sec ? 'sec' : fmt === pitch ? 'pitch' : 'x'}"><output>${fmt(opt(k))}</output></label>`;
+  const sl = (k, label, min, max, st, fmt, sub) => `<label class="tslider"><span>${label}${sub ? `<small>${sub}</small>` : ''}</span><input type="range" min="${min}" max="${max}" step="${st}" value="${opt(k)}" data-def="${TTS_DEF[k]}" data-tset="${k}" data-book="${bk}" data-fmt="${fmt === pct ? 'pct' : fmt === db ? 'db' : fmt === sec ? 'sec' : fmt === pitch ? 'pitch' : 'x'}"><output>${fmt(opt(k))}</output></label>`;
   const sw2 = (k, title, sub) => `<div class="row"><span class="grow">${title}<small>${sub}</small></span><input type="checkbox" class="sw" data-tsw="${k}" data-book="${bk}" ${opt(k) ? 'checked' : ''}></div>`;
   const acc = (k, icon, title, summary, body) => `<details class="lacc" data-acc="${k}" ${OPEN_ACC.has(k) ? 'open' : ''}><summary><span>${ico(icon, 18)}${title}</span><small>${summary}</small></summary><div class="laccb">${body}</div></details>`;
   const sp = opt('ttsSpeed'), says = book ? (S.r.ttsSays || []) : (S.prefs.ttsSays || []);
@@ -177,7 +178,7 @@ async function voicesPage(tab = 'mine', draft) {
   const create = () => {
     const d = draft || (draft = {id: 'c' + Date.now().toString(36), name: '', base: (S.prefs.kv || []).length ? 'kokoro' : (myVoices().find(isPiper) || ''), mix: (S.prefs.kv || []).length ? [[S.prefs.kv[0].key, 100]] : [], pitch: 1, expr: .667, var: .8, bass: 0, treble: 0, dlg: ''});
     const kv = S.prefs.kv || [], lights = myVoices().filter(isPiper);
-    const sl = (k, label, min, max, st, fmt, sub) => `<label class="tslider"><span>${label}${sub ? `<small>${sub}</small>` : ''}</span><input type="range" min="${min}" max="${max}" step="${st}" value="${d[k]}" data-cset="${k}"><output>${fmt(d[k])}</output></label>`;
+    const sl = (k, label, min, max, st, fmt, sub) => `<label class="tslider"><span>${label}${sub ? `<small>${sub}</small>` : ''}</span><input type="range" min="${min}" max="${max}" step="${st}" value="${d[k]}" data-def="${CDEF[k]}" data-cset="${k}"><output>${fmt(d[k])}</output></label>`;
     if (!kv.length && !lights.length) return `<p class="muted sm">Custom voices start from a voice you have. Get one first.</p><button class="btn pri" data-vtab="discover">${ico('search', 16)}Get voices</button>`;
     return `<div class="vcreate"><p class="muted sm">Start from a voice you have, then shape it.${kv.length ? ' Studio voices can also be blended: mix two or three to make a new one.' : ''}</p>
       <div class="vstep"><span class="vnum">1</span><label class="fld"><span>Name it</span><input type="text" data-cname value="${esc(d.name)}" placeholder="For example: Bedtime, Fast study, Gran"></label></div>

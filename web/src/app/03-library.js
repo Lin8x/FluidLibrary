@@ -115,7 +115,7 @@ views.library = () => {
     <button class="btn sm ghost" data-act="sortmenu" aria-haspopup="menu">${ico('sort', 18)}<span class="lbl">${esc(sortL)} · ${dirL}</span></button>
     ${L.layout !== 'list' ? `<button class="btn sm ghost" data-act="groupmenu" aria-haspopup="menu">${ico('layers', 18)}<span class="lbl">${L.group === 'none' ? 'No grouping' : 'By ' + GROUPS.find(g => g[0] === L.group)[1].toLowerCase()}</span></button>` : ''}
     <button class="btn sm ${fCount() ? 'pri' : 'ghost'}" data-act="filters">${ico('filter', 18)}<span class="lbl">Filters</span>${fCount() ? ` ${fCount()}` : ''}</button>
-    <span class="grow"></span>${L.layout === 'grid' ? `<input type="range" min="96" max="200" value="${L.gs}" data-gs aria-label="Cover size" style="width:110px" class="hide-sm">` : ''}
+    <span class="grow"></span>${L.layout === 'grid' ? `<input type="range" min="96" max="200" value="${L.gs}" data-gs data-def="${D.lib.gs}" aria-label="Cover size" style="width:110px" class="hide-sm">` : ''}
     <button class="btn sm pri" data-act="import">${ico('plus', 18)}<span class="lbl">Add books</span></button></div>`;
   const svRow = `<div class="views" role="group" aria-label="Shelves">${SVIEWS.concat(S.shelves.map(x => ['s:' + x.id, x.name])).map(([k, l]) => `<button class="chip ${L.sv === k ? 'on' : ''}" data-sv="${esc(k)}">${esc(l)}</button>`).join('')}<button class="chip" data-act="newshelf">${ico('plus', 16)}New shelf</button></div>`;
   const list = libList();

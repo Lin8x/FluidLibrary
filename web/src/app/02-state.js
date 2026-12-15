@@ -282,3 +282,21 @@ const THEMES = [
   {id:'ink', n:'Ink', tint:'#64666e', acc:'#14161c', accD:'#eceef2', acc2:'#8a8f99', wood:'black', k:40},
   {id:'hcblue', n:'High contrast', tint:'#888', acc:'#0039d6', accD:'#86a8ff', acc2:'#0039d6', wood:'black', hc:true},
 ];
+
+// Every slider with a data-def gets a reset button, shown once it's moved off its default. Resetting
+// sets the value and fires the slider's own input and change events, so it saves like a drag would.
+function rsdefSync(i) { const b = i._rsdef; if (b) b.classList.toggle('off', Math.abs(+i.value - +i.dataset.def) < 1e-9); }
+function rsdefAdd(root) {
+  (root.querySelectorAll ? root : document).querySelectorAll('input[type=range][data-def]').forEach(i => {
+    if (i._rsdef || i.dataset.def === '' || i.dataset.def === 'undefined') return;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'rsdef ib'; b.innerHTML = ico('undo', 15);
+    const name = i.getAttribute('aria-label') || (i.closest('label') && (i.closest('label').querySelector('span') || {}).firstChild && i.closest('label').querySelector('span').firstChild.textContent) || 'this';
+    b.setAttribute('aria-label', 'Reset ' + String(name).trim().toLowerCase() + ' to default'); b.title = 'Reset to default';
+    b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); i.value = i.dataset.def; i.dispatchEvent(new Event('input', {bubbles: true})); i.dispatchEvent(new Event('change', {bubbles: true})); rsdefSync(i); });
+    const out = i.nextElementSibling && i.nextElementSibling.tagName === 'OUTPUT' ? i.nextElementSibling : null;
+    if (out) { const w = document.createElement('span'); w.className = 'rsout'; out.replaceWith(w); w.append(b, out); } else i.after(b);
+    i._rsdef = b; rsdefSync(i);
+  });
+}
+document.addEventListener('input', e => { if (e.target._rsdef) rsdefSync(e.target); }, true);
+new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && (n.matches('input[type=range][data-def]') || n.querySelector('input[type=range][data-def]'))) rsdefAdd(n); }).observe(document.documentElement, {childList: true, subtree: true});
