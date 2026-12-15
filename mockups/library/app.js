@@ -3165,12 +3165,12 @@ const KVOICES = [
   ['if_sara','Sara','Italian','F','C','Warm'],['pf_dora','Dora','Brazilian Portuguese','F','C','Warm'],['hf_alpha','Alpha','Hindi','F','C','Clear'],
 ].map(([key, name, language, g, grade, feel]) => ({key, name, language, g, grade, feel}));
 if (!S.prefs.narr) S.prefs.narr = {clean: true, pauses: 'natural', dialogue: false, dvoice: 'k:af_bella', human: 30, master: true, room: 20, emph: true, says: [['Saltmere', 'SALT-meer'], ['Corrin', 'KOR-in']]};
-if (!S.prefs.vs) S.prefs.vs = {studio: false, kIn: [], custom: [{id: 'c1', name: 'Bedtime', base: 'kokoro', mix: [['af_heart', 70], ['af_nicole', 30]], speed: .9, pitch: .96, expr: .55, warmth: 3, clarity: -2}], server: null};
+if (!S.prefs.vs) S.prefs.vs = {studio: false, kIn: [], custom: [{id: 'c1', name: 'Bedtime', base: 'kokoro', mix: [['af_heart', 70], ['af_nicole', 30]], speed: .9, pitch: .96, expr: .55, warmth: 3, clarity: -2, dlg: 'p:en_US-lessac-medium'}], server: null};
 const VS = S.prefs.vs;
 const allMine = () => [
   ...S.prefs.pvIn.map(k => ({id: 'p:' + k, kind: 'Light', name: (PVOICES.find(v => v.key === k) || {}).name || k, sub: ((v => v ? v.language + ' · ' + v.country : '')(PVOICES.find(v => v.key === k)))})),
   ...VS.kIn.map(k => ({id: 'k:' + k, kind: 'Studio', name: KVOICES.find(v => v.key === k).name, sub: KVOICES.find(v => v.key === k).language + ' · ' + KVOICES.find(v => v.key === k).feel})),
-  ...VS.custom.map(c => ({id: 'c:' + c.id, kind: 'Custom', name: c.name, sub: c.base === 'kokoro' ? 'Blend of ' + c.mix.map(([k, w]) => KVOICES.find(v => v.key === k).name + ' ' + w + '%').join(', ') : 'Based on ' + c.base})),
+  ...VS.custom.map(c => ({id: 'c:' + c.id, kind: 'Custom', name: c.name, sub: (c.base === 'kokoro' ? 'Blend of ' + c.mix.map(([k, w]) => KVOICES.find(v => v.key === k).name + ' ' + w + '%').join(', ') : 'Based on ' + c.base) + (c.dlg && c.dlg !== 'none' ? ' · dialogue: ' + (c.dlg.startsWith('k:') ? (KVOICES.find(v => 'k:' + v.key === c.dlg) || {}).name : c.dlg.startsWith('p:') ? (PVOICES.find(v => 'p:' + v.key === c.dlg) || {}).name : (VS.custom.find(x => 'c:' + x.id === c.dlg) || {}).name) : '')})),
   ...(VS.server ? VS.server.voices.map(v => ({id: 's:' + v, kind: 'Server', name: v, sub: 'On ' + VS.server.url})) : []),
 ];
 const KINDC = {Light: '', Studio: 'acc', Custom: 'ok', Server: ''};
@@ -3217,7 +3217,9 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
       ${sl('speed', 'Speed', .5, 3, .05, x => (+x).toFixed(2).replace(/0$/, '') + '×')}${sl('pitch', 'Pitch', .7, 1.4, .02, x => (x >= 1 ? '+' : '') + Math.round((x - 1) * 100) + '%')}
       ${sl('expr', 'Expression', .2, 1.2, .02, x => Math.round(x * 100) + '%', 'Flatter or livelier')}${sl('warmth', 'Warmth', -8, 8, 1, x => (x > 0 ? '+' : '') + x + ' dB', 'Less or more bass')}${sl('clarity', 'Clarity', -8, 8, 1, x => (x > 0 ? '+' : '') + x + ' dB', 'Softer or crisper')}
       ${tryBox()}
-      <div class="vstep"><span class="vnum">4</span><div class="fld"><span>Try it, then save</span></div></div>
+      <div class="vstep"><span class="vnum">4</span><div class="fld"><span>Dialogue voice</span><small class="muted" style="display:block;margin:-4px 0 8px">The voice for words in quotes when this voice is reading. Pick one to pair with it, or leave it to the Narration setting.</small>
+        <select data-cdlg><option value="">Use the Narration setting</option><option value="none" ${d.dlg === 'none' ? 'selected' : ''}>None: read dialogue in this voice</option>${allMine().filter(v => v.id !== 'c:' + d.id).map(v => `<option value="${v.id}" ${d.dlg === v.id ? 'selected' : ''}>${esc(v.name)} (${v.kind})</option>`).join('')}</select></div></div>
+      <div class="vstep"><span class="vnum">5</span><div class="fld"><span>Try it, then save</span></div></div>
       <div class="vcfoot"><button class="btn" data-chear>${ico('play', 16)}Hear it</button><button class="btn pri" data-csave>${ico('check', 16)}Save voice</button></div></div>`;
   };
   const narration = () => { const n = S.prefs.narr, row = (k, t, s) => `<div class="row"><span class="grow">${t}<small>${s}</small></span><label class="sw2"><input type="checkbox" data-nsw="${k}" ${n[k] ? 'checked' : ''}><span></span></label></div>`;
@@ -3243,7 +3245,7 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
     if (t.matches('[data-cset]')) { d[t.dataset.cset] = +t.value; t.parentElement.querySelector('output').textContent = ({speed: x => x.toFixed(2).replace(/0$/, '') + '×', pitch: x => (x >= 1 ? '+' : '') + Math.round((x - 1) * 100) + '%', warmth: x => (x > 0 ? '+' : '') + x + ' dB', clarity: x => (x > 0 ? '+' : '') + x + ' dB'}[t.dataset.cset] || (x => Math.round(x * 100) + '%'))(+t.value); }
     if (t.matches('[data-cmixw]')) { d.mix[+t.dataset.cmixw][1] = +t.value; t.parentElement.querySelector('output').textContent = t.value + '%'; }
   });
-  body.addEventListener('change', e => { const t = e.target; if (t.matches('[data-cmixv]')) draft.mix[+t.dataset.cmixv][0] = t.value;
+  body.addEventListener('change', e => { const t = e.target; if (t.matches('[data-cmixv]')) draft.mix[+t.dataset.cmixv][0] = t.value; if (t.matches('[data-cdlg]')) draft.dlg = t.value;
     if (t.matches('[data-nsw]')) { S.prefs.narr[t.dataset.nsw] = t.checked; save('prefs'); draw(); }
     if (t.matches('[data-ndv]')) { S.prefs.narr.dvoice = t.value; save('prefs'); } });
   body.addEventListener('input', e => { const t = e.target; if (t.matches('[data-nrange]')) { S.prefs.narr[t.dataset.nrange] = +t.value; t.parentElement.querySelector('output').textContent = t.value + '%'; save('prefs'); } });
