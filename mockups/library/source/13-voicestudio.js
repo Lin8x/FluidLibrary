@@ -143,7 +143,7 @@ const FXKEYS = Object.keys(VDEF).filter(k => !VOWN.includes(k) && !['psent', 'pc
 const VSHAPES = [
   ['deeper', 'Deeper', {pitch: -3, formant: -1.5, warmth: 3}], ['lighter', 'Lighter', {pitch: 3, formant: 1.5, clarity: 2}],
   ['masc', 'More masculine', {pitch: -4, formant: -2.5, body: 2}], ['fem', 'More feminine', {pitch: 4, formant: 2.5, presence: 2}],
-  ['older', 'Older', {speed: .9, pitch: -1, rasp: 30, vary: 15, breath: 10}], ['younger', 'Younger', {speed: 1.08, pitch: 2, formant: 1, inton: 25}],
+  ['older', 'Older', {speed: .9, pitch: -1, rasp: 30, stab: -15, breath: 10}], ['younger', 'Younger', {speed: 1.08, pitch: 2, formant: 1, inton: 25}],
   ['calm', 'Calmer', {speed: .92, inton: -30, breath: 15}], ['bright', 'Brighter', {inton: 30, presence: 3, clarity: 3}],
   ['whisper', 'Whisper', {breath: 85, volume: -3, inton: -40}], ['gravel', 'Gravelly', {rasp: 60, formant: -1, warmth: 2}],
 ];
@@ -213,7 +213,8 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
       ${d.base === 'kokoro' ? `<div class="vmix">${d.mix.map(([k, w], i) => `<div class="vmixrow"><select data-cmixv="${i}">${VS.kIn.map(x => `<option value="${x}" ${x === k ? 'selected' : ''}>${KVOICES.find(v => v.key === x).name}</option>`).join('')}</select><input type="range" min="0" max="100" step="5" value="${w}" data-cmixw="${i}"><output>${w}%</output>${d.mix.length > 1 ? `<button class="ib" data-cmixdel="${i}" aria-label="Remove from the blend">${ico('x', 16)}</button>` : ''}</div>`).join('')}
         ${d.mix.length < 3 && VS.kIn.length > d.mix.length ? `<button class="btn sm ghost" data-cmixadd>${ico('plus', 16)}Blend in another voice</button>` : ''}</div>` : ''}
       <div class="vshapes"><span class="muted xs">Presets</span><div class="vfx">${VFX.map(([k, l]) => `<button class="vfxb ${(d.fx || 'none') === k ? 'on' : ''}" data-cfx="${k}"><span class="vfxi">${{none: '○', demon: '😈', robot: '🤖', radio: '📻', phone: '☎️', walkie: '📟', cave: '🏔️', ghost: '👻', giant: '🗿', tiny: '🐭', alien: '👽', announcer: '🏟️'}[k]}</span>${l}</button>`).join('')}</div></div>
-      <div class="vmodebar">${seg('vadv', [['simple', 'Simple'], ['adv', 'Advanced']], adv ? 'adv' : 'simple')}<span class="grow"></span><button class="btn sm ghost" data-cresetall title="Every control back to its default">${ico('undo', 16)}Reset all</button><button class="btn sm ghost" data-cab title="Hold to hear the voice with none of these changes (A/B)">${ico('swap', 16)}Hold to bypass</button></div>
+      <div class="vshapes"><span class="muted xs">Quick changes: tap again to go further</span><div class="chips">${VSHAPES.map(([k, l]) => `<button class="chip" data-cshape="${k}">${l}</button>`).join('')}</div></div>
+      <div class="vmodebar">${seg('vadv', [['simple', 'Simple'], ['adv', 'Advanced']], adv ? 'adv' : 'simple')}<span class="grow"></span><button class="btn sm ghost" data-cresetall title="Every control back to its default">${ico('undo', 16)}Reset all</button><button class="btn sm ghost" data-cab title="Hold to hear the voice with none of these changes (A/B)">${ico('swap', 16)}Hold to hear original</button></div>
       ${adv ? VPROPS.map(card).join('') : simpleCard()}
       ${!light ? '<p class="muted xs vnote">Expression and Rhythm are for Light voices. Studio voices set their own delivery.</p>' : ''}
       ${tryBox()}
@@ -320,7 +321,7 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
       Object.assign(draft, fx[2], {fx: d.cfx}); if (d.cfx !== 'none') { S.prefs.vadv = true; Object.entries(VMOD).forEach(([g, [k]]) => { if (fx[2][k]) openG[g] = true; }); } draw(); vfxPlay(Object.assign({}, VDEF, draft)).catch(() => {}); return; }
     if (d.cshape) { const sh = VSHAPES.find(x => x[0] === d.cshape); const all = VPROPS.flatMap(([, ps]) => ps);
       Object.entries(sh[2]).forEach(([k, v]) => { const pr = all.find(x => x[0] === k); draft[k] = k === 'speed' ? Math.round(Math.min(pr[4], Math.max(pr[3], draft[k] * v)) * 100) / 100 : Math.round(Math.min(pr[4], Math.max(pr[3], draft[k] + v)) * 10) / 10; });
-      VPROPS.forEach(([g, ps]) => { if (ps.some(x => sh[2][x[0]] != null)) openG[g] = true; }); return draw(); }
+      VPROPS.forEach(([g, ps]) => { if (ps.some(x => sh[2][x[0]] != null)) openG[g] = true; }); draw(); vfxPlay(Object.assign({}, VDEF, draft)).catch(() => {}); return; }
     if (d.cresetall != null) { const keep = {id: draft.id, name: draft.name, base: draft.base, mix: draft.mix, dlg: draft.dlg}; draft = Object.assign({}, VDEF, keep); toast('Every control is back to its default'); return draw(); }
     if (d.cbypass != null) { Object.values(VMOD).forEach(([k]) => { if (!['eqOn', 'compOn', 'deessOn', 'revOn'].includes(k)) draft[k] = 0; }); draft.fx = 'none'; delete draft.pre; toast('Effects off. EQ, compressor, de-esser and reverb stay as they are.'); return draw(); }
     if (d.cab != null) return;
