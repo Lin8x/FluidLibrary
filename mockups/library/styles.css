@@ -868,3 +868,24 @@ mark{background:rgba(255,200,0,.5);color:inherit;border-radius:3px}
 
 .rsnote{font-size:12px;color:var(--ink2);margin:2px 0 10px}
 .vintro{padding:12px 14px;border-radius:14px;background:var(--accs);margin:0 0 12px;font-size:13px;line-height:1.45}.vintro b{color:var(--ink)}
+
+/* round 8: voice properties with exact numbers, editing, import and export */
+.vgroup{margin:6px 0;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
+.vgroup>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer}.vgroup>summary::-webkit-details-marker{display:none}
+.vgroup>summary b{flex:1}.vgroup>summary svg{transition:transform .2s}.vgroup[open]>summary svg{transform:rotate(90deg)}
+.vgroup>.btn{margin:2px 14px 12px}
+.vprop{display:grid;grid-template-columns:minmax(0,1fr) 5.6em 32px;grid-template-areas:"l l l" "s n r";align-items:center;gap:4px 8px;padding:8px 14px;border-top:1px solid var(--line)}
+.vprop .vpl{grid-area:l;font-size:13.5px;font-weight:600}.vprop .vpl small{display:block;font-weight:400;color:var(--ink2);font-size:11.5px}
+.vprop input[type=range]{grid-area:s;width:100%;accent-color:var(--acc)}
+.vnum2{grid-area:n;display:flex;align-items:center;border:1.5px solid var(--line);border-radius:10px;background:var(--bg2);padding:0 8px 0 0;height:34px}
+.vnum2 input{width:100%;min-width:0;border:0!important;background:transparent!important;text-align:right;font-variant-numeric:tabular-nums;font-weight:600;padding:0 4px!important;height:32px;box-shadow:none!important;-moz-appearance:textfield}
+.vnum2 input::-webkit-inner-spin-button{display:none}.vnum2:focus-within{border-color:var(--acc)}
+.vnum2 i{font-style:normal;font-size:12px;color:var(--ink2);white-space:nowrap}
+.vprop .vreset{grid-area:r;width:32px;height:32px;visibility:hidden}.vprop.changed .vreset{visibility:visible}
+.vprop.changed .vpl{color:var(--acc)}.vprop.changed .vpl small{color:var(--ink2)}
+@container (min-width:620px){.vprop{grid-template-columns:minmax(9em,13em) 1fr 5.6em 32px;grid-template-areas:"l s n r"}.vgroup,.vnote{margin-left:38px}}
+.vnote{margin:4px 0 0}
+.vediting,.vimprow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:14px;background:var(--bg2);margin-bottom:12px}.vimprow{background:transparent;padding:0}.vimprow p{flex:1 1 16em}
+.vediting small{display:block;color:var(--ink2);font-size:12px}
+.vneed{display:flex!important;align-items:center;gap:6px;color:var(--acc)!important;margin-top:2px}
+.vcode pre{max-height:180px;overflow:auto;font-size:11px;background:var(--bg2);padding:10px;border-radius:10px;white-space:pre-wrap}
