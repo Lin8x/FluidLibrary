@@ -3243,45 +3243,92 @@ const allMine = () => [
   ...(VS.server ? VS.server.voices.map(v => ({id: 's:' + v, kind: 'Server', name: v, sub: 'On ' + VS.server.url})) : []),
 ];
 const KINDC = {Light: '', Studio: 'acc', Custom: 'ok', Server: ''};
-/* round 8: every property a custom voice can have. Stored in the unit shown, so the typed number is the value.
-   [key, label, help, min, max, step, unit, default, lightOnly] */
+/* round 8d: the voice editor follows how pro voice tools are laid out (pitch and formant shifters,
+   channel strips, voice changers): the speech engine's own settings first, then pitch and formant,
+   then a chain of effect modules in signal order. Every module has an on/off switch (bypass), the
+   effects have a Mix (dry/wet), and every control uses its real unit: semitones and cents, Hz, ms,
+   dB and ratio. Simple shows the handful most people need; Advanced shows every control.
+   [key, label, help, min, max, step, unit, default, lightOnly, simple] */
 const VPROPS = [
-  ['Voice', [
-    ['speed', 'Speed', 'How fast this voice reads', .5, 3, .05, '×', 1],
-    ['pitch', 'Pitch', 'The note the voice speaks on, lower or higher. The voice stays the same person', -12, 12, .5, 'st', 0],
-    ['depth', 'Voice depth', 'The size of the voice: deeper and fuller (more masculine) or lighter and smaller (more feminine)', -30, 30, 1, '%', 0],
-    ['inton', 'Intonation', 'How much the pitch moves: flat and calm, or lively and sing-song', 0, 200, 5, '%', 100],
-    ['breath', 'Breathiness', 'Clear, or soft and airy like a whisper', 0, 100, 1, '%', 0],
-    ['rasp', 'Rasp', 'Smooth, or rough and gravelly', 0, 100, 1, '%', 0],
-    ['expr', 'Expression', 'Flatter or livelier delivery', 20, 120, 1, '%', 67, true],
-    ['rhythm', 'Rhythm', 'Steady or more varied timing', 20, 140, 1, '%', 80, true],
+  ['Delivery', [
+    ['speed', 'Speed', 'How fast this voice reads', .5, 3, .05, '×', 1, false, true],
+    ['inton', 'Intonation', 'How much the pitch moves: flat and calm, or lively and sing-song', 0, 200, 5, '%', 100, false, true],
     ['vary', 'Variation', 'Small natural changes from sentence to sentence', 0, 100, 1, '%', 30],
+    ['expr', 'Expression', 'Flatter or livelier delivery (the engine\'s own setting)', 20, 120, 1, '%', 67, true],
+    ['rhythm', 'Rhythm', 'Steady or more varied timing (the engine\'s own setting)', 20, 140, 1, '%', 80, true],
   ]],
-  ['Tone', [
-    ['warmth', 'Warmth', 'Bass, below 200 Hz', -12, 12, .5, 'dB', 0],
-    ['body', 'Fullness', 'Low mids around 400 Hz: thin or full', -12, 12, .5, 'dB', 0],
-    ['presence', 'Presence', 'Around 3 kHz: further back or more upfront', -12, 12, .5, 'dB', 0],
-    ['clarity', 'Clarity', 'Treble above 6 kHz: softer or crisper', -12, 12, .5, 'dB', 0],
-    ['deess', 'Soft S', 'Tames sharp "s" and "sh" sounds', 0, 100, 1, '%', 40],
+  ['Pitch and formant', [
+    ['pitch', 'Pitch', 'The note the voice speaks on. The voice stays the same person', -12, 12, .5, 'st', 0, false, true],
+    ['cents', 'Fine pitch', 'Hundredths of a semitone', -100, 100, 1, 'ct', 0],
+    ['formant', 'Formant', 'The size of the voice: lower is deeper and bigger (more masculine), higher is lighter and smaller (more feminine)', -12, 12, .1, 'st', 0, false, true],
   ]],
-  ['Space and level', [
-    ['room', 'Room', 'Dry booth to a warm, quiet room', 0, 100, 1, '%', 20],
-    ['close', 'Closeness', 'Far away or right by your ear', 0, 100, 1, '%', 60],
-    ['even', 'Evenness', 'Compression: keeps quiet and loud words closer together', 0, 100, 1, '%', 50],
-    ['volume', 'Volume', 'Louder or quieter than other voices', -12, 6, .5, 'dB', 0],
+  ['Character', [
+    ['breath', 'Breathiness', 'Clear, or soft and airy like a whisper', 0, 100, 1, '%', 0, false, true],
+    ['rasp', 'Rasp', 'Smooth, or rough and gravelly', 0, 100, 1, '%', 0, false, true],
   ]],
-  ['Effects', [
-    ['robot', 'Robot', 'Metallic, buzzing machine voice', 0, 100, 1, '%', 0],
-    ['robnote', 'Robot note', 'The hum the robot voice is tuned to', 30, 300, 5, 'Hz', 90],
-    ['under', 'Low double', 'A second voice an octave below: monsters and demons', 0, 100, 1, '%', 0],
-    ['over', 'High double', 'A second voice an octave above: fairies and ghosts', 0, 100, 1, '%', 0],
-    ['drive', 'Distortion', 'Clean, or growling and overdriven', 0, 100, 1, '%', 0],
-    ['band', 'Radio', 'Cuts the lows and highs like a radio, phone or walkie-talkie', 0, 100, 1, '%', 0],
-    ['static', 'Static', 'Hiss and crackle behind the voice', 0, 100, 1, '%', 0],
-    ['echo', 'Echo', 'Repeats, like a canyon or a big hall', 0, 100, 1, '%', 0],
-    ['echot', 'Echo time', 'Time between repeats', 50, 800, 10, 'ms', 250],
-    ['chorus', 'Chorus', 'Shimmer, like several voices at once', 0, 100, 1, '%', 0],
-    ['wobble', 'Wobble', 'A wavering pitch: ghostly or underwater', 0, 100, 1, '%', 0],
+  ['EQ', [
+    ['lowcut', 'Low cut', 'Removes rumble below this', 20, 400, 5, 'Hz', 70],
+    ['warmth', 'Low shelf (warmth)', 'Bass', -12, 12, .5, 'dB', 0, false, true],
+    ['warmf', 'Low shelf frequency', '', 60, 400, 5, 'Hz', 150],
+    ['body', 'Low mids (body)', 'Thin or full', -12, 12, .5, 'dB', 0],
+    ['bodyf', 'Low mids frequency', '', 200, 1000, 10, 'Hz', 400],
+    ['presence', 'Presence', 'Further back or more upfront', -12, 12, .5, 'dB', 0],
+    ['presf', 'Presence frequency', '', 1500, 6000, 50, 'Hz', 3000],
+    ['clarity', 'High shelf (air)', 'Softer or crisper', -12, 12, .5, 'dB', 0, false, true],
+    ['clarf', 'High shelf frequency', '', 4000, 14000, 100, 'Hz', 8000],
+    ['highcut', 'High cut', 'Removes hiss above this', 4000, 20000, 100, 'Hz', 20000],
+  ]],
+  ['Compressor', [
+    ['thresh', 'Threshold', 'Words louder than this are turned down', -40, 0, .5, 'dB', -18],
+    ['ratio', 'Ratio', 'How much they are turned down', 1, 10, .1, ':1', 3],
+    ['attack', 'Attack', 'How quickly it reacts', 1, 100, 1, 'ms', 10],
+    ['release', 'Release', 'How quickly it lets go', 20, 500, 5, 'ms', 120],
+    ['makeup', 'Makeup gain', 'Brings the level back up', 0, 12, .5, 'dB', 3],
+  ]],
+  ['De-esser', [
+    ['deessf', 'Frequency', 'Where the sharp "s" sounds are', 4000, 10000, 100, 'Hz', 6500],
+    ['deess', 'Reduction', 'How much they are softened', 0, 12, .5, 'dB', 4],
+  ]],
+  ['Distortion', [
+    ['drive', 'Drive', 'Clean to growling and overdriven', 0, 100, 1, '%', 30],
+    ['tone', 'Tone', 'Darker or brighter distortion', 0, 100, 1, '%', 50],
+    ['distmix', 'Mix', 'Dry voice to fully distorted', 0, 100, 1, '%', 100],
+  ]],
+  ['Robot', [
+    ['robnote', 'Frequency', 'The hum the robot voice is tuned to', 30, 400, 5, 'Hz', 90],
+    ['robmix', 'Mix', 'Human to fully robot', 0, 100, 1, '%', 70],
+  ]],
+  ['Octave doubler', [
+    ['under', 'Octave down', 'A second voice an octave below: monsters and demons', 0, 100, 1, '%', 50],
+    ['over', 'Octave up', 'A second voice an octave above: fairies and ghosts', 0, 100, 1, '%', 0],
+  ]],
+  ['Radio filter', [
+    ['rlow', 'Low cut', 'Radios and phones lose the bass below this', 150, 1200, 10, 'Hz', 400],
+    ['rhigh', 'High cut', 'and the treble above this', 1500, 6000, 50, 'Hz', 3400],
+    ['static', 'Static', 'Hiss and crackle behind the voice', 0, 100, 1, '%', 10],
+  ]],
+  ['Chorus', [
+    ['chrate', 'Rate', 'How fast it shimmers', .1, 5, .1, 'Hz', .8],
+    ['chdepth', 'Depth', 'How wide', 0, 100, 1, '%', 30],
+    ['chmix', 'Mix', '', 0, 100, 1, '%', 40],
+  ]],
+  ['Vibrato', [
+    ['vibrate', 'Rate', 'Wavering speed: ghostly or underwater', 1, 10, .1, 'Hz', 5],
+    ['vibdepth', 'Depth', 'How far the pitch wavers', 0, 100, 1, 'ct', 25],
+  ]],
+  ['Delay', [
+    ['echot', 'Time', 'Time between repeats', 50, 1000, 10, 'ms', 250],
+    ['feedback', 'Feedback', 'How many repeats', 0, 90, 1, '%', 35],
+    ['echomix', 'Mix', '', 0, 100, 1, '%', 25],
+  ]],
+  ['Reverb', [
+    ['size', 'Size', 'Small booth to a cathedral', 0, 100, 1, '%', 30],
+    ['decay', 'Decay', 'How long the room rings', .2, 8, .1, 's', 1.2],
+    ['predelay', 'Pre-delay', 'Gap before the room answers', 0, 150, 1, 'ms', 20],
+    ['revmix', 'Mix', 'Dry to roomy', 0, 100, 1, '%', 15, false, true],
+  ]],
+  ['Output', [
+    ['volume', 'Volume', 'Louder or quieter than other voices', -24, 12, .5, 'dB', 0, false, true],
   ]],
   ['Pauses', [
     ['psent', 'After sentences', 'Shorter or longer than Reading style sets', 0, 300, 5, '%', 100],
@@ -3289,38 +3336,49 @@ const VPROPS = [
     ['ppara', 'Between paragraphs', '', 0, 300, 5, '%', 100],
   ]],
 ];
-const VDEF = Object.assign(Object.fromEntries(VPROPS.flatMap(([, ps]) => ps.map(x => [x[0], x[7]]))), {u8: 1});
-const fmtV = (v, u) => u === '×' ? (+v).toFixed(2).replace(/0$/, '') + '×' : (u === 'dB' || u === 'st' || (u === '%' && v < 0) ? ((v > 0 ? '+' : '') + v) : v) + (u === 'dB' ? ' dB' : u === 'st' ? ' semitones' : u === 'Hz' ? ' Hz' : u === 'ms' ? ' ms' : '%');
-/* Character presets: they set the effect controls outright (not nudges), starting from the voice's own sound. */
+// Modules with an on/off switch, and whether they're on for a new voice (like a channel strip's defaults).
+const VMOD = {EQ: ['eqOn', 1, 'Shape the tone, band by band'], Compressor: ['compOn', 1, 'Evens out loud and quiet words'], 'De-esser': ['deessOn', 1, 'Tames sharp "s" and "sh" sounds'],
+  Distortion: ['distOn', 0, 'Overdrive and grit'], Robot: ['robotOn', 0, 'Ring modulator: metallic machine voice'], 'Octave doubler': ['octOn', 0, 'Layers a voice above or below'],
+  'Radio filter': ['radioOn', 0, 'Band-pass filter like a radio, phone or walkie-talkie'], Chorus: ['chorOn', 0, 'Several voices at once'], Vibrato: ['vibOn', 0, 'A wavering pitch'],
+  Delay: ['delayOn', 0, 'Echoes'], Reverb: ['revOn', 1, 'The room the voice is in']};
+const VMODHELP = {Delivery: 'How the speech engine reads', 'Pitch and formant': 'Lower or higher, and the size of the voice', Character: 'Breath and grit in the voice', Output: 'Final level, with a limiter so it never clips', Pauses: 'Timing between sentences and paragraphs'};
+const VDEF = Object.assign(Object.fromEntries(VPROPS.flatMap(([, ps]) => ps.map(x => [x[0], x[7]]))), Object.fromEntries(Object.values(VMOD).map(([k, on]) => [k, on])), {u9: 1});
+const fmtV = (v, u) => u === '×' ? (+v).toFixed(2).replace(/0$/, '') + '×' : u === ':1' ? v + ':1' : (['dB', 'st', 'ct'].includes(u) || (u === '%' && v < 0) ? ((v > 0 ? '+' : '') + v) : v) + ({dB: ' dB', st: ' semitones', ct: ' cents', Hz: ' Hz', ms: ' ms', s: ' s', '%': '%'}[u] || '');
+/* Characters: they set effect modules outright (switching others off), starting from the voice's own sound. */
 const VFX = [
   ['none', 'None', {}],
-  ['demon', 'Demon', {pitch: -7, depth: -25, under: 70, drive: 35, room: 45, inton: 70}],
-  ['robot', 'Robot', {robot: 80, robnote: 90, inton: 0, vary: 0, chorus: 15}],
-  ['radio', 'Radio', {band: 75, drive: 20, static: 15, room: 0}],
-  ['phone', 'Telephone', {band: 100, drive: 10, room: 0, close: 90}],
-  ['walkie', 'Walkie-talkie', {band: 90, drive: 45, static: 40, room: 0}],
-  ['cave', 'Cave', {echo: 55, echot: 320, room: 80}],
-  ['ghost', 'Ghost', {breath: 60, over: 30, wobble: 40, echo: 35, echot: 400, room: 70}],
-  ['giant', 'Giant', {pitch: -5, depth: -30, speed: .85, under: 40, room: 50}],
-  ['tiny', 'Tiny', {pitch: 7, depth: 30, speed: 1.15}],
-  ['alien', 'Alien', {robot: 35, robnote: 220, wobble: 55, over: 25, depth: 15}],
-  ['announcer', 'Stadium', {band: 25, echo: 40, echot: 180, room: 90, even: 85}],
+  ['demon', 'Demon', {pitch: -7, formant: -4, inton: 70, octOn: 1, under: 70, distOn: 1, drive: 35, revOn: 1, revmix: 30, decay: 2.5}],
+  ['robot', 'Robot', {robotOn: 1, robmix: 80, robnote: 90, inton: 0, vary: 0, chorOn: 1, chmix: 20}],
+  ['radio', 'Radio', {radioOn: 1, rlow: 400, rhigh: 3400, static: 15, distOn: 1, drive: 20, revOn: 0}],
+  ['phone', 'Telephone', {radioOn: 1, rlow: 500, rhigh: 3000, static: 0, distOn: 1, drive: 10, revOn: 0}],
+  ['walkie', 'Walkie-talkie', {radioOn: 1, rlow: 600, rhigh: 2600, static: 40, distOn: 1, drive: 45, revOn: 0}],
+  ['cave', 'Cave', {delayOn: 1, echot: 320, feedback: 45, echomix: 40, revOn: 1, revmix: 45, decay: 4, size: 90}],
+  ['ghost', 'Ghost', {breath: 60, octOn: 1, under: 0, over: 30, vibOn: 1, vibdepth: 40, vibrate: 3, delayOn: 1, echot: 400, echomix: 30, revOn: 1, revmix: 45}],
+  ['giant', 'Giant', {pitch: -5, formant: -5, speed: .85, octOn: 1, under: 40, revOn: 1, revmix: 30, size: 80}],
+  ['tiny', 'Tiny', {pitch: 7, formant: 5, speed: 1.15}],
+  ['alien', 'Alien', {formant: 3, robotOn: 1, robmix: 35, robnote: 220, vibOn: 1, vibdepth: 55, octOn: 1, under: 0, over: 25}],
+  ['announcer', 'Stadium', {radioOn: 1, rlow: 250, rhigh: 6000, static: 0, delayOn: 1, echot: 180, echomix: 25, revOn: 1, revmix: 50, decay: 3, size: 95, compOn: 1, ratio: 6}],
 ];
-const FXKEYS = ['robot', 'robnote', 'under', 'over', 'drive', 'band', 'static', 'echo', 'echot', 'chorus', 'wobble'];
+const VOWN = ['speed', 'inton', 'vary', 'pitch', 'cents', 'formant', 'breath', 'rasp']; // the voice's own settings a character may change
+const FXKEYS = Object.keys(VDEF).filter(k => !VOWN.includes(k) && !['expr', 'rhythm', 'psent', 'pcomma', 'ppara', 'volume', 'u9'].includes(k) && !VPROPS.find(([g]) => g === 'EQ')[1].some(x => x[0] === k) && !['eqOn', 'compOn', 'deessOn', 'thresh', 'ratio', 'attack', 'release', 'makeup', 'deessf', 'deess'].includes(k));
 /* One-tap shapes: each nudges several controls, like a starting point you then fine-tune. */
 const VSHAPES = [
-  ['deeper', 'Deeper', {pitch: -3, depth: -12, warmth: 3}], ['lighter', 'Lighter', {pitch: 3, depth: 12, clarity: 2}],
-  ['masc', 'More masculine', {pitch: -4, depth: -18, body: 2}], ['fem', 'More feminine', {pitch: 4, depth: 16, presence: 2}],
-  ['older', 'Older', {speed: .9, pitch: -1, rasp: 30, vary: 45, breath: 10}], ['younger', 'Younger', {speed: 1.08, pitch: 2, depth: 8, inton: 125}],
-  ['calm', 'Calmer', {speed: .92, inton: 70, room: 30, breath: 15}], ['bright', 'Brighter', {inton: 130, presence: 3, clarity: 3}],
-  ['whisper', 'Whisper', {breath: 85, volume: -3, close: 90, inton: 60}], ['gravel', 'Gravelly', {rasp: 60, depth: -8, warmth: 2}],
+  ['deeper', 'Deeper', {pitch: -3, formant: -1.5, warmth: 3}], ['lighter', 'Lighter', {pitch: 3, formant: 1.5, clarity: 2}],
+  ['masc', 'More masculine', {pitch: -4, formant: -2.5, body: 2}], ['fem', 'More feminine', {pitch: 4, formant: 2.5, presence: 2}],
+  ['older', 'Older', {speed: .9, pitch: -1, rasp: 30, vary: 15, breath: 10}], ['younger', 'Younger', {speed: 1.08, pitch: 2, formant: 1, inton: 25}],
+  ['calm', 'Calmer', {speed: .92, inton: -30, breath: 15}], ['bright', 'Brighter', {inton: 30, presence: 3, clarity: 3}],
+  ['whisper', 'Whisper', {breath: 85, volume: -3, inton: -40}], ['gravel', 'Gravelly', {rasp: 60, formant: -1, warmth: 2}],
 ];
-// Older drafts stored pitch as a ratio and expression as a fraction.
-const fixVoice = c => { if (!c.u8) { if (c.pitch != null) c.pitch = Math.round(12 * Math.log2(c.pitch) * 2) / 2; if (c.expr != null) c.expr = Math.round(c.expr * 100); } return Object.assign({}, VDEF, c, {u8: 1}); };
+// Earlier drafts: pitch as a ratio, expression as a fraction; round 8's depth (%) became the formant (semitones).
+const fixVoice = c => {
+  if (!c.u8 && !c.u9) { if (c.pitch != null) c.pitch = Math.round(12 * Math.log2(c.pitch) * 2) / 2; if (c.expr != null) c.expr = Math.round(c.expr * 100); }
+  if (!c.u9 && c.depth != null) { c.formant = Math.round(c.depth / 3) / 2; delete c.depth; }
+  return Object.assign({}, VDEF, c, {u9: 1});
+};
 VS.custom = VS.custom.map(fixVoice);
 const voiceBlurb = c => (c.base === 'kokoro' ? 'Blend of ' + c.mix.map(([k, w]) => (KVOICES.find(v => v.key === k) || {name: k}).name + ' ' + w + '%').join(', ') : 'Based on ' + ((PVOICES.find(v => 'p:' + v.key === c.base) || {}).name || c.base));
 // A voice file: everything needed to rebuild the voice on another device. Base voices are named, not included.
-const voiceFile = cs => JSON.stringify({fluidlibrary: 'voice', version: 1, voices: cs.map(c => { const o = Object.assign({}, c); delete o.id; delete o.u8; delete o.pre; return o; })}, null, 2);
+const voiceFile = cs => JSON.stringify({fluidlibrary: 'voice', version: 1, voices: cs.map(c => { const o = Object.assign({}, c); delete o.id; delete o.u8; delete o.u9; delete o.pre; return o; })}, null, 2);
 
 voicesPage = function voicesStudio(tab = 'mine', edit) {
   const ov = sheet('Voices', '<div id="vbody"></div>'); const sh = $('.sheet', ov); sh.classList.add('page');
@@ -3354,11 +3412,18 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
   const create = () => {
     const d = draft || (draft = Object.assign({}, VDEF, {id: 'c' + Date.now(), name: '', base: VS.kIn.length ? 'kokoro' : (S.prefs.pvIn[0] ? 'p:' + S.prefs.pvIn[0] : ''), mix: VS.kIn.length ? [[VS.kIn[0], 100]] : []}));
     const light = d.base !== 'kokoro';
-    const row = ([k, label, sub, min, max, st, u, def, lightOnly]) => lightOnly && !light ? '' : `<div class="vprop ${d[k] !== def ? 'changed' : ''}"><span class="vpl">${label}${sub ? `<small>${sub}</small>` : ''}</span>
+    const adv = !!S.prefs.vadv;
+    const row = ([k, label, sub, min, max, st, u, def, lightOnly, simple]) => (lightOnly && !light) || (!adv && !simple) ? '' : `<div class="vprop ${d[k] !== def ? 'changed' : ''}"><span class="vpl">${label}${sub ? `<small>${sub}</small>` : ''}</span>
       <input type="range" min="${min}" max="${max}" step="${st}" value="${d[k]}" data-cset="${k}" aria-label="${label}">
       <span class="vnum2"><input type="number" inputmode="decimal" min="${min}" max="${max}" step="${st}" value="${d[k]}" data-cnum="${k}" aria-label="${label} value"><i>${u}</i></span>
       <button class="ib vreset" data-creset="${k}" aria-label="Reset ${label}" title="Back to ${fmtV(def, u)}">${ico('undo', 16)}</button></div>`;
     const changed = ps => ps.filter(x => !(x[8] && !light) && d[x[0]] !== x[7]).length;
+    const modOn = g => !VMOD[g] || !!d[VMOD[g][0]];
+    const card = ([g, ps], gi) => { const m = VMOD[g], shown = ps.filter(x => !(x[8] && !light) && (adv || x[9])); if (!shown.length) return '';
+      return `<details class="vgroup ${modOn(g) ? '' : 'off'}" ${openG[g] != null ? (openG[g] ? 'open' : '') : gi < 2 || !adv ? 'open' : ''} data-vg="${g}"><summary>${m ? `<label class="vbyp" title="On or off (bypass)"><input type="checkbox" data-cmod="${m[0]}" ${d[m[0]] ? 'checked' : ''} aria-label="${g} on"><span></span></label>` : ''}<span class="grow"><b>${g}</b><small>${m ? m[2] : VMODHELP[g] || ''}</small></span><span class="muted xs">${!modOn(g) ? 'Off' : changed(ps) ? changed(ps) + ' changed' : m ? 'On' : 'Default'}</span>${ico('chevr', 16)}</summary>
+        ${shown.map(row).join('')}${changed(ps) ? `<button class="btn sm ghost" data-cresetg="${gi}">${ico('undo', 14)}Reset ${g.toLowerCase()}</button>` : ''}</details>`; };
+    // Simple: the controls most people need, in one card
+    const simpleCard = () => `<div class="vgroup vsimple">${VPROPS.flatMap(([, ps]) => ps).filter(x => x[9] && !(x[8] && !light)).map(row).join('')}<p class="muted xs" style="padding:8px 14px 12px;margin:0">Advanced shows every control: EQ bands, compressor, de-esser and each effect, with on/off switches and Mix.</p></div>`;
     const studioOK = VS.kIn.length > 0;
     const editing = VS.custom.some(c => c.id === d.id);
     return `<div class="vcreate">${editing ? `<div class="vediting">${ico('edit', 18)}<span class="grow"><b>Editing ${esc(VS.custom.find(c => c.id === d.id).name)}</b><small>Changes apply everywhere this voice is used once you save.</small></span><button class="btn sm ghost" data-cnew>New voice</button></div>` : `<div class="vimprow"><p class="muted sm" style="margin:0">Start from a voice you have, then shape it. ${studioOK ? 'Studio voices can also be blended: mix two or three to make a new one.' : 'Get a Studio voice to blend voices together.'}</p><button class="btn sm" data-vimport>${ico('dl', 16)}Import a voice file</button></div>`}
@@ -3370,8 +3435,8 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
         ${d.mix.length < 3 && VS.kIn.length > d.mix.length ? `<button class="btn sm ghost" data-cmixadd>${ico('plus', 16)}Blend in another voice</button>` : ''}</div>` : ''}
       <div class="vshapes"><span class="muted xs">Characters</span><div class="vfx">${VFX.map(([k, l]) => `<button class="vfxb ${(d.fx || 'none') === k ? 'on' : ''}" data-cfx="${k}"><span class="vfxi">${{none: '○', demon: '😈', robot: '🤖', radio: '📻', phone: '☎️', walkie: '📟', cave: '🏔️', ghost: '👻', giant: '🗿', tiny: '🐭', alien: '👽', announcer: '🏟️'}[k]}</span>${l}</button>`).join('')}</div></div>
       <div class="vshapes"><span class="muted xs">Quick shapes</span><div class="chips">${VSHAPES.map(([k, l]) => `<button class="chip" data-cshape="${k}">${l}</button>`).join('')}</div></div>
-      ${VPROPS.map(([g, ps], gi) => `<details class="vgroup" ${gi === 0 || openG[g] ? 'open' : ''} data-vg="${g}"><summary><b>${g}</b><span class="muted xs">${changed(ps) ? changed(ps) + ' changed' : 'Default'}</span>${ico('chevr', 16)}</summary>
-        ${ps.map(row).join('')}${changed(ps) ? `<button class="btn sm ghost" data-cresetg="${gi}">${ico('undo', 14)}Reset ${g.toLowerCase()}</button>` : ''}</details>`).join('')}
+      <div class="vmodebar">${seg('vadv', [['simple', 'Simple'], ['adv', 'Advanced']], adv ? 'adv' : 'simple')}<span class="grow"></span><button class="btn sm ghost" data-cab title="Hold to hear the voice without any of these changes">${ico('swap', 16)}Hold: original</button>${adv ? `<button class="btn sm ghost" data-cbypass>${ico('x', 16)}All effects off</button>` : ''}</div>
+      ${adv ? VPROPS.map(card).join('') : simpleCard()}
       ${!light ? '<p class="muted xs vnote">Expression and Rhythm are for Light voices. Studio voices set their own delivery.</p>' : ''}
       <div class="vclone">${ico('user', 18)}<span class="grow"><b>Want it to sound like a particular person?</b><small>These controls reshape a voice. To copy a real voice from a recording (with their permission), connect a voice server that clones voices.</small></span><button class="btn sm" data-vtab="server">Voice server</button></div>
       ${tryBox()}
@@ -3407,7 +3472,7 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
     ov2.querySelector('[data-vcopy]').onclick = () => { closeOv(ov2); toast('Copied. Paste it into Import on another device.'); };
   };
   const importVoices = () => {
-    const sample = [fixVoice({u8: 1, name: 'Storm Reader', base: 'kokoro', mix: [['am_michael', 60], ['bm_george', 40]], speed: 1.05, pitch: -1.5, depth: -10, rasp: 20, warmth: 4, presence: 2, room: 35, psent: 120}), fixVoice({u8: 1, name: 'Quick Study', base: 'p:en_US-lessac-medium', mix: [], speed: 1.6, pitch: 0, expr: 50, rhythm: 60, psent: 60, pcomma: 50})];
+    const sample = [fixVoice({u9: 1, name: 'Storm Reader', base: 'kokoro', mix: [['am_michael', 60], ['bm_george', 40]], speed: 1.05, pitch: -1.5, formant: -1.5, rasp: 20, warmth: 4, presence: 2, room: 35, psent: 120}), fixVoice({u9: 1, name: 'Quick Study', base: 'p:en_US-lessac-medium', mix: [], speed: 1.6, pitch: 0, expr: 50, rhythm: 60, psent: 60, pcomma: 50})];
     const need = c => c.base === 'kokoro' ? c.mix.filter(([k]) => !VS.kIn.includes(k)).map(([k]) => KVOICES.find(v => v.key === k).name + ' (Studio)') : (S.prefs.pvIn.includes(c.base.slice(2)) ? [] : [((PVOICES.find(v => 'p:' + v.key === c.base) || {}).name || c.base) + ' (Light)']);
     const ov2 = sheet('Import voices', `<p class="sm"><b>friends-voices.flvoice</b> · 2 voices</p>
       ${sample.map((c, i) => `<div class="row"><span class="grow"><b>${esc(c.name)}</b><small>${esc(voiceBlurb(c))}</small>${need(c).length ? `<small class="vneed">${ico('dl', 14)}Needs ${need(c).join(' and ')}: downloaded when you add it</small>` : ''}${VS.custom.some(x => x.name === c.name) ? '<small class="vneed">You have a voice with this name: it will be added as a copy</small>' : ''}</span><input type="checkbox" checked data-vimpc="${i}" aria-label="Add ${esc(c.name)}"></div>`).join('')}
@@ -3434,6 +3499,8 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
     }
     if (t.matches('[data-cmixw]')) { d.mix[+t.dataset.cmixw][1] = +t.value; t.parentElement.querySelector('output').textContent = t.value + '%'; }
   });
+  body.addEventListener('change', e => { const t = e.target; if (t.matches('[data-cmod]')) { draft[t.dataset.cmod] = t.checked ? 1 : 0; draw(); } });
+  body.addEventListener('click', e => { const sb = e.target.closest('[data-seg="vadv"] button'); if (sb) { e.stopPropagation(); S.prefs.vadv = sb.dataset.v === 'adv'; save('prefs'); draw(); } const by = e.target.closest('.vbyp'); if (by) e.stopPropagation(); }, true);
   body.addEventListener('toggle', e => { const g = e.target.closest && e.target.closest('[data-vg]'); if (g) openG[g.dataset.vg] = g.open; }, true);
   body.addEventListener('change', e => { const t = e.target; if (t.matches('[data-cmixv]')) draft.mix[+t.dataset.cmixv][0] = t.value; if (t.matches('[data-cdlg]')) draft.dlg = t.value;
     if (t.matches('[data-cnum]')) { const pr = VPROPS.flatMap(([, ps]) => ps).find(x => x[0] === t.dataset.cnum); const v = t.value === '' || isNaN(+t.value) ? draft[pr[0]] : Math.min(pr[4], Math.max(pr[3], +t.value)); if (+t.value !== v) toast(pr[1] + ' goes from ' + fmtV(pr[3], pr[6]) + ' to ' + fmtV(pr[4], pr[6])); draft[pr[0]] = v; t.value = v; t.closest('.vprop').querySelector('[data-cset]').value = v; draw(); }
@@ -3464,14 +3531,18 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
     if (d.cbase) { draft.base = d.cbase; if (d.cbase === 'kokoro' && !draft.mix.length) draft.mix = [[VS.kIn[0], 100]]; return draw(); }
     if (d.cmixadd != null) { const free = VS.kIn.find(k => !draft.mix.some(m => m[0] === k)); draft.mix.push([free, 30]); return draw(); }
     if (d.cmixdel) { draft.mix.splice(+d.cmixdel, 1); return draw(); }
-    if (d.cfx) { const fx = VFX.find(x => x[0] === d.cfx); const base = Object.assign({}, VDEF); FXKEYS.forEach(k => { draft[k] = base[k]; });
-      // the voice's own settings from before any character, so switching characters (or None) goes back to them
-      if (!draft.pre) draft.pre = Object.fromEntries(VFX.flatMap(x => Object.keys(x[2])).filter(k => !FXKEYS.includes(k)).map(k => [k, draft[k]]));
+    if (d.cfx) { const fx = VFX.find(x => x[0] === d.cfx); const base = Object.assign({}, VDEF);
+      // a character replaces the effect modules (EQ, compressor and de-esser stay yours) ...
+      if (!draft.pre) draft.pre = Object.fromEntries([...VOWN, ...FXKEYS].map(k => [k, draft[k]]));
+      // ... and the voice's own settings from before any character come back when switching characters (or None)
       Object.assign(draft, draft.pre); if (d.cfx === 'none') delete draft.pre;
-      Object.assign(draft, fx[2], {fx: d.cfx}); if (d.cfx !== 'none') openG.Effects = true; toast(d.cfx === 'none' ? 'Effects off' : fx[1] + ': try it, then fine-tune in Effects'); return draw(); }
+      if (d.cfx !== 'none') FXKEYS.forEach(k => { draft[k] = base[k]; });
+      Object.assign(draft, fx[2], {fx: d.cfx}); if (d.cfx !== 'none') { S.prefs.vadv = true; Object.entries(VMOD).forEach(([g, [k]]) => { if (fx[2][k]) openG[g] = true; }); } toast(d.cfx === 'none' ? 'Character off' : fx[1] + ': try it, then fine-tune each effect below'); return draw(); }
     if (d.cshape) { const sh = VSHAPES.find(x => x[0] === d.cshape); const all = VPROPS.flatMap(([, ps]) => ps);
-      Object.entries(sh[2]).forEach(([k, v]) => { const pr = all.find(x => x[0] === k); draft[k] = k === 'speed' ? Math.round(Math.min(pr[4], Math.max(pr[3], draft[k] * v)) * 100) / 100 : Math.min(pr[4], Math.max(pr[3], draft[k] + (k === 'inton' ? v - 100 : v))); });
+      Object.entries(sh[2]).forEach(([k, v]) => { const pr = all.find(x => x[0] === k); draft[k] = k === 'speed' ? Math.round(Math.min(pr[4], Math.max(pr[3], draft[k] * v)) * 100) / 100 : Math.round(Math.min(pr[4], Math.max(pr[3], draft[k] + v)) * 10) / 10; });
       VPROPS.forEach(([g, ps]) => { if (ps.some(x => sh[2][x[0]] != null)) openG[g] = true; }); toast(sh[1] + ': tap again to go further, or fine-tune below'); return draw(); }
+    if (d.cbypass != null) { Object.values(VMOD).forEach(([k]) => { if (!['eqOn', 'compOn', 'deessOn', 'revOn'].includes(k)) draft[k] = 0; }); draft.fx = 'none'; delete draft.pre; toast('Effects off. EQ, compressor, de-esser and reverb stay as they are.'); return draw(); }
+    if (d.cab != null) return toast('Playing the original voice (while held)');
     if (d.creset) { const pr = VPROPS.flatMap(([, ps]) => ps).find(x => x[0] === d.creset); draft[pr[0]] = pr[7]; return draw(); }
     if (d.cresetg != null) { VPROPS[+d.cresetg][1].forEach(x => { draft[x[0]] = x[7]; }); return draw(); }
     if (d.cnew != null) { draft = null; return draw(); }
