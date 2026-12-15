@@ -3270,6 +3270,19 @@ const VPROPS = [
     ['even', 'Evenness', 'Compression: keeps quiet and loud words closer together', 0, 100, 1, '%', 50],
     ['volume', 'Volume', 'Louder or quieter than other voices', -12, 6, .5, 'dB', 0],
   ]],
+  ['Effects', [
+    ['robot', 'Robot', 'Metallic, buzzing machine voice', 0, 100, 1, '%', 0],
+    ['robnote', 'Robot note', 'The hum the robot voice is tuned to', 30, 300, 5, 'Hz', 90],
+    ['under', 'Low double', 'A second voice an octave below: monsters and demons', 0, 100, 1, '%', 0],
+    ['over', 'High double', 'A second voice an octave above: fairies and ghosts', 0, 100, 1, '%', 0],
+    ['drive', 'Distortion', 'Clean, or growling and overdriven', 0, 100, 1, '%', 0],
+    ['band', 'Radio', 'Cuts the lows and highs like a radio, phone or walkie-talkie', 0, 100, 1, '%', 0],
+    ['static', 'Static', 'Hiss and crackle behind the voice', 0, 100, 1, '%', 0],
+    ['echo', 'Echo', 'Repeats, like a canyon or a big hall', 0, 100, 1, '%', 0],
+    ['echot', 'Echo time', 'Time between repeats', 50, 800, 10, 'ms', 250],
+    ['chorus', 'Chorus', 'Shimmer, like several voices at once', 0, 100, 1, '%', 0],
+    ['wobble', 'Wobble', 'A wavering pitch: ghostly or underwater', 0, 100, 1, '%', 0],
+  ]],
   ['Pauses', [
     ['psent', 'After sentences', 'Shorter or longer than Reading style sets', 0, 300, 5, '%', 100],
     ['pcomma', 'At commas and dashes', '', 0, 300, 5, '%', 100],
@@ -3277,7 +3290,23 @@ const VPROPS = [
   ]],
 ];
 const VDEF = Object.assign(Object.fromEntries(VPROPS.flatMap(([, ps]) => ps.map(x => [x[0], x[7]]))), {u8: 1});
-const fmtV = (v, u) => u === '×' ? (+v).toFixed(2).replace(/0$/, '') + '×' : (u === 'dB' || u === 'st' || (u === '%' && v < 0) ? ((v > 0 ? '+' : '') + v) : v) + (u === 'dB' ? ' dB' : u === 'st' ? ' semitones' : '%');
+const fmtV = (v, u) => u === '×' ? (+v).toFixed(2).replace(/0$/, '') + '×' : (u === 'dB' || u === 'st' || (u === '%' && v < 0) ? ((v > 0 ? '+' : '') + v) : v) + (u === 'dB' ? ' dB' : u === 'st' ? ' semitones' : u === 'Hz' ? ' Hz' : u === 'ms' ? ' ms' : '%');
+/* Character presets: they set the effect controls outright (not nudges), starting from the voice's own sound. */
+const VFX = [
+  ['none', 'None', {}],
+  ['demon', 'Demon', {pitch: -7, depth: -25, under: 70, drive: 35, room: 45, inton: 70}],
+  ['robot', 'Robot', {robot: 80, robnote: 90, inton: 0, vary: 0, chorus: 15}],
+  ['radio', 'Radio', {band: 75, drive: 20, static: 15, room: 0}],
+  ['phone', 'Telephone', {band: 100, drive: 10, room: 0, close: 90}],
+  ['walkie', 'Walkie-talkie', {band: 90, drive: 45, static: 40, room: 0}],
+  ['cave', 'Cave', {echo: 55, echot: 320, room: 80}],
+  ['ghost', 'Ghost', {breath: 60, over: 30, wobble: 40, echo: 35, echot: 400, room: 70}],
+  ['giant', 'Giant', {pitch: -5, depth: -30, speed: .85, under: 40, room: 50}],
+  ['tiny', 'Tiny', {pitch: 7, depth: 30, speed: 1.15}],
+  ['alien', 'Alien', {robot: 35, robnote: 220, wobble: 55, over: 25, depth: 15}],
+  ['announcer', 'Stadium', {band: 25, echo: 40, echot: 180, room: 90, even: 85}],
+];
+const FXKEYS = ['robot', 'robnote', 'under', 'over', 'drive', 'band', 'static', 'echo', 'echot', 'chorus', 'wobble'];
 /* One-tap shapes: each nudges several controls, like a starting point you then fine-tune. */
 const VSHAPES = [
   ['deeper', 'Deeper', {pitch: -3, depth: -12, warmth: 3}], ['lighter', 'Lighter', {pitch: 3, depth: 12, clarity: 2}],
@@ -3291,7 +3320,7 @@ const fixVoice = c => { if (!c.u8) { if (c.pitch != null) c.pitch = Math.round(1
 VS.custom = VS.custom.map(fixVoice);
 const voiceBlurb = c => (c.base === 'kokoro' ? 'Blend of ' + c.mix.map(([k, w]) => (KVOICES.find(v => v.key === k) || {name: k}).name + ' ' + w + '%').join(', ') : 'Based on ' + ((PVOICES.find(v => 'p:' + v.key === c.base) || {}).name || c.base));
 // A voice file: everything needed to rebuild the voice on another device. Base voices are named, not included.
-const voiceFile = cs => JSON.stringify({fluidlibrary: 'voice', version: 1, voices: cs.map(c => { const o = Object.assign({}, c); delete o.id; delete o.u8; return o; })}, null, 2);
+const voiceFile = cs => JSON.stringify({fluidlibrary: 'voice', version: 1, voices: cs.map(c => { const o = Object.assign({}, c); delete o.id; delete o.u8; delete o.pre; return o; })}, null, 2);
 
 voicesPage = function voicesStudio(tab = 'mine', edit) {
   const ov = sheet('Voices', '<div id="vbody"></div>'); const sh = $('.sheet', ov); sh.classList.add('page');
@@ -3339,6 +3368,7 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
       <div class="vstep"><span class="vnum">3</span><div class="fld"><span>Shape the sound</span></div></div>
       ${d.base === 'kokoro' ? `<div class="vmix">${d.mix.map(([k, w], i) => `<div class="vmixrow"><select data-cmixv="${i}">${VS.kIn.map(x => `<option value="${x}" ${x === k ? 'selected' : ''}>${KVOICES.find(v => v.key === x).name}</option>`).join('')}</select><input type="range" min="0" max="100" step="5" value="${w}" data-cmixw="${i}"><output>${w}%</output>${d.mix.length > 1 ? `<button class="ib" data-cmixdel="${i}" aria-label="Remove from the blend">${ico('x', 16)}</button>` : ''}</div>`).join('')}
         ${d.mix.length < 3 && VS.kIn.length > d.mix.length ? `<button class="btn sm ghost" data-cmixadd>${ico('plus', 16)}Blend in another voice</button>` : ''}</div>` : ''}
+      <div class="vshapes"><span class="muted xs">Characters</span><div class="vfx">${VFX.map(([k, l]) => `<button class="vfxb ${(d.fx || 'none') === k ? 'on' : ''}" data-cfx="${k}"><span class="vfxi">${{none: '○', demon: '😈', robot: '🤖', radio: '📻', phone: '☎️', walkie: '📟', cave: '🏔️', ghost: '👻', giant: '🗿', tiny: '🐭', alien: '👽', announcer: '🏟️'}[k]}</span>${l}</button>`).join('')}</div></div>
       <div class="vshapes"><span class="muted xs">Quick shapes</span><div class="chips">${VSHAPES.map(([k, l]) => `<button class="chip" data-cshape="${k}">${l}</button>`).join('')}</div></div>
       ${VPROPS.map(([g, ps], gi) => `<details class="vgroup" ${gi === 0 || openG[g] ? 'open' : ''} data-vg="${g}"><summary><b>${g}</b><span class="muted xs">${changed(ps) ? changed(ps) + ' changed' : 'Default'}</span>${ico('chevr', 16)}</summary>
         ${ps.map(row).join('')}${changed(ps) ? `<button class="btn sm ghost" data-cresetg="${gi}">${ico('undo', 14)}Reset ${g.toLowerCase()}</button>` : ''}</details>`).join('')}
@@ -3434,6 +3464,11 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
     if (d.cbase) { draft.base = d.cbase; if (d.cbase === 'kokoro' && !draft.mix.length) draft.mix = [[VS.kIn[0], 100]]; return draw(); }
     if (d.cmixadd != null) { const free = VS.kIn.find(k => !draft.mix.some(m => m[0] === k)); draft.mix.push([free, 30]); return draw(); }
     if (d.cmixdel) { draft.mix.splice(+d.cmixdel, 1); return draw(); }
+    if (d.cfx) { const fx = VFX.find(x => x[0] === d.cfx); const base = Object.assign({}, VDEF); FXKEYS.forEach(k => { draft[k] = base[k]; });
+      // the voice's own settings from before any character, so switching characters (or None) goes back to them
+      if (!draft.pre) draft.pre = Object.fromEntries(VFX.flatMap(x => Object.keys(x[2])).filter(k => !FXKEYS.includes(k)).map(k => [k, draft[k]]));
+      Object.assign(draft, draft.pre); if (d.cfx === 'none') delete draft.pre;
+      Object.assign(draft, fx[2], {fx: d.cfx}); if (d.cfx !== 'none') openG.Effects = true; toast(d.cfx === 'none' ? 'Effects off' : fx[1] + ': try it, then fine-tune in Effects'); return draw(); }
     if (d.cshape) { const sh = VSHAPES.find(x => x[0] === d.cshape); const all = VPROPS.flatMap(([, ps]) => ps);
       Object.entries(sh[2]).forEach(([k, v]) => { const pr = all.find(x => x[0] === k); draft[k] = k === 'speed' ? Math.round(Math.min(pr[4], Math.max(pr[3], draft[k] * v)) * 100) / 100 : Math.min(pr[4], Math.max(pr[3], draft[k] + (k === 'inton' ? v - 100 : v))); });
       VPROPS.forEach(([g, ps]) => { if (ps.some(x => sh[2][x[0]] != null)) openG[g] = true; }); toast(sh[1] + ': tap again to go further, or fine-tune below'); return draw(); }
