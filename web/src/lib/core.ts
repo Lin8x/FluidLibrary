@@ -67,7 +67,7 @@ export function onWrite(f: () => void): void {
 export { fileHash, sniff };
 
 const open = new Map<string, BookFile>();
-/** Open a stored book (EPUB, CBZ, FB2, TXT). Keeps the last few open. */
+/** Open a stored book (EPUB, CBZ, FB2, TXT, DOCX, DOC). Keeps the last few open. */
 export async function bookFile(hash: string, name = "book"): Promise<BookFile> {
   const hit = open.get(hash);
   if (hit) {

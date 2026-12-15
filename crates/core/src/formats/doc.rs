@@ -108,7 +108,8 @@ impl<'a> Cfb<'a> {
 /// Windows-1252, the code page of 8-bit text in Word files.
 fn cp1252(b: &[u8]) -> String {
     const HI: [char; 32] = [
-        '€', '\u{81}', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u{8d}', 'Ž', '\u{8f}', '\u{90}', '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\u{9d}', 'ž', 'Ÿ',
+        '€', '\u{81}', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u{8d}', 'Ž', '\u{8f}', '\u{90}', '‘', '’', '“', '”', '•', '–', '—', '˜', '™',
+        'š', '›', 'œ', '\u{9d}', 'ž', 'Ÿ',
     ];
     b.iter().map(|&c| if (0x80..0xA0).contains(&c) { HI[(c - 0x80) as usize] } else { c as char }).collect()
 }
@@ -256,7 +257,13 @@ mod tests {
         assert_eq!(crate::formats::sniff(&d, "x.doc"), "doc");
         let b = crate::formats::Book::open("x.doc", d).unwrap();
         assert_eq!(b.info().format, "DOC");
-        let c = b.chapter(0).unwrap();
-        assert!(c.html.contains("lantern"), "{}", c.html);
+        assert_eq!(b.info().title, "The Lantern Keepers");
+        assert_eq!(b.info().authors, vec!["Orla Penhallow"]);
+        assert_eq!(
+            b.info().toc.iter().map(|t| t.title.as_str()).collect::<Vec<_>>(),
+            ["Chapter 1: The First Dark", "Chapter 2: A Map of Small Lights", "Chapter 3: What the River Said"]
+        );
+        let c = b.chapter(1).unwrap();
+        assert!(c.html.contains("<p>The lanterns on Harrow Street went out one by one, and nobody in town could say why. Again and again.</p>"), "{}", c.html);
     }
 }

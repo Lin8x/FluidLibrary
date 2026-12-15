@@ -55,7 +55,7 @@ function banners() {
   return '';
 }
 function emptyLibrary() {
-  return `<div class="empty"><div class="drop" id="drop">${logo(64)}<h2 style="margin-top:10px">Bring your books in</h2><p class="muted">Drop EPUB, PDF, CBZ, FB2 or TXT files here. They stay on this device, and nothing needs an account.</p>
+  return `<div class="empty"><div class="drop" id="drop">${logo(64)}<h2 style="margin-top:10px">Bring your books in</h2><p class="muted">Drop EPUB, PDF, Word, CBZ, FB2 or TXT files here. They stay on this device, and nothing needs an account.</p>
     <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn pri" data-act="pick">${ico('plus', 18)}Choose files</button></div></div>
     <p class="muted sm">Already use FluidLibrary on another device? <a href="#prefs-devices">Link it</a> and your library syncs here.</p></div>`;
 }
@@ -132,7 +132,7 @@ const tile = b => `<button class="tile" data-book="${b.id}" aria-label="${esc(b.
 function filtersSheet() {
   const f = S.lib.f;
   const chipset = (k, opts) => `<div class="chips">${opts.map(v => { const val = Array.isArray(v) ? v[0] : v, l = Array.isArray(v) ? v[1] : v; return `<button class="chip ${f[k].includes(val) ? 'on' : ''}" data-f="${k}" data-v="${val}">${l}</button>`; }).join('')}</div>`;
-  const ov = sheet('Filters', `<div class="fgrp"><h4>Format</h4>${chipset('fmt', ['EPUB','PDF','CBZ','FB2','TXT'])}</div>
+  const ov = sheet('Filters', `<div class="fgrp"><h4>Format</h4>${chipset('fmt', ['EPUB','PDF','DOCX','DOC','CBZ','FB2','TXT'])}</div>
     <div class="fgrp"><h4>Reading status</h4>${chipset('status', ['Not started','Reading','Finished'])}</div>
     <div class="fgrp"><h4>Your rating</h4>${seg('frating', [[0,'Any'],[3,'3★+'],[4,'4★+'],[5,'5★']], f.rating, true)}</div>
     <div class="fgrp"><h4>Length</h4>${chipset('len', ['Under 3 h','3 to 8 h','Over 8 h'])}</div>

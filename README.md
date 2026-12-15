@@ -6,7 +6,7 @@
 
 **Your books, your shelf, your way to read.**
 
-A free ebook library and reader with no ads, no account and no tracking.<br>It reads EPUB, PDF, comics, FB2 and plain text, works offline, and runs on the devices you own.
+A free ebook library and reader with no ads, no account and no tracking.<br>It reads EPUB, PDF, Word documents, comics, FB2 and plain text, works offline, and runs on the devices you own.
 
 <a href="https://github.com/Lin8x/FluidLibrary/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Lin8x/FluidLibrary?label=release&color=3bb85f&style=for-the-badge"></a> <a href="LICENSE"><img alt="Free and open source" src="https://img.shields.io/badge/free-open%20source-7b4fe0?style=for-the-badge"></a> <img alt="No ads, no tracking" src="https://img.shields.io/badge/no%20ads-no%20tracking-ff2d55?style=for-the-badge"><br><a href="https://github.com/Lin8x/FluidLibrary/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/Lin8x/FluidLibrary/total?label=downloads&style=flat-square"></a> <a href="https://github.com/Lin8x/FluidLibrary/actions/workflows/ci.yml"><img alt="Tests" src="https://img.shields.io/github/actions/workflow/status/Lin8x/FluidLibrary/ci.yml?label=tests&style=flat-square"></a> <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/github/license/Lin8x/FluidLibrary?style=flat-square"></a>
 
@@ -29,7 +29,7 @@ A free ebook library and reader with no ads, no account and no tracking.<br>It r
 
 | | |
 |---|---|
-| 📚 **Your library** | Drop in EPUB, PDF, CBZ, FB2 or TXT files. Titles, authors, series and covers come out of the files, and you can fill in the rest from Open Library or Google Books (only when you ask, and you see every change first). Browse a shelf of real spines, a grid or a list; sort, group, filter, rate, and make your own shelves. |
+| 📚 **Your library** | Drop in EPUB, PDF, Word (DOCX and DOC), CBZ, FB2 or TXT files. Titles, authors, series and covers come out of the files, and you can fill in the rest from Open Library or Google Books (only when you ask, and you see every change first). Browse a shelf of real spines, a grid or a list; sort, group, filter, rate, and make your own shelves. |
 | 📖 **Reading** | Turn pages like a book (one or two pages, with a page curl) or scroll. Fonts including a dyslexia-friendly one, text size, spacing, margins and page colors, for all books or just this one. Tap, swipe, keys or arrows to turn. Comics and manga read right to left, left to right or as a vertical scroll. PDFs show their original pages, or reflowed text when they have it. |
 | ✍️ **Notes** | Highlights in four colors, notes, bookmarks in your own designs, and drawings with a finger, mouse or stylus that stay pinned to the words. Export everything to Markdown. |
 | 🎧 **Listening** | Read aloud with your device's voices. The page follows along word by word, with a sleep timer. |

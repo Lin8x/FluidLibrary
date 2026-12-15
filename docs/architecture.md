@@ -3,7 +3,7 @@
 ```
           ┌─────────────────────── fluidlibrary-core (Rust) ───────────────────────┐
           │ library store (HLC, field-level LWW, tombstones, conflicts) · stats    │
-          │ ebook reading: EPUB, CBZ, FB2, TXT (own ZIP + XML reader)              │
+          │ ebook reading: EPUB, CBZ, FB2, TXT, DOCX, DOC (own ZIP + XML reader)   │
           │ library file sealed with the device key · E2E sync batches             │
           └──────────────┬───────────────────────────────────┬────────────────────┘
                  WASM (wasm-bindgen)                       native

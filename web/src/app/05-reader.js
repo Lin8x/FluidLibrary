@@ -530,7 +530,7 @@ async function sideMove(d) {
   try { Object.assign(s, await loadSide(s.kind, s.id, nc)); buildReader(); } catch (e) { toast(String(e.message || e)); }
 }
 function sidePicker() {
-  const others = allBooks().filter(b => b.id !== R.b.id && ['EPUB', 'FB2', 'TXT'].includes(b.fmt));
+  const others = allBooks().filter(b => b.id !== R.b.id && ['EPUB', 'FB2', 'TXT', 'DOCX', 'DOC'].includes(b.fmt));
   const cur = R.side;
   const isOn = (k, v) => cur && cur.kind === k && (k === 'book' ? cur.id == v : true) ? 'on' : '';
   const ov = sheet('Side by side', `<p class="sm muted" style="margin:6px 0 14px">Read “${esc(R.b.t)}” next to something else, like a translation you have as its own book. Drag the middle bar to resize, and link the panes so they scroll together.</p>
@@ -538,7 +538,7 @@ function sidePicker() {
     <div class="sbopts"><button class="sbopt ${isOn('notes')}" data-side2="notes"><span class="lang">${ico('hl', 18)}</span><span><b>Your notes and highlights</b><small>For this book, updates as you highlight</small></span></button>${R.nch > 1 ? `<button class="sbopt ${isOn('same')}" data-side2="same"><span class="lang">${ico('book', 18)}</span><span><b>Another part of this book</b><small>Opens the next part; move with the arrows on the pane</small></span></button>` : ''}</div>
     <h4 class="sbh4">Another book</h4>
     ${others.length ? `<input type="search" placeholder="Search your library" data-sbq aria-label="Search books for the second pane" style="margin-bottom:10px">
-    <div class="sbgrid">${others.map(b => `<button class="sbbook ${isOn('book', b.id)}" data-side2="book:${b.id}" data-sbt="${esc((b.t + ' ' + b.a).toLowerCase())}">${cover(b)}<b>${esc(b.t)}</b><small>${esc(b.a)}</small></button>`).join('')}</div>` : '<p class="muted sm">Add another EPUB, FB2 or TXT book to read it alongside this one.</p>'}`);
+    <div class="sbgrid">${others.map(b => `<button class="sbbook ${isOn('book', b.id)}" data-side2="book:${b.id}" data-sbt="${esc((b.t + ' ' + b.a).toLowerCase())}">${cover(b)}<b>${esc(b.t)}</b><small>${esc(b.a)}</small></button>`).join('')}</div>` : '<p class="muted sm">Add another EPUB, Word, FB2 or TXT book to read it alongside this one.</p>'}`);
   ov.classList.add('sbpick');
   const q = ov.querySelector('[data-sbq]'); if (q) q.oninput = e => { const v = e.target.value.toLowerCase(); $$('.sbbook', ov).forEach(x => x.hidden = !x.dataset.sbt.includes(v)); };
   ov.querySelector('.body').addEventListener('click', async e => {

@@ -3,6 +3,8 @@
 //! web layer to sanitize and lay out; pictures come back through [`Book::resource`].
 
 mod cbz;
+mod doc;
+mod docx;
 mod epub;
 mod fb2;
 mod txt;
@@ -12,7 +14,7 @@ use serde::Serialize;
 
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct BookInfo {
-    /// EPUB, CBZ, FB2 or TXT.
+    /// EPUB, CBZ, FB2, TXT, DOCX or DOC.
     pub format: String,
     pub title: String,
     pub authors: Vec<String>,
@@ -64,6 +66,9 @@ enum Kind {
     Cbz(Vec<String>),
     Fb2(fb2::Fb2),
     Txt(Vec<String>),
+    /// Word documents: chapters as HTML; .docx pictures are read from the zip.
+    Docx(Vec<String>),
+    Doc(Vec<String>),
 }
 
 pub struct Book {
@@ -82,12 +87,16 @@ pub fn sniff(data: &[u8], name: &str) -> &'static str {
     if data.len() > 68 && (&data[60..68] == b"BOOKMOBI" || &data[60..68] == b"TEXtREAd") {
         return "mobi";
     }
+    if data.starts_with(&[0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]) {
+        return "doc";
+    }
     if data.starts_with(b"Rar!") {
         return "cbr";
     }
     if data.starts_with(b"PK\x03\x04") {
         return match crate::zip::Zip::open(data) {
             Ok(z) if z.has("META-INF/container.xml") => "epub",
+            Ok(z) if z.has("word/document.xml") => "docx",
             Ok(z) if z.entries().iter().any(|e| e.name.to_lowercase().ends_with(".fb2")) => "fb2",
             // An EPUB missing its container.xml (cut off or badly made) still has its XHTML chapters.
             Ok(z) if z.entries().iter().any(|e| e.name.to_lowercase().ends_with(".xhtml") || e.name.to_lowercase().ends_with(".opf")) || ext == "epub" => {
@@ -202,10 +211,18 @@ impl Book {
                 let (c, info) = txt::open(&data, name);
                 (Kind::Txt(c), info)
             }
+            "docx" => {
+                let (c, info) = docx::open(&data)?;
+                (Kind::Docx(c), info)
+            }
+            "doc" => {
+                let (c, info) = doc::open(&data, name)?;
+                (Kind::Doc(c), info)
+            }
             "pdf" => return Err("pdf".into()),
             "mobi" => return Err("MOBI and AZW3 books can't be opened yet. Convert them to EPUB with Calibre for now.".into()),
             "cbr" => return Err("CBR comics (RAR) can't be opened yet. Repack them as CBZ for now.".into()),
-            _ => return Err("This file isn't a book FluidLibrary can read (EPUB, PDF, CBZ, FB2 or TXT)".into()),
+            _ => return Err("This file isn't a book FluidLibrary can read (EPUB, PDF, Word, CBZ, FB2 or TXT)".into()),
         };
         if info.title.trim().is_empty() {
             info.title = title_from_name(name);
@@ -227,20 +244,21 @@ impl Book {
                 Ok(Chapter { html: format!(r#"<img src="{}" alt="Page {}">"#, esc(p), i + 1), path: String::new() })
             }
             Kind::Fb2(f) => f.chapter(i),
-            Kind::Txt(c) => c.get(i).map(|h| Chapter { html: h.clone(), path: String::new() }).ok_or_else(|| "No such chapter".into()),
+            Kind::Txt(c) | Kind::Doc(c) => c.get(i).map(|h| Chapter { html: h.clone(), path: String::new() }).ok_or_else(|| "No such chapter".into()),
+            Kind::Docx(c) => c.get(i).map(|h| Chapter { html: h.clone(), path: "word/document.xml".into() }).ok_or_else(|| "No such chapter".into()),
         }
     }
 
     /// A picture, font or stylesheet from inside the book, by its path.
     pub fn resource(&self, path: &str) -> Result<(String, Vec<u8>), String> {
         match &self.kind {
-            Kind::Epub(_) | Kind::Cbz(_) => {
+            Kind::Epub(_) | Kind::Cbz(_) | Kind::Docx(_) => {
                 let z = crate::zip::Zip::open(&self.data)?;
                 let p = epub::norm_path(path);
                 Ok((mime_of(&p).to_string(), z.read(&p)?))
             }
             Kind::Fb2(f) => f.binary(path),
-            Kind::Txt(_) => Err("This book has no pictures".into()),
+            Kind::Txt(_) | Kind::Doc(_) => Err("This book has no pictures".into()),
         }
     }
 

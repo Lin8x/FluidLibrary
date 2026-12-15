@@ -831,3 +831,7 @@ body.pipmode #app>*{visibility:hidden}
 #pipview p{font:20px/1.4 Literata,Georgia,serif;margin:6px 0 0}#pipview .pw{background:var(--acc);color:#fff;border-radius:4px;padding:0 2px}#pipview .pd{opacity:.55}
 
 .vplay.playing{background:var(--acc);color:#fff}
+
+/* end of a part: the note and the Next button, centred */
+.chend{display:flex;flex-direction:column;align-items:center;gap:10px;margin:2em 0 1em;text-align:center;text-indent:0;break-inside:avoid}
+.chend .btn{max-width:100%;white-space:normal;height:auto;min-height:40px;padding:8px 16px}

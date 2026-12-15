@@ -9,6 +9,8 @@ use std::collections::HashMap;
 
 /// Chapters of a long document without headings are split at about this many words.
 const PART_WORDS: usize = 6000;
+/// The "Title" style: shown as a heading, but it doesn't start a chapter.
+const TITLE: usize = 100;
 
 pub fn open(data: &[u8]) -> Result<(Vec<String>, BookInfo), String> {
     let z = crate::zip::Zip::open(data)?;
@@ -29,7 +31,9 @@ pub fn open(data: &[u8]) -> Result<(Vec<String>, BookInfo), String> {
                     }
                 }
                 Tok::Start { name, .. } if name == "description" => info.description = text(),
-                Tok::Start { name, .. } if name == "keywords" => info.subjects = text().split([',', ';']).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect(),
+                Tok::Start { name, .. } if name == "keywords" => {
+                    info.subjects = text().split([',', ';']).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect()
+                }
                 Tok::Start { name, .. } if name == "language" => info.language = text(),
                 _ => {}
             }
@@ -48,7 +52,7 @@ pub fn open(data: &[u8]) -> Result<(Vec<String>, BookInfo), String> {
                     if let (Some(id), Some(v)) = (&cur, tok.attr("val")) {
                         let l = v.to_lowercase();
                         if l == "title" {
-                            heading.insert(id.clone(), 1);
+                            heading.insert(id.clone(), TITLE);
                         } else if let Some(n) = l.strip_prefix("heading ").and_then(|n| n.trim().parse::<usize>().ok()) {
                             heading.insert(id.clone(), n.clamp(1, 6));
                         }
@@ -122,7 +126,8 @@ pub fn open(data: &[u8]) -> Result<(Vec<String>, BookInfo), String> {
     }
 
     // chapters: at each top-level heading in use, else parts of PART_WORDS words
-    let top = blocks.iter().filter(|b| b.0 > 0).map(|b| b.0).min();
+    let top = blocks.iter().filter(|b| b.0 > 0 && b.0 != TITLE).map(|b| b.0).min();
+    let doc_title = blocks.iter().find(|b| b.0 == TITLE).map(|b| plain(&b.1)).unwrap_or_default();
     let mut chapters: Vec<(String, String)> = vec![(String::new(), String::new())];
     let mut words = 0usize;
     for (level, html) in blocks {
@@ -137,7 +142,7 @@ pub fn open(data: &[u8]) -> Result<(Vec<String>, BookInfo), String> {
         }
         let ch = chapters.last_mut().unwrap();
         if level > 0 && ch.0.is_empty() && Some(level) == top {
-            ch.0 = super::xml::tokens(&html).iter().filter_map(|t| if let Tok::Text(s) = t { Some(s.trim().to_string()) } else { None }).collect::<Vec<_>>().join(" ");
+            ch.0 = plain(&html);
         }
         if html != "<hr class=\"pb\">" || !ch.1.is_empty() {
             ch.1.push_str(&html);
@@ -151,6 +156,9 @@ pub fn open(data: &[u8]) -> Result<(Vec<String>, BookInfo), String> {
         }
         info.chapters.push(ChapterRef { path: "word/document.xml".into(), words: super::count_words(&html) });
         out.push(html);
+    }
+    if info.title.trim().is_empty() && !doc_title.is_empty() {
+        info.title = doc_title;
     }
     if info.title.trim().is_empty() {
         info.title = info.toc.first().map(|t| t.title.clone()).filter(|t| t.len() < 120).unwrap_or_default();
@@ -249,8 +257,10 @@ fn paragraph(t: &[Tok], i: usize, heading: &HashMap<String, usize>, rels: &HashM
     let trimmed = html.trim();
     let out = if trimmed.is_empty() || trimmed == "<br>" {
         String::new()
+    } else if level == TITLE {
+        format!(r#"<h1 class="center">{trimmed}</h1>"#)
     } else if level > 0 {
-        format!("<h{l}>{trimmed}</h{l}>", l = (level + 1).min(6))
+        format!("<h{level}>{trimmed}</h{level}>")
     } else if list {
         format!("<ul><li>{trimmed}</li></ul>")
     } else if center {
@@ -259,6 +269,10 @@ fn paragraph(t: &[Tok], i: usize, heading: &HashMap<String, usize>, rels: &HashM
         format!("<p>{trimmed}</p>")
     };
     (j, level, out, page_break)
+}
+
+fn plain(html: &str) -> String {
+    tokens(html).iter().filter_map(|t| if let Tok::Text(s) = t { Some(s.trim().to_string()) } else { None }).collect::<Vec<_>>().join(" ")
 }
 
 fn tok_val(t: &Tok) -> Option<&str> {
@@ -282,7 +296,13 @@ mod tests {
         let styles = br#"<w:styles><w:style w:styleId="Heading1"><w:name w:val="heading 1"/></w:style></w:styles>"#;
         let rels = br#"<Relationships><Relationship Id="rId5" Target="media/image1.png"/></Relationships>"#;
         let core = br#"<cp:coreProperties><dc:title>Tidewright Notes</dc:title><dc:creator>Ilse Varrow</dc:creator></cp:coreProperties>"#;
-        let z = make_zip(&[("word/document.xml", doc), ("word/styles.xml", styles), ("word/_rels/document.xml.rels", rels), ("docProps/core.xml", core), ("word/media/image1.png", b"\x89PNG")]);
+        let z = make_zip(&[
+            ("word/document.xml", doc),
+            ("word/styles.xml", styles),
+            ("word/_rels/document.xml.rels", rels),
+            ("docProps/core.xml", core),
+            ("word/media/image1.png", b"\x89PNG"),
+        ]);
         assert_eq!(crate::formats::sniff(&z, "notes.docx"), "docx");
         let b = crate::formats::Book::open("notes.docx", z).unwrap();
         assert_eq!(b.info().title, "Tidewright Notes");

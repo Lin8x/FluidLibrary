@@ -43,7 +43,7 @@
     "createUpdaterArtifacts": true,
     "category": "Education",
     "shortDescription": "Your ebook library and reader",
-    "longDescription": "Read EPUB, PDF, comics (CBZ), FB2 and TXT books with highlights, notes, bookmarks, read-aloud and themes. Private and offline, with optional end-to-end encrypted sync through your own server.",
+    "longDescription": "Read EPUB, PDF, Word, comics (CBZ), FB2 and TXT books with highlights, notes, bookmarks, read-aloud and themes. Private and offline, with optional end-to-end encrypted sync through your own server.",
     "copyright": "Copyright 2026 Lin8x",
     "license": "Apache-2.0",
     "homepage": "https://github.com/Lin8x/FluidLibrary",
@@ -98,6 +98,22 @@
         ],
         "mimeType": "application/x-fictionbook+xml",
         "name": "FictionBook",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "docx"
+        ],
+        "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "name": "Word document",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "doc"
+        ],
+        "mimeType": "application/msword",
+        "name": "Word 97-2003 document",
         "role": "Viewer"
       }
     ]

@@ -125,7 +125,8 @@ fi
 cliff --tag "v$next" -o CHANGELOG.md
 
 # --- 4. Signed commit, tag, push -------------------------------------------------------------
-git add -A
+# Only the files this script changed: work in progress elsewhere in the tree stays out of the release.
+git add -- Cargo.toml Cargo.lock web/package.json CHANGELOG.md $(git ls-files -- web/pnpm-lock.yaml)
 git diff --cached --quiet || git commit -q -S -m "chore(release): v$next"
 git tag -s "v$next" -m "FluidLibrary v$next"
 git tag -v "v$next" >/dev/null 2>&1 && say "Tag signature verified" || warn "Couldn't verify the tag signature locally"

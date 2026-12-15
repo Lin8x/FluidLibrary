@@ -74,7 +74,7 @@ pub fn file_hash(data: &[u8]) -> String {
     fluidlibrary_core::sha256_hex(data)
 }
 
-/// "epub", "pdf", "cbz", "fb2", "txt", "mobi", "cbr" or "unknown".
+/// "epub", "pdf", "docx", "doc", "cbz", "fb2", "txt", "mobi", "cbr" or "unknown".
 #[wasm_bindgen]
 pub fn sniff(data: &[u8], name: &str) -> String {
     fluidlibrary_core::formats::sniff(data, name).to_string()
