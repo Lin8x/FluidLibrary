@@ -766,3 +766,32 @@ mark{background:rgba(255,200,0,.5);color:inherit;border-radius:3px}
 .racopy{grid-template-columns:minmax(0,1fr) auto}
 .racopy span{grid-column:1/-1;font-size:11px}
 @media (max-width:760px){.slist .syncrow .sstat{width:auto;max-width:34%}.slist .syncrow>.btn{width:auto}}
+
+/* round 7 (copied from the app) */
+/* read-aloud controls */
+.tsel{display:flex;gap:8px;align-items:center}.tsel select{flex:1;min-width:0}
+.tslider{display:grid;grid-template-columns:minmax(7em,auto) 1fr 4.2em;align-items:center;gap:10px;margin:10px 0;font-size:13.5px;font-weight:600;color:var(--ink)}
+.tslider small{display:block;font-weight:400;color:var(--ink2);font-size:11.5px}
+.tslider input{width:100%;accent-color:var(--acc)}.tslider output{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink2);font-weight:500}
+.vrow .grow{min-width:0}.vrow .bar{display:block}
+.linkbtn{background:none;border:0;padding:0;color:var(--acc);text-decoration:underline;cursor:pointer;font:inherit}
+/* the read-aloud bar sits on the page, so it takes the page's colours, not the app's */
+.reader .rbot .pill{background:color-mix(in srgb,var(--pk) 10%,transparent);color:var(--pk)}
+.reader .rbot .btn:not(.pri){background:color-mix(in srgb,var(--pk) 8%,transparent);color:var(--pk);border-color:color-mix(in srgb,var(--pk) 20%,transparent)}
+.reader .rbot .ib{color:var(--pk)}
+/* full-page sheets (the voices page) */
+.sheet.page{left:0;right:0;top:0;bottom:0;width:100%;max-width:none;max-height:none;height:100%;border-radius:0;transform:none;animation:fade .2s}
+.sheet.page .body{max-width:980px;width:100%;margin:0 auto;box-sizing:border-box}
+.vhero{display:flex;gap:14px;align-items:flex-start;padding:16px;border-radius:16px;background:var(--accs);margin:6px 0 10px}.vhero h3{margin:0 0 4px}.vhero p{margin:0}
+.vhicon{width:52px;height:52px;border-radius:14px;background:var(--acc);color:var(--acc-ink,#fff);display:grid;place-items:center;flex:none}
+.vh{margin:18px 0 8px;font-size:15px}.vh small,.vlang small{font-weight:500;color:var(--ink2);margin-left:6px;font-size:12px}
+.vlang{margin:14px 0 6px;font-size:13px;color:var(--ink2);text-transform:uppercase;letter-spacing:.06em}
+.vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px}
+.vcard{display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;border:1.5px solid var(--line);background:var(--bg)}.vcard.on{border-color:var(--acc)}
+.vcard .grow{min-width:0;flex:1}.vcard b{display:block;font-size:14.5px}.vcard small{display:block;font-size:12px;color:var(--ink2)}
+.vtags{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}.vtags .pill{font-size:11px;padding:2px 7px}
+.vact{display:flex;gap:4px;align-items:center;flex:none}
+.vplay{width:42px;height:42px;border-radius:50%;border:0;background:var(--bg2);color:var(--ink);display:grid;place-items:center;flex:none;cursor:pointer}.vplay.busy{opacity:.5}
+.vfilters{display:grid;grid-template-columns:1fr auto auto;gap:8px;margin-bottom:6px}
+@media (max-width:600px){.vfilters{grid-template-columns:1fr 1fr}.vfilters input{grid-column:1/-1}}
+.sheet.page header::before{display:none}

@@ -1,0 +1,93 @@
+/* ---------- round 7: built-in natural voices as a full page, per-book voice controls ---------- */
+// Simulated: the real app downloads Piper voices (rhasspy/piper-voices) and a speech engine on
+// demand. Here the list is a sample and downloads are pretend.
+const PVOICES = [
+  ['en_US-lessac-medium','Lessac','English','United States','medium',1,63],['en_US-amy-medium','Amy','English','United States','medium',1,63],['en_US-ryan-high','Ryan','English','United States','high',1,121],
+  ['en_US-libritts-high','LibriTTS','English','United States','high',904,136],['en_US-kristin-medium','Kristin','English','United States','medium',1,63],['en_US-joe-medium','Joe','English','United States','medium',1,63],
+  ['en_GB-alba-medium','Alba','English','Great Britain','medium',1,63],['en_GB-cori-high','Cori','English','Great Britain','high',1,114],['en_GB-northern_english_male-medium','Northern English male','English','Great Britain','medium',1,63],
+  ['en_GB-southern_english_female-low','Southern English female','English','Great Britain','low',1,63],['en_GB-vctk-medium','VCTK','English','Great Britain','medium',109,76],
+  ['es_ES-davefx-medium','Davefx','Spanish','Spain','medium',1,63],['es_MX-claude-high','Claude','Spanish','Mexico','high',1,63],['fr_FR-siwis-medium','Siwis','French','France','medium',1,63],
+  ['de_DE-thorsten-high','Thorsten','German','Germany','high',1,114],['it_IT-paola-medium','Paola','Italian','Italy','medium',1,63],['pt_BR-faber-medium','Faber','Portuguese','Brazil','medium',1,63],
+  ['nl_NL-mls-medium','MLS','Dutch','Netherlands','medium',52,76],['sv_SE-nst-medium','NST','Swedish','Sweden','medium',1,63],['zh_CN-huayan-medium','Huayan','Chinese','China','medium',1,63],
+  ['ru_RU-irina-medium','Irina','Russian','Russia','medium',1,63],['pl_PL-gosia-medium','Gosia','Polish','Poland','medium',1,63],['uk_UA-ukrainian_tts-medium','Ukrainian TTS','Ukrainian','Ukraine','medium',3,76],
+  ['ar_JO-kareem-medium','Kareem','Arabic','Jordan','medium',1,63],['hi_IN-pratham-medium','Pratham','Hindi','India','medium',1,63],['tr_TR-dfki-medium','DFKI','Turkish','Turkey','medium',1,63],
+].map(([key, name, language, country, quality, speakers, mb]) => ({key, name, language, country, quality, speakers, mb}));
+const PQ = {high: 'HD', medium: 'Natural', low: 'Light', x_low: 'Extra light'};
+if (!S.prefs.pvIn) S.prefs.pvIn = ['en_US-lessac-medium'];
+const TTS_D = {ttsSpeed: 1, ttsPitch: 1, ttsVol: 1, ttsGap: 0, ttsParaGap: .4, ttsExpr: .67, ttsVar: .8, ttsBass: 0, ttsTreble: 0};
+// per book while a book is open (R.el), else the defaults for every book
+const tOpt = k => (R.el && R.b && (S.prefs.bookVoice || {})[R.b.id] && S.prefs.bookVoice[R.b.id][k] != null ? S.prefs.bookVoice[R.b.id][k] : S.prefs[k] != null ? S.prefs[k] : TTS_D[k]);
+const curPV = () => tOpt('voice') || S.prefs.voiceId || 'en_US-lessac-medium';
+const pvName = k => { const v = PVOICES.find(x => x.key === k); return v ? `${v.name} · ${v.language} (${v.country})` : 'Your device\'s voice'; };
+function setT(k, v, book) {
+  if (book && R.b) { S.prefs.bookVoice = S.prefs.bookVoice || {}; S.prefs.bookVoice[R.b.id] = Object.assign({}, S.prefs.bookVoice[R.b.id], {[k]: v}); } else S.prefs[k] = v;
+  save('prefs');
+}
+function voiceControls(book) {
+  const sl = (k, label, min, max, st, fmt, sub) => `<label class="tslider"><span>${label}${sub ? `<small>${sub}</small>` : ''}</span><input type="range" min="${min}" max="${max}" step="${st}" value="${book ? tOpt(k) : (S.prefs[k] ?? TTS_D[k])}" data-tset7="${k}" data-book="${book ? 1 : ''}"><output>${fmt(book ? tOpt(k) : (S.prefs[k] ?? TTS_D[k]))}</output></label>`;
+  const sel = book ? curPV() : (S.prefs.voiceId || 'en_US-lessac-medium');
+  const nat = sel !== 'system';
+  return `<div class="tsel"><select data-vsel7 data-book="${book ? 1 : ''}" aria-label="Voice"><optgroup label="Built-in natural voices">${S.prefs.pvIn.map(k => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(pvName(k))}</option>`).join('')}</optgroup><optgroup label="This device's voices"><option value="system" ${sel === 'system' ? 'selected' : ''}>Your device's voice</option></optgroup></select><button class="btn sm" data-act7="voices">${ico('dl', 16)}Voices</button></div>
+    ${sl('ttsSpeed', 'Speed', .5, 3, .05, x => (+x).toFixed(2).replace(/0$/, '') + '×')}
+    ${sl('ttsPitch', 'Pitch', .7, 1.4, .02, x => (x >= 1 ? '+' : '') + Math.round((x - 1) * 100) + '%')}
+    ${sl('ttsVol', 'Volume', .1, 1, .05, x => Math.round(x * 100) + '%')}
+    ${sl('ttsGap', 'Pause between sentences', 0, 1.5, .1, x => (+x).toFixed(1) + ' s')}
+    ${sl('ttsParaGap', 'Extra pause at a new paragraph', 0, 2, .1, x => (+x).toFixed(1) + ' s')}
+    ${nat ? sl('ttsExpr', 'Expression', .2, 1.2, .02, x => Math.round(x * 100) + '%', 'Flatter or livelier') + sl('ttsVar', 'Rhythm', .2, 1.4, .02, x => Math.round(x * 100) + '%', 'Steady or more varied timing')
+      + sl('ttsBass', 'Warmth', -8, 8, 1, x => (x > 0 ? '+' : '') + x + ' dB', 'Less or more bass') + sl('ttsTreble', 'Clarity', -8, 8, 1, x => (x > 0 ? '+' : '') + x + ' dB', 'Softer or crisper') : '<p class="muted xs">Natural voices also have expression, rhythm, warmth and clarity.</p>'}
+    <button class="btn sm ghost" data-act7="ttsreset" data-book="${book ? 1 : ''}">Reset voice settings</button>`;
+}
+const TFMT = {ttsSpeed: x => x.toFixed(2).replace(/0$/, '') + '×', ttsPitch: x => (x >= 1 ? '+' : '') + Math.round((x - 1) * 100) + '%', ttsVol: x => Math.round(x * 100) + '%', ttsGap: x => x.toFixed(1) + ' s', ttsParaGap: x => x.toFixed(1) + ' s', ttsBass: x => (x > 0 ? '+' : '') + x + ' dB', ttsTreble: x => (x > 0 ? '+' : '') + x + ' dB'};
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset && t.dataset.tset7) { const k = t.dataset.tset7, v = +t.value; setT(k, v, !!t.dataset.book); const o = t.parentElement.querySelector('output'); if (o) o.textContent = (TFMT[k] || (x => Math.round(x * 100) + '%'))(v); }
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.matches && t.matches('[data-vsel7]')) { const book = !!t.dataset.book; if (book) setT('voice', t.value, true); else { S.prefs.voiceId = t.value; save('prefs'); } toast(book ? 'This book now reads in ' + pvName(t.value).split(' · ')[0] : 'Default voice changed'); if (R.el) refreshPanel(); else render(true); }
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act7]'); if (!b) return;
+  if (b.dataset.act7 === 'voices') return voicesPage();
+  if (b.dataset.act7 === 'ttsreset') { const book = !!b.dataset.book; if (book && R.b && S.prefs.bookVoice) delete S.prefs.bookVoice[R.b.id]; else Object.keys(TTS_D).forEach(k => delete S.prefs[k]); save('prefs'); toast('Voice settings reset'); if (R.el) refreshPanel(); else render(true); }
+}, true);
+
+function voicesPage() {
+  const ov = sheet('Voices', '<div id="vbody"></div>'); const sh = $('.sheet', ov); sh.classList.add('page');
+  sh.querySelector('header').insertAdjacentHTML('afterbegin', `<button class="ib" data-vback aria-label="Back">${ico('chevl')}</button>`); sh.querySelector('[data-vback]').onclick = () => closeOv(ov);
+  const body = $('#vbody', ov); let q = '', lang = '', qual = '', busy = {}, engine = S.prefs.pvIn.length > 0;
+  const forBook = !!R.el, pref = 'English';
+  const draw = () => {
+    const sel = forBook ? curPV() : (S.prefs.voiceId || 'en_US-lessac-medium');
+    const card = (v, have) => { const using = v.key === sel;
+      return `<div class="vcard ${using ? 'on' : ''}"><button class="vplay" data-vprev="${v.key}" aria-label="Hear ${esc(v.name)}">${ico('play', 20)}</button>
+        <span class="grow"><b>${esc(v.name)}${using ? ' <span class="pill acc">In use</span>' : ''}</b><small>${esc(v.language)} · ${esc(v.country)}</small>
+        <span class="vtags"><span class="pill">${PQ[v.quality]}</span>${v.speakers > 1 ? `<span class="pill">${v.speakers} voices</span>` : ''}<span class="pill">${v.mb} MB</span></span>
+        ${busy[v.key] != null ? `<span class="bar" style="margin-top:8px"><i style="width:${busy[v.key]}%"></i></span>` : ''}</span>
+        <span class="vact">${have ? `${using ? '' : `<button class="btn sm pri" data-vuse="${v.key}">Use</button>`}<button class="ib" data-vdel="${v.key}" aria-label="Remove ${esc(v.name)}">${ico('trash', 18)}</button>` : `<button class="btn sm" data-vget="${v.key}" ${busy[v.key] != null ? 'disabled' : ''}>${busy[v.key] != null ? Math.round(busy[v.key]) + '%' : ico('dl', 16) + 'Get'}</button>`}</span></div>`; };
+    const ql = q.toLowerCase(), match = v => (!ql || (v.language + ' ' + v.country + ' ' + v.name).toLowerCase().includes(ql)) && (!lang || v.language === lang) && (!qual || v.quality === qual);
+    const have = PVOICES.filter(v => S.prefs.pvIn.includes(v.key)), more = PVOICES.filter(v => !S.prefs.pvIn.includes(v.key) && match(v));
+    const groups = {}; more.forEach(v => (groups[v.language] = groups[v.language] || []).push(v));
+    const langs = [...new Set(PVOICES.map(v => v.language))].sort();
+    body.innerHTML = `<div class="vhero"><div class="vhicon">${ico('head', 28)}</div><div><h3>Natural voices</h3><p class="sm muted">They run on this device, offline, on every platform, and sound like a person reading. Each voice downloads once (most are 20 to 75 MB); the first one also gets the speech engine (28 MB, once). ${forBook ? '<b>Use</b> sets the voice for <b>this book</b>.' : '<b>Use</b> sets the voice for every book that doesn\'t have its own.'}</p></div></div>
+      <h4 class="vh">On this device ${have.length ? `<small>${have.reduce((n, v) => n + v.mb, 0) + (engine ? 28 : 0)} MB used</small>` : ''}</h4>
+      ${have.length ? `<div class="vgrid">${have.map(v => card(v, true)).join('')}</div>` : '<p class="muted sm">No voices yet. Pick one below: try a few, they\'re easy to remove.</p>'}
+      <h4 class="vh">Get more voices <small>193 in 59 languages (a sample here)</small></h4>
+      <div class="vfilters"><input type="search" placeholder="Search by language, country or name" data-vq value="${esc(q)}">
+        <select data-vlang aria-label="Language"><option value="">All languages</option>${langs.map(l => `<option ${l === lang ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <select data-vqual aria-label="Quality"><option value="">Any quality</option>${Object.entries(PQ).map(([k, l]) => `<option value="${k}" ${k === qual ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      ${Object.entries(groups).sort((a, b) => (b[0] === pref) - (a[0] === pref) || a[0].localeCompare(b[0])).map(([l, vs]) => `<h5 class="vlang">${l} <small>${vs.length}</small></h5><div class="vgrid">${vs.map(v => card(v, false)).join('')}</div>`).join('') || '<p class="muted sm">No voices match.</p>'}
+      <p class="muted xs" style="margin-top:18px">HD voices sound best and are the largest; Light voices are smaller and quicker on older phones. ${engine ? 'Speech engine installed. <button class="linkbtn" data-veng>Remove it</button>.' : ''} Voices are from the Piper project; each has its own licence.</p>`;
+  };
+  draw();
+  body.addEventListener('input', e => { if (e.target.matches('[data-vq]')) { q = e.target.value; draw(); const i = $('[data-vq]', body); i.focus(); i.setSelectionRange(q.length, q.length); } });
+  body.addEventListener('change', e => { if (e.target.matches('[data-vlang]')) { lang = e.target.value; draw(); } if (e.target.matches('[data-vqual]')) { qual = e.target.value; draw(); } });
+  body.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    if (d.vget) { busy[d.vget] = 0; draw(); const tk = setInterval(() => { busy[d.vget] += 9 + Math.random() * 8; if (busy[d.vget] >= 100) { clearInterval(tk); delete busy[d.vget]; S.prefs.pvIn.push(d.vget); engine = true; save('prefs'); toast(`${PVOICES.find(v => v.key === d.vget).name} is ready`); } draw(); }, 160); return; }
+    if (d.vuse) { if (forBook) setT('voice', d.vuse, true); else { S.prefs.voiceId = d.vuse; save('prefs'); } toast(forBook ? 'This book now reads in ' + pvName(d.vuse).split(' · ')[0] : 'Default voice changed'); draw(); if (R.el) refreshPanel(); return; }
+    if (d.vdel) { S.prefs.pvIn = S.prefs.pvIn.filter(k => k !== d.vdel); save('prefs'); toast('Voice removed'); return draw(); }
+    if (d.veng) { engine = false; toast('Speech engine removed'); return draw(); }
+    if (d.vprev) return toast('“Marley was dead, to begin with.” (a sample of ' + PVOICES.find(v => v.key === d.vprev).name + ')');
+  });
+}

@@ -1194,8 +1194,7 @@ function panelBody() {
     const t = R.tts;
     return `<div class="card" style="text-align:center;margin-top:6px"><div class="big" style="font-size:22px">${t && t.on ? 'Reading aloud' : t ? 'Paused' : 'Ready to read aloud'}</div><p class="muted sm">${t ? 'The marked sentence on the page is ' + (t.on ? 'being read now' : 'where it picks up') : 'Chapter 2 · starts at the top of this page'}</p>
       <div style="display:flex;justify-content:center;gap:8px"><button class="ib" data-tts="back" aria-label="Previous sentence">${ico('undo')}</button><button class="btn pri lg" data-tts="toggle">${ico(t && t.on ? 'pause' : 'play', 18)}${t && t.on ? 'Pause' : 'Play'}</button><button class="ib" data-tts="fwd" aria-label="Next sentence">${ico('redo')}</button></div></div>
-      <h4>Speed</h4>${seg('ttsspeed', [[.75,'0.75×'],[1,'1×'],[1.25,'1.25×'],[1.5,'1.5×'],[2,'2×']], S.prefs.ttsSpeed, true)}
-      <h4>Voice</h4><div class="row" style="padding:6px 0"><span class="grow">${esc(voiceName())}<small>Built in · natural · works offline</small></span><button class="btn sm" data-act4="voices">Voices</button></div>
+      <h4>Voice for this book</h4>${voiceControls(true)}
       <h4>Sleep timer</h4>${seg('sleep', [[0,'Off'],[15,'15 min'],[30,'30 min'],['ch','End of chapter']], t ? t.sleep || 0 : 0, true)}
       ${sw('x.follow', true, 'Highlight words as they are read', 'Turns pages for you')}
       <h4>Audiobook</h4>${R.b.audio ? `<div class="row"><span class="grow">The Lantern Cartographer (audiobook)<small>Paired · 11 h 20 min · synced to this page</small></span><button class="btn sm" data-act="audiobook">Switch</button></div>` : `<div class="row"><span class="grow">No audiobook paired<small>Add an M4B or MP3 folder and FluidLibrary lines it up with the text</small></span><button class="btn sm ghost">Pair</button></div>`}`;
@@ -1276,7 +1275,7 @@ function ttsStep() {
 }
 function playerHTML() {
   const t = R.tts;
-  return `<div style="display:flex;align-items:center;gap:6px;padding:4px 0;font-size:13px;flex-wrap:wrap;justify-content:center"><button class="ib" data-tts="back" aria-label="Previous sentence">${ico('undo', 18)}</button><button class="btn sm pri" data-tts="toggle">${ico(t.on ? 'pause' : 'play', 16)}${t.on ? 'Pause' : 'Play'}</button><button class="ib" data-tts="fwd" aria-label="Next sentence">${ico('redo', 18)}</button><span class="pill">${S.prefs.ttsSpeed}×</span><span class="pill">${esc(S.prefs.voice.split(' ')[0])}</span>${t.sleep ? `<span class="pill">${ico('moon', 12)}${t.sleep === 'ch' ? 'End of chapter' : t.sleep + ' min'}</span>` : ''}<button class="btn sm ghost" data-tts="stop">Stop</button></div>`;
+  return `<div style="display:flex;align-items:center;gap:6px;padding:4px 0;font-size:13px;flex-wrap:wrap;justify-content:center"><button class="ib" data-tts="back" aria-label="Previous sentence">${ico('undo', 18)}</button><button class="btn sm pri" data-tts="toggle">${ico(t.on ? 'pause' : 'play', 16)}${t.on ? 'Pause' : 'Play'}</button><button class="ib" data-tts="fwd" aria-label="Next sentence">${ico('redo', 18)}</button><span class="pill">${tOpt('ttsSpeed')}×</span><span class="pill">${esc(pvName(curPV()).split(' · ')[0])}</span>${t.sleep ? `<span class="pill">${ico('moon', 12)}${t.sleep === 'ch' ? 'End of chapter' : t.sleep + ' min'}</span>` : ''}<button class="btn sm ghost" data-tts="stop">Stop</button></div>`;
 }
 
 /* focus overlays */
@@ -1669,7 +1668,7 @@ const SETS = {
     group('Text and page', selRow('Font', 'r.font', FONTS) + `<label class="sl" style="grid-template-columns:8em 1fr 50px"><span>Text size</span><input type="range" min="13" max="32" value="${S.r.fs}" data-set="r.fs"><output>${S.r.fs}px</output></label>` + selRow('Page color', 'r.theme', RTHEMES.map(t => [t[0], t[3]]))) +
     group('Turning pages', `<p class="sm muted" style="margin:8px 0 2px">Works the same in books, PDFs, comics and manga.</p>` + selRow('Tap to turn', 'rd.tap', [['sides','Tap the sides'],['next','Tap anywhere for next'],['off','Off']]) + selRow('Tap area', 'rd.tz', [['s','Small (edges)'],['m','Medium'],['l','Large']]) + sw('rd.swipe', S.rd.swipe, 'Swipe to turn pages') + selRow('Arrow buttons', 'rd.arrows', [['always','Always show'],['pen','Only while using the pen'],['never','Never']]) + sw('r.vol', S.r.vol, 'Volume keys turn pages', 'Android') + sw('x.keepon', true, 'Keep the screen on while reading') + `<p class="sm muted">Animation settings are in <a href="#prefs-animations">Animations</a>.</p>`) +
     group('While reading', selRow('Show progress as', 'x.progas', ['Pages and time left', 'Percent', 'Time left in chapter']) + sw('x.tapdef', false, 'Tap a word to define it', 'Off: long-press or double-click instead') + sw('x.hyph', true, 'Hyphenate long words')),
-  listening: () => group('Read aloud', `<div class="row"><span class="grow">Voice<small>${esc(voiceName())} · built in, natural, offline on every device</small></span><button class="btn sm" data-act4="voices">Voices</button></div>` + `<div class="row"><span class="grow">Speed</span>${seg('ttsspeed', [[.75,'0.75×'],[1,'1×'],[1.25,'1.25×'],[1.5,'1.5×'],[2,'2×']], S.prefs.ttsSpeed)}</div>` + sw('x.follow', true, 'Highlight words as they are read') + sw('x.bg', true, 'Keep playing with the screen off')) +
+  listening: () => group('Read aloud', `<p class="muted sm" style="margin:4px 0 10px">These are the defaults for every book; a book's Listen panel can set its own.</p>${voiceControls(false)}` + sw('x.follow', true, 'Highlight words as they are read') + sw('x.bg', true, 'Keep playing with the screen off')) +
     group('Audiobooks', `<div class="row"><span class="grow">Audiobook folder<small>~/Audiobooks · 2 paired</small></span><button class="btn sm ghost">Change</button></div>` + sw('x.autopair', true, 'Pair audiobooks with books automatically', 'Matched by title and author, then synced sentence by sentence')),
   dictionaries: () => group('Installed', `${[['English pocket dictionary','4 MB',true],['English to Spanish','9 MB',true],['Full English dictionary','38 MB',false],['English to French','11 MB',false],['Japanese to English (for manga)','26 MB',false]].map(([n, s, on]) => `<div class="row"><span class="grow">${n}<small>${on ? 'Installed · ' : ''}${s} · works offline</small></span>${on ? '<button class="btn sm ghost">Remove</button>' : '<button class="btn sm" data-act="dldict">Download</button>'}</div>`).join('')}`) + group('Translation', selRow('Translate into', 'x.tl', ['Spanish', 'French', 'German', 'Japanese'])),
   library: () => group('When the library opens', selRow('View', 'prefs.libOpen.layout', [['last','The one I used last'],['shelf','Shelf'],['grid','Grid'],['list','List']]) + selRow('Shelf', 'prefs.libOpen.sv', [['last','The one I used last']].concat(SVIEWS)) + selRow('Sort by', 'prefs.libOpen.sort', [['last','The one I used last']].concat(SORTS)) + selRow('Group by', 'prefs.libOpen.group', [['last','The one I used last']].concat(GROUPS)) + `<p class="xs muted" style="margin:4px 0 12px">You can still switch any of these in the library. This is only where it starts.</p>`) +
@@ -2395,7 +2394,7 @@ document.addEventListener('click', e => {
   if (d.smove) { const [id, dir] = d.smove.split(':'), L = S.prefs.srcOn, i = L.indexOf(id), j = i + +dir; if (j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; save('prefs'); return render(true); }
   if (d.sinfo) return srcInfo(d.sinfo);
   if (d.act4 === 'addsrc') return addSourceSheet();
-  if (d.act4 === 'voices') return voicesSheet();
+  if (d.act4 === 'voices') return voicesPage();
   if (d.act4 === 'bms') return bmSheet();
   if (d.act4 === 'reflowall') return go('prefs-reading');
 });
@@ -2997,6 +2996,99 @@ document.addEventListener('click', e => {
   if (a === 'copy') return toast('Copied');
 });
 $('#mkReturn') && ($('#mkReturn').onclick = () => lfReturn());
+/* ---------- round 7: built-in natural voices as a full page, per-book voice controls ---------- */
+// Simulated: the real app downloads Piper voices (rhasspy/piper-voices) and a speech engine on
+// demand. Here the list is a sample and downloads are pretend.
+const PVOICES = [
+  ['en_US-lessac-medium','Lessac','English','United States','medium',1,63],['en_US-amy-medium','Amy','English','United States','medium',1,63],['en_US-ryan-high','Ryan','English','United States','high',1,121],
+  ['en_US-libritts-high','LibriTTS','English','United States','high',904,136],['en_US-kristin-medium','Kristin','English','United States','medium',1,63],['en_US-joe-medium','Joe','English','United States','medium',1,63],
+  ['en_GB-alba-medium','Alba','English','Great Britain','medium',1,63],['en_GB-cori-high','Cori','English','Great Britain','high',1,114],['en_GB-northern_english_male-medium','Northern English male','English','Great Britain','medium',1,63],
+  ['en_GB-southern_english_female-low','Southern English female','English','Great Britain','low',1,63],['en_GB-vctk-medium','VCTK','English','Great Britain','medium',109,76],
+  ['es_ES-davefx-medium','Davefx','Spanish','Spain','medium',1,63],['es_MX-claude-high','Claude','Spanish','Mexico','high',1,63],['fr_FR-siwis-medium','Siwis','French','France','medium',1,63],
+  ['de_DE-thorsten-high','Thorsten','German','Germany','high',1,114],['it_IT-paola-medium','Paola','Italian','Italy','medium',1,63],['pt_BR-faber-medium','Faber','Portuguese','Brazil','medium',1,63],
+  ['nl_NL-mls-medium','MLS','Dutch','Netherlands','medium',52,76],['sv_SE-nst-medium','NST','Swedish','Sweden','medium',1,63],['zh_CN-huayan-medium','Huayan','Chinese','China','medium',1,63],
+  ['ru_RU-irina-medium','Irina','Russian','Russia','medium',1,63],['pl_PL-gosia-medium','Gosia','Polish','Poland','medium',1,63],['uk_UA-ukrainian_tts-medium','Ukrainian TTS','Ukrainian','Ukraine','medium',3,76],
+  ['ar_JO-kareem-medium','Kareem','Arabic','Jordan','medium',1,63],['hi_IN-pratham-medium','Pratham','Hindi','India','medium',1,63],['tr_TR-dfki-medium','DFKI','Turkish','Turkey','medium',1,63],
+].map(([key, name, language, country, quality, speakers, mb]) => ({key, name, language, country, quality, speakers, mb}));
+const PQ = {high: 'HD', medium: 'Natural', low: 'Light', x_low: 'Extra light'};
+if (!S.prefs.pvIn) S.prefs.pvIn = ['en_US-lessac-medium'];
+const TTS_D = {ttsSpeed: 1, ttsPitch: 1, ttsVol: 1, ttsGap: 0, ttsParaGap: .4, ttsExpr: .67, ttsVar: .8, ttsBass: 0, ttsTreble: 0};
+// per book while a book is open (R.el), else the defaults for every book
+const tOpt = k => (R.el && R.b && (S.prefs.bookVoice || {})[R.b.id] && S.prefs.bookVoice[R.b.id][k] != null ? S.prefs.bookVoice[R.b.id][k] : S.prefs[k] != null ? S.prefs[k] : TTS_D[k]);
+const curPV = () => tOpt('voice') || S.prefs.voiceId || 'en_US-lessac-medium';
+const pvName = k => { const v = PVOICES.find(x => x.key === k); return v ? `${v.name} · ${v.language} (${v.country})` : 'Your device\'s voice'; };
+function setT(k, v, book) {
+  if (book && R.b) { S.prefs.bookVoice = S.prefs.bookVoice || {}; S.prefs.bookVoice[R.b.id] = Object.assign({}, S.prefs.bookVoice[R.b.id], {[k]: v}); } else S.prefs[k] = v;
+  save('prefs');
+}
+function voiceControls(book) {
+  const sl = (k, label, min, max, st, fmt, sub) => `<label class="tslider"><span>${label}${sub ? `<small>${sub}</small>` : ''}</span><input type="range" min="${min}" max="${max}" step="${st}" value="${book ? tOpt(k) : (S.prefs[k] ?? TTS_D[k])}" data-tset7="${k}" data-book="${book ? 1 : ''}"><output>${fmt(book ? tOpt(k) : (S.prefs[k] ?? TTS_D[k]))}</output></label>`;
+  const sel = book ? curPV() : (S.prefs.voiceId || 'en_US-lessac-medium');
+  const nat = sel !== 'system';
+  return `<div class="tsel"><select data-vsel7 data-book="${book ? 1 : ''}" aria-label="Voice"><optgroup label="Built-in natural voices">${S.prefs.pvIn.map(k => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(pvName(k))}</option>`).join('')}</optgroup><optgroup label="This device's voices"><option value="system" ${sel === 'system' ? 'selected' : ''}>Your device's voice</option></optgroup></select><button class="btn sm" data-act7="voices">${ico('dl', 16)}Voices</button></div>
+    ${sl('ttsSpeed', 'Speed', .5, 3, .05, x => (+x).toFixed(2).replace(/0$/, '') + '×')}
+    ${sl('ttsPitch', 'Pitch', .7, 1.4, .02, x => (x >= 1 ? '+' : '') + Math.round((x - 1) * 100) + '%')}
+    ${sl('ttsVol', 'Volume', .1, 1, .05, x => Math.round(x * 100) + '%')}
+    ${sl('ttsGap', 'Pause between sentences', 0, 1.5, .1, x => (+x).toFixed(1) + ' s')}
+    ${sl('ttsParaGap', 'Extra pause at a new paragraph', 0, 2, .1, x => (+x).toFixed(1) + ' s')}
+    ${nat ? sl('ttsExpr', 'Expression', .2, 1.2, .02, x => Math.round(x * 100) + '%', 'Flatter or livelier') + sl('ttsVar', 'Rhythm', .2, 1.4, .02, x => Math.round(x * 100) + '%', 'Steady or more varied timing')
+      + sl('ttsBass', 'Warmth', -8, 8, 1, x => (x > 0 ? '+' : '') + x + ' dB', 'Less or more bass') + sl('ttsTreble', 'Clarity', -8, 8, 1, x => (x > 0 ? '+' : '') + x + ' dB', 'Softer or crisper') : '<p class="muted xs">Natural voices also have expression, rhythm, warmth and clarity.</p>'}
+    <button class="btn sm ghost" data-act7="ttsreset" data-book="${book ? 1 : ''}">Reset voice settings</button>`;
+}
+const TFMT = {ttsSpeed: x => x.toFixed(2).replace(/0$/, '') + '×', ttsPitch: x => (x >= 1 ? '+' : '') + Math.round((x - 1) * 100) + '%', ttsVol: x => Math.round(x * 100) + '%', ttsGap: x => x.toFixed(1) + ' s', ttsParaGap: x => x.toFixed(1) + ' s', ttsBass: x => (x > 0 ? '+' : '') + x + ' dB', ttsTreble: x => (x > 0 ? '+' : '') + x + ' dB'};
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset && t.dataset.tset7) { const k = t.dataset.tset7, v = +t.value; setT(k, v, !!t.dataset.book); const o = t.parentElement.querySelector('output'); if (o) o.textContent = (TFMT[k] || (x => Math.round(x * 100) + '%'))(v); }
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.matches && t.matches('[data-vsel7]')) { const book = !!t.dataset.book; if (book) setT('voice', t.value, true); else { S.prefs.voiceId = t.value; save('prefs'); } toast(book ? 'This book now reads in ' + pvName(t.value).split(' · ')[0] : 'Default voice changed'); if (R.el) refreshPanel(); else render(true); }
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act7]'); if (!b) return;
+  if (b.dataset.act7 === 'voices') return voicesPage();
+  if (b.dataset.act7 === 'ttsreset') { const book = !!b.dataset.book; if (book && R.b && S.prefs.bookVoice) delete S.prefs.bookVoice[R.b.id]; else Object.keys(TTS_D).forEach(k => delete S.prefs[k]); save('prefs'); toast('Voice settings reset'); if (R.el) refreshPanel(); else render(true); }
+}, true);
+
+function voicesPage() {
+  const ov = sheet('Voices', '<div id="vbody"></div>'); const sh = $('.sheet', ov); sh.classList.add('page');
+  sh.querySelector('header').insertAdjacentHTML('afterbegin', `<button class="ib" data-vback aria-label="Back">${ico('chevl')}</button>`); sh.querySelector('[data-vback]').onclick = () => closeOv(ov);
+  const body = $('#vbody', ov); let q = '', lang = '', qual = '', busy = {}, engine = S.prefs.pvIn.length > 0;
+  const forBook = !!R.el, pref = 'English';
+  const draw = () => {
+    const sel = forBook ? curPV() : (S.prefs.voiceId || 'en_US-lessac-medium');
+    const card = (v, have) => { const using = v.key === sel;
+      return `<div class="vcard ${using ? 'on' : ''}"><button class="vplay" data-vprev="${v.key}" aria-label="Hear ${esc(v.name)}">${ico('play', 20)}</button>
+        <span class="grow"><b>${esc(v.name)}${using ? ' <span class="pill acc">In use</span>' : ''}</b><small>${esc(v.language)} · ${esc(v.country)}</small>
+        <span class="vtags"><span class="pill">${PQ[v.quality]}</span>${v.speakers > 1 ? `<span class="pill">${v.speakers} voices</span>` : ''}<span class="pill">${v.mb} MB</span></span>
+        ${busy[v.key] != null ? `<span class="bar" style="margin-top:8px"><i style="width:${busy[v.key]}%"></i></span>` : ''}</span>
+        <span class="vact">${have ? `${using ? '' : `<button class="btn sm pri" data-vuse="${v.key}">Use</button>`}<button class="ib" data-vdel="${v.key}" aria-label="Remove ${esc(v.name)}">${ico('trash', 18)}</button>` : `<button class="btn sm" data-vget="${v.key}" ${busy[v.key] != null ? 'disabled' : ''}>${busy[v.key] != null ? Math.round(busy[v.key]) + '%' : ico('dl', 16) + 'Get'}</button>`}</span></div>`; };
+    const ql = q.toLowerCase(), match = v => (!ql || (v.language + ' ' + v.country + ' ' + v.name).toLowerCase().includes(ql)) && (!lang || v.language === lang) && (!qual || v.quality === qual);
+    const have = PVOICES.filter(v => S.prefs.pvIn.includes(v.key)), more = PVOICES.filter(v => !S.prefs.pvIn.includes(v.key) && match(v));
+    const groups = {}; more.forEach(v => (groups[v.language] = groups[v.language] || []).push(v));
+    const langs = [...new Set(PVOICES.map(v => v.language))].sort();
+    body.innerHTML = `<div class="vhero"><div class="vhicon">${ico('head', 28)}</div><div><h3>Natural voices</h3><p class="sm muted">They run on this device, offline, on every platform, and sound like a person reading. Each voice downloads once (most are 20 to 75 MB); the first one also gets the speech engine (28 MB, once). ${forBook ? '<b>Use</b> sets the voice for <b>this book</b>.' : '<b>Use</b> sets the voice for every book that doesn\'t have its own.'}</p></div></div>
+      <h4 class="vh">On this device ${have.length ? `<small>${have.reduce((n, v) => n + v.mb, 0) + (engine ? 28 : 0)} MB used</small>` : ''}</h4>
+      ${have.length ? `<div class="vgrid">${have.map(v => card(v, true)).join('')}</div>` : '<p class="muted sm">No voices yet. Pick one below: try a few, they\'re easy to remove.</p>'}
+      <h4 class="vh">Get more voices <small>193 in 59 languages (a sample here)</small></h4>
+      <div class="vfilters"><input type="search" placeholder="Search by language, country or name" data-vq value="${esc(q)}">
+        <select data-vlang aria-label="Language"><option value="">All languages</option>${langs.map(l => `<option ${l === lang ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <select data-vqual aria-label="Quality"><option value="">Any quality</option>${Object.entries(PQ).map(([k, l]) => `<option value="${k}" ${k === qual ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      ${Object.entries(groups).sort((a, b) => (b[0] === pref) - (a[0] === pref) || a[0].localeCompare(b[0])).map(([l, vs]) => `<h5 class="vlang">${l} <small>${vs.length}</small></h5><div class="vgrid">${vs.map(v => card(v, false)).join('')}</div>`).join('') || '<p class="muted sm">No voices match.</p>'}
+      <p class="muted xs" style="margin-top:18px">HD voices sound best and are the largest; Light voices are smaller and quicker on older phones. ${engine ? 'Speech engine installed. <button class="linkbtn" data-veng>Remove it</button>.' : ''} Voices are from the Piper project; each has its own licence.</p>`;
+  };
+  draw();
+  body.addEventListener('input', e => { if (e.target.matches('[data-vq]')) { q = e.target.value; draw(); const i = $('[data-vq]', body); i.focus(); i.setSelectionRange(q.length, q.length); } });
+  body.addEventListener('change', e => { if (e.target.matches('[data-vlang]')) { lang = e.target.value; draw(); } if (e.target.matches('[data-vqual]')) { qual = e.target.value; draw(); } });
+  body.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    if (d.vget) { busy[d.vget] = 0; draw(); const tk = setInterval(() => { busy[d.vget] += 9 + Math.random() * 8; if (busy[d.vget] >= 100) { clearInterval(tk); delete busy[d.vget]; S.prefs.pvIn.push(d.vget); engine = true; save('prefs'); toast(`${PVOICES.find(v => v.key === d.vget).name} is ready`); } draw(); }, 160); return; }
+    if (d.vuse) { if (forBook) setT('voice', d.vuse, true); else { S.prefs.voiceId = d.vuse; save('prefs'); } toast(forBook ? 'This book now reads in ' + pvName(d.vuse).split(' · ')[0] : 'Default voice changed'); draw(); if (R.el) refreshPanel(); return; }
+    if (d.vdel) { S.prefs.pvIn = S.prefs.pvIn.filter(k => k !== d.vdel); save('prefs'); toast('Voice removed'); return draw(); }
+    if (d.veng) { engine = false; toast('Speech engine removed'); return draw(); }
+    if (d.vprev) return toast('“Marley was dead, to begin with.” (a sample of ' + PVOICES.find(v => v.key === d.vprev).name + ')');
+  });
+}
 /* ---------- mockup strip + start (last, so every part is loaded) ---------- */
 $('#mkWrap').onclick = () => wrapped();
 $('#mkKeys').onclick = () => keysSheet();

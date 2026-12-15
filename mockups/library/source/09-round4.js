@@ -87,7 +87,7 @@ document.addEventListener('click', e => {
   if (d.smove) { const [id, dir] = d.smove.split(':'), L = S.prefs.srcOn, i = L.indexOf(id), j = i + +dir; if (j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; save('prefs'); return render(true); }
   if (d.sinfo) return srcInfo(d.sinfo);
   if (d.act4 === 'addsrc') return addSourceSheet();
-  if (d.act4 === 'voices') return voicesSheet();
+  if (d.act4 === 'voices') return voicesPage();
   if (d.act4 === 'bms') return bmSheet();
   if (d.act4 === 'reflowall') return go('prefs-reading');
 });
