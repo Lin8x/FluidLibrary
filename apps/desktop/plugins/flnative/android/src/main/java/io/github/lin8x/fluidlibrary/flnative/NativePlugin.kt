@@ -35,6 +35,7 @@ import javax.crypto.spec.GCMParameterSpec
 @InvokeArg class PathArgs { lateinit var path: String }
 @InvokeArg class ValueArgs { lateinit var value: String }
 @InvokeArg class SecureArgs { var on: Boolean = true }
+@InvokeArg class MediaArgs { var title: String = ""; var text: String = ""; var playing: Boolean = false; var bg: Boolean = true; var pip: Boolean = true }
 @InvokeArg class SpeakArgs { lateinit var text: String; var rate: Float = 1f; var pitch: Float = 1f; var volume: Float = 1f; var lang: String? = null; var voice: String? = null }
 
 @TauriPlugin
@@ -46,7 +47,18 @@ class NativePlugin(private val activity: Activity) : Plugin(activity) {
 
     // Android 15+ draws apps edge to edge. Keep the app clear of the status bar, the navigation bar,
     // camera cutouts and the keyboard by padding the content view by those insets.
+    private var web: android.webkit.WebView? = null
+
+    // In picture-in-picture the activity is paused, which also pauses the WebView's drawing; keep it
+    // drawing there so the floating window shows the sentence being read as it changes.
+    override fun onPause() {
+        if (Build.VERSION.SDK_INT >= 26 && activity.isInPictureInPictureMode) {
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ web?.onResume() }, 150)
+        }
+    }
+
     override fun load(webView: android.webkit.WebView) {
+        web = webView
         activity.runOnUiThread {
             val root = activity.findViewById<View>(android.R.id.content)
             ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
@@ -230,5 +242,44 @@ class NativePlugin(private val activity: Activity) : Plugin(activity) {
             try { activity.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); invoke.resolve(JSObject().put("value", "ok")); return } catch (e: Exception) {}
         }
         invoke.reject("Open your phone's Settings, then search for Text-to-speech.")
+    }
+
+    // ---------- reading in the background, and picture-in-picture ----------
+    /** The book, the sentence being read and whether it's playing: shown in the notification and
+     *  on the lock screen; with "keep reading" on, a foreground service keeps the app reading. */
+    @Command
+    fun mediaUpdate(invoke: Invoke) {
+        val a = invoke.parseArgs(MediaArgs::class.java)
+        val ctx = activity.applicationContext
+        if (a.bg && (a.playing || ReadingService.session != null)) {
+            if (Build.VERSION.SDK_INT >= 33 && activity.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && !prefs.getBoolean("askedNotif", false)) {
+                prefs.edit().putBoolean("askedNotif", true).apply()
+                activity.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4712)
+            }
+            try { ReadingService.update(ctx, a.title, a.text, a.playing) } catch (e: Exception) { /* not allowed to start from the background */ }
+        } else if (!a.bg) ReadingService.stop(ctx)
+        // Android 12+: leaving the app while it reads shrinks it into a small floating window
+        if (Build.VERSION.SDK_INT >= 31) activity.runOnUiThread {
+            try {
+                activity.setPictureInPictureParams(android.app.PictureInPictureParams.Builder()
+                    .setAutoEnterEnabled(a.pip && a.playing).setAspectRatio(android.util.Rational(16, 10)).build())
+            } catch (e: Exception) { }
+        }
+        invoke.resolve(JSObject())
+    }
+
+    /** A button pressed in the notification, on the lock screen or on headphones, if any. */
+    @Command
+    fun mediaPoll(invoke: Invoke) {
+        val a = ReadingService.pending
+        ReadingService.pending = null
+        invoke.resolve(JSObject().put("action", a ?: "").put("pip", Build.VERSION.SDK_INT >= 26 && activity.isInPictureInPictureMode))
+    }
+
+    @Command
+    fun mediaStop(invoke: Invoke) {
+        ReadingService.stop(activity.applicationContext)
+        if (Build.VERSION.SDK_INT >= 31) activity.runOnUiThread { try { activity.setPictureInPictureParams(android.app.PictureInPictureParams.Builder().setAutoEnterEnabled(false).build()) } catch (e: Exception) { } }
+        invoke.resolve(JSObject())
     }
 }

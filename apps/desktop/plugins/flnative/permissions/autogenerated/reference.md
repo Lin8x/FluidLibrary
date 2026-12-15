@@ -15,6 +15,9 @@ Everything FluidLibrary's own window needs.
 - `allow-tts-speak`
 - `allow-tts-stop`
 - `allow-tts-get-voices`
+- `allow-media-update`
+- `allow-media-poll`
+- `allow-media-stop`
 
 ## Permission Table
 
@@ -177,6 +180,84 @@ Enables the keystore_put command without any pre-configured scope.
 <td>
 
 Denies the keystore_put command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`flnative:allow-media-poll`
+
+</td>
+<td>
+
+Enables the media_poll command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`flnative:deny-media-poll`
+
+</td>
+<td>
+
+Denies the media_poll command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`flnative:allow-media-stop`
+
+</td>
+<td>
+
+Enables the media_stop command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`flnative:deny-media-stop`
+
+</td>
+<td>
+
+Denies the media_stop command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`flnative:allow-media-update`
+
+</td>
+<td>
+
+Enables the media_update command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`flnative:deny-media-update`
+
+</td>
+<td>
+
+Denies the media_update command without any pre-configured scope.
 
 </td>
 </tr>

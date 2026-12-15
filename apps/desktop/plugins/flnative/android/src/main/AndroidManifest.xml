@@ -1,11 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Android 11+ only lets us see text-to-speech engines we declare here -->
     <queries>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
     </queries>
+    <!-- reading aloud with the screen off or in another app -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application>
+        <service android:name="io.github.lin8x.fluidlibrary.flnative.ReadingService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+        <!-- the reader can shrink into a floating window (picture-in-picture) while it reads -->
+        <activity android:name="io.github.lin8x.fluidlibrary.MainActivity" android:supportsPictureInPicture="true" android:resizeableActivity="true" tools:node="merge" />
         <provider
             android:name="io.github.lin8x.fluidlibrary.flnative.UpdateFileProvider"
             android:authorities="${applicationId}.fbupdates"

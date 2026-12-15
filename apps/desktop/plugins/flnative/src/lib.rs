@@ -110,6 +110,53 @@ async fn tts_get_voices<R: Runtime>(_app: tauri::AppHandle<R>) -> Result<(), Str
     Ok(())
 }
 
+#[derive(Serialize, Deserialize, Default, Debug)]
+pub struct MediaArgs {
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub text: String,
+    #[serde(default)]
+    pub playing: bool,
+    #[serde(default)]
+    pub bg: bool,
+    #[serde(default)]
+    pub pip: bool,
+}
+
+/// Read-aloud in the background (a media notification and lock-screen controls) and
+/// picture-in-picture on Android. Desktop: nothing to do (the web Media Session API covers it).
+#[tauri::command]
+async fn media_update<R: Runtime>(_app: tauri::AppHandle<R>, title: String, text: String, playing: bool, bg: bool, pip: bool) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    return _app
+        .native()
+        .0
+        .run_mobile_plugin_async::<serde_json::Value>("mediaUpdate", MediaArgs { title, text, playing, bg, pip })
+        .await
+        .map(|_| ())
+        .map_err(|e| e.to_string());
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (title, text, playing, bg, pip);
+        Ok(())
+    }
+}
+#[tauri::command]
+async fn media_poll<R: Runtime>(_app: tauri::AppHandle<R>) -> Result<serde_json::Value, String> {
+    #[cfg(target_os = "android")]
+    return _app.native().0.run_mobile_plugin_async("mediaPoll", ()).await.map_err(|e| e.to_string());
+    #[cfg(not(target_os = "android"))]
+    Ok(serde_json::json!({ "action": "" }))
+}
+#[tauri::command]
+async fn media_stop<R: Runtime>(_app: tauri::AppHandle<R>) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    return _app.native().0.run_mobile_plugin_async::<serde_json::Value>("mediaStop", ()).await.map(|_| ()).map_err(|e| e.to_string());
+    #[cfg(not(target_os = "android"))]
+    Ok(())
+}
+
 pub trait NativeExt<R: Runtime> {
     fn native(&self) -> &Native<R>;
 }
@@ -161,7 +208,10 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             tts_voices,
             tts_speak,
             tts_stop,
-            tts_get_voices
+            tts_get_voices,
+            media_update,
+            media_poll,
+            media_stop
         ])
         .setup(|app, _api| {
             #[cfg(target_os = "android")]

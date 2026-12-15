@@ -10,6 +10,9 @@ const COMMANDS: &[&str] = &[
     "tts_speak",
     "tts_stop",
     "tts_get_voices",
+    "media_update",
+    "media_poll",
+    "media_stop",
 ];
 
 fn main() {

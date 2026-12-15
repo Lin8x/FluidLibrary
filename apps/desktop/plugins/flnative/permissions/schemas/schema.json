@@ -367,6 +367,42 @@
           "markdownDescription": "Denies the keystore_put command without any pre-configured scope."
         },
         {
+          "description": "Enables the media_poll command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-media-poll",
+          "markdownDescription": "Enables the media_poll command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the media_poll command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-media-poll",
+          "markdownDescription": "Denies the media_poll command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the media_stop command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-media-stop",
+          "markdownDescription": "Enables the media_stop command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the media_stop command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-media-stop",
+          "markdownDescription": "Denies the media_stop command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the media_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-media-update",
+          "markdownDescription": "Enables the media_update command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the media_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-media-update",
+          "markdownDescription": "Denies the media_update command without any pre-configured scope."
+        },
+        {
           "description": "Enables the set_secure command without any pre-configured scope.",
           "type": "string",
           "const": "allow-set-secure",
@@ -427,10 +463,10 @@
           "markdownDescription": "Denies the tts_voices command without any pre-configured scope."
         },
         {
-          "description": "Everything FluidLibrary's own window needs.\n#### This default permission set includes:\n\n- `allow-install-source`\n- `allow-install-apk`\n- `allow-keystore-put`\n- `allow-keystore-get`\n- `allow-keystore-clear`\n- `allow-app-cert-sha256`\n- `allow-set-secure`\n- `allow-tts-voices`\n- `allow-tts-speak`\n- `allow-tts-stop`\n- `allow-tts-get-voices`",
+          "description": "Everything FluidLibrary's own window needs.\n#### This default permission set includes:\n\n- `allow-install-source`\n- `allow-install-apk`\n- `allow-keystore-put`\n- `allow-keystore-get`\n- `allow-keystore-clear`\n- `allow-app-cert-sha256`\n- `allow-set-secure`\n- `allow-tts-voices`\n- `allow-tts-speak`\n- `allow-tts-stop`\n- `allow-tts-get-voices`\n- `allow-media-update`\n- `allow-media-poll`\n- `allow-media-stop`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Everything FluidLibrary's own window needs.\n#### This default permission set includes:\n\n- `allow-install-source`\n- `allow-install-apk`\n- `allow-keystore-put`\n- `allow-keystore-get`\n- `allow-keystore-clear`\n- `allow-app-cert-sha256`\n- `allow-set-secure`\n- `allow-tts-voices`\n- `allow-tts-speak`\n- `allow-tts-stop`\n- `allow-tts-get-voices`"
+          "markdownDescription": "Everything FluidLibrary's own window needs.\n#### This default permission set includes:\n\n- `allow-install-source`\n- `allow-install-apk`\n- `allow-keystore-put`\n- `allow-keystore-get`\n- `allow-keystore-clear`\n- `allow-app-cert-sha256`\n- `allow-set-secure`\n- `allow-tts-voices`\n- `allow-tts-speak`\n- `allow-tts-stop`\n- `allow-tts-get-voices`\n- `allow-media-update`\n- `allow-media-poll`\n- `allow-media-stop`"
         }
       ]
     }
