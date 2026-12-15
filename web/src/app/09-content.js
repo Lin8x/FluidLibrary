@@ -344,12 +344,13 @@ async function origAnim(dir, old, r, ready) {
   }
 }
 
-async function setView(v, quiet) {
+// keep: only for now (reading aloud switches to text for a moment), not this book's saved view
+async function setView(v, quiet, now) {
   if (v === 'text' && !hasText(R.b)) return toast("This PDF is scanned pages with no text layer, so it can't be shown as text.");
   stopTTS();
   if (v === 'orig' && R.view !== 'orig') R.opage = Math.min(R.npages - 1, R.ch * 10 + Math.round((R.pages > 1 ? R.page / (R.pages - 1) : 0) * 9));
   if (v === 'text' && R.view === 'orig') { R.view = 'text'; await loadChapter(Math.floor(R.opage / 10)); R.anchor = null; R.page = 0; }
-  R.view = v; R.b.view = v; API.call('put', {kind: 'book', id: R.b.id, patch: {view: v}}); buildReader(); savePos();
+  R.view = v; if (!now) { R.b.view = v; API.call('put', {kind: 'book', id: R.b.id, patch: {view: v}}); } buildReader(); savePos();
   if (!quiet) toast(v === 'orig' ? 'Showing the original pages' : 'Showing reflowed text');
 }
 

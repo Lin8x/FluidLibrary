@@ -7,7 +7,7 @@ const FONTS = [['Literata','Literata'],['Georgia','Georgia'],['Libre Baskerville
 const hasText = b => !b.scan && b.fmt !== 'CBZ';
 const origAble = b => b.fmt === 'PDF' || !!b.scan;
 const isOrig = () => !!R.b && R.b.fmt !== 'CBZ' && R.view === 'orig';
-const viewSeg = () => origAble(R.b) ? `<h4>View</h4>${hasText(R.b) ? seg('rview', [['text', 'Reflowed text'], ['orig', 'Original pages']], R.view, true) : '<p class="muted sm">Original pages only: this PDF is scanned images with no text layer.</p>'}` : '';
+const viewSeg = () => origAble(R.b) ? `<h4>View</h4>${hasText(R.b) ? seg('rview', [['text', 'Reflowed text'], ['orig', 'Original pages']], R.view, true) + (R.b.fmt === 'PDF' ? `<p class="muted xs" style="margin:6px 0 0">This PDF remembers the view you pick. ${R.view !== (S.prefs.pdfView || 'orig') ? `<button class="linkbtn" data-act="pdfviewdef">Open every PDF this way</button>` : `New PDFs open this way too.`}</p>` : '') : '<p class="muted sm">Original pages only: this PDF is scanned images with no text layer.</p>'}` : '';
 const noText = (what) => `<div class="lockcard">${ico('lock', 20)}<span class="grow"><b>${what} needs text</b><small>This book is scanned page images with no text layer, so this isn't available for it.</small></span></div>`;
 function textHTML() { return R.html || ''; }
 // Each book reads with the defaults plus its own changes, unless "use defaults for every book" is on.
@@ -23,7 +23,7 @@ async function openReader(b, opts = {}) {
   Object.assign(R, {b, page: 0, pages: 1, panel: null, ptab: 'display', tts: null, focus: null, side: null, pen: null, auto: 0, cpage: 0, opage: 0, cmode: 'page', cdir: 'rtl', immersive: false, anchor: null, html: '', ch: 0, urls: new Map(), inkUndo: [], scanSeen: false});
   loadBookR(b);
   if (b.fmt === 'CBZ' && !S.bookR[b.id] && b.rtl === false && R.cdir === 'rtl' && !S.prefs.forceR) R.cdir = 'ltr';
-  R.view = origAble(b) ? (!hasText(b) ? 'orig' : b.view || (b.fixed && b.fmt === 'PDF' ? 'orig' : 'text')) : 'text'; R.ozoom = 1; R.ofit = 'page';
+  R.view = origAble(b) ? (!hasText(b) ? 'orig' : b.view || (b.fixed && b.fmt === 'PDF' ? S.prefs.pdfView || 'orig' : 'text')) : 'text'; R.ozoom = 1; R.ofit = 'page';
   const el = document.createElement('div'); el.className = readerClasses(); el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Reading ' + b.t);
   el.innerHTML = `<div class="rload">${cover(b)}<p class="muted">Opening…</p></div>`;
   app().appendChild(el); R.el = el;
@@ -43,7 +43,7 @@ async function openReader(b, opts = {}) {
   buildReader();
   if (b.prog > 0 && b.prog < 1 && !opts.loc) setTimeout(() => toast(`Picked up where you left off${b.last ? ', ' + ago(+b.last) : ''}`), 300);
   if (opts.loc && opts.msg) setTimeout(() => toast(opts.msg), 300);
-  if (opts.listen && hasText(b)) { if (R.view === 'orig') await setView('text', true); if (R.el !== el) return; R.ptab = 'listen'; R.panel = true; buildReader(); setTimeout(startTTS, 120); }
+  if (opts.listen && hasText(b)) { if (R.view === 'orig') await setView('text', true, true); if (R.el !== el) return; R.ptab = 'listen'; R.panel = true; buildReader(); setTimeout(startTTS, 120); }
   else if (S.r.focus === 'rsvp' || S.r.focus === 'tele') setTimeout(() => { if (R.el && R.b === b) { R.focus = S.r.focus; S.r.focus === 'rsvp' ? rsvp() : tele(); } }, 700);
 }
 function closeReader(silent) {

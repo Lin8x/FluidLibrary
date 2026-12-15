@@ -270,6 +270,7 @@ function segChange(name, v, btn) {
     case 'lockkind': S.prefs.lockKind = v; save('prefs'); return render(true);
     case 'ralign': S.r.align = v; save('r'); return rr();
     case 'rview': return setView(v);
+    case 'pdfview': S.prefs.pdfView = v; save('prefs'); return render(true);
     case 'ofit': R.ofit = v; return rr();
     case 'ozoom': R.ozoom = +v; return rr();
     case 'brf': S.brF = v; mark(); return brFilter();
