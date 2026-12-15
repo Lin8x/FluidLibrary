@@ -172,7 +172,7 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
     return `${tryBox()}<div class="vlist">${m.map(v => `<div class="vitem ${using === v.id || using === v.id.slice(2) ? 'on' : ''}"><button class="vplay" data-vhear="${v.id}" aria-label="Hear ${esc(v.name)}">${ico('play', 20)}</button>
       <span class="grow"><b>${esc(v.name)} <span class="pill ${KINDC[v.kind]}">${v.kind}</span>${using === v.id || using === v.id.slice(2) ? ' <span class="pill acc">In use</span>' : ''}</b><small>${esc(v.sub)}</small></span>
       <span class="vact">${v.kind === 'Custom' ? `<button class="ib" data-vedit="${v.id}" aria-label="Edit ${esc(v.name)}" title="Edit">${ico('edit', 18)}</button>` : ''}<button class="btn sm pri" data-vuse2="${v.id}">Use</button><button class="ib" data-vmore="${v.id}" aria-label="More">${ico('more', 18)}</button></span></div>`).join('') || '<p class="muted sm">No voices yet: find some in Discover.</p>'}</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn pri" data-vtab="discover">${ico('search', 16)}Get more voices</button><button class="btn" data-vtab="create">${ico('wand', 16)}Create a custom voice</button><button class="btn ghost" data-vimport>${ico('dl', 16)}Import</button>${VS.custom.length > 1 ? `<button class="btn ghost" data-vexportall>${ico('share', 16)}Export all custom voices</button>` : ''}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn pri" data-vtab="discover">${ico('search', 16)}Get more voices</button><button class="btn" data-vtab="create">${ico('wand', 16)}Create a custom voice</button><button class="btn ghost" data-vimport>${ico('dl', 16)}Import</button>${VS.custom.length ? `<button class="btn ghost" data-vexportall>${ico('share', 16)}Export…</button>` : ''}</div>
       <p class="muted xs" style="margin-top:8px">Custom voices save as small .flvoice files you can back up, send to a friend or open on your other devices. The base voices they're made from download on the other device when needed.</p>`;
   };
   const discover = () => {
@@ -239,14 +239,35 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
   const server = () => `<p class="muted sm">For voices beyond what a phone can run, like cloning a voice from a recording: connect a voice server you run yourself. Any server with an OpenAI-compatible speech API works (for example Kokoro-FastAPI, or a Chatterbox or XTTS server for cloned voices). Your book's text goes only to your server.</p>
     ${VS.server ? `<div class="vitem on"><span class="grow"><b>${esc(VS.server.url)}</b><small>Connected · ${VS.server.voices.length} voices</small></span><button class="btn sm ghost" data-vsrvoff>Disconnect</button></div>` : `<label class="fld"><span>Server address</span><input type="url" data-vsrv placeholder="https://voices.my-server.example"></label><label class="fld"><span>Key (if it needs one)</span><input type="password" placeholder="Optional"></label><button class="btn pri" data-vsrvgo>Connect</button>`}
     <p class="muted xs" style="margin-top:12px">How to set one up is in the guide: one Docker command next to your FluidLibrary server.</p>`;
-  const exportVoices = cs => {
-    const name = cs.length === 1 ? cs[0].name + '.flvoice' : 'My voices.flvoice';
-    const ov2 = sheet('Export ' + (cs.length === 1 ? esc(cs[0].name) : cs.length + ' voices'), `<p class="sm">Saves <b>${esc(name)}</b> (${(voiceFile(cs).length / 1024).toFixed(1)} KB): the blend, every setting and the dialogue voice. Open it in FluidLibrary on any device to add ${cs.length === 1 ? 'this voice' : 'these voices'}.</p>
-      ${cs.map(c => `<div class="row"><span class="grow"><b>${esc(c.name)}</b><small>${esc(voiceBlurb(c))}</small></span></div>`).join('')}
-      <details class="vcode"><summary class="muted xs">What's inside</summary><pre>${esc(voiceFile(cs))}</pre></details>
-      <div class="foot" style="padding:12px 0 0;border:0"><button class="btn" data-vcopy>${ico('copy', 16)}Copy as text</button><button class="btn pri" data-vsave>${ico('dl', 16)}Save file</button></div>`);
-    ov2.querySelector('[data-vsave]').onclick = () => { closeOv(ov2); toast('Saved ' + name + ' to Downloads'); };
-    ov2.querySelector('[data-vcopy]').onclick = () => { closeOv(ov2); toast('Copied. Paste it into Import on another device.'); };
+  // Export: pick which custom voices, one file or one per voice, then where it goes
+  // (the system's save dialog picks the folder; Share sends it to another app; or copy it as text).
+  const exportVoices = pre => {
+    const sel = new Set(pre.map(c => c.id)); let split = false, fname = '';
+    const ov2 = sheet('Export voices', '<div id="vexp"></div>'); const box = $('#vexp', ov2);
+    const picked = () => VS.custom.filter(c => sel.has(c.id));
+    const defName = () => picked().length === 1 ? picked()[0].name : 'My voices';
+    const files = () => !picked().length ? [] : split ? picked().map(c => c.name + '.flvoice') : [(fname.trim() || defName()) + '.flvoice'];
+    const draw2 = () => {
+      const n = picked().length, all = n === VS.custom.length;
+      box.innerHTML = `<p class="muted sm" style="margin-top:0">A .flvoice file holds the blend, every setting and the dialogue voice. Open it in FluidLibrary on any device to add the voice.</p>
+        <div class="vexphead"><b class="sm">${n} of ${VS.custom.length} selected</b><button class="linkbtn" data-xall>${all ? 'Select none' : 'Select all'}</button></div>
+        <div class="vexplist">${VS.custom.map(c => `<label class="row vexprow"><input type="checkbox" data-xc="${c.id}" ${sel.has(c.id) ? 'checked' : ''}><span class="grow"><b>${esc(c.name)}</b><small>${esc(voiceBlurb(c))}</small></span></label>`).join('')}</div>
+        ${n > 1 ? `<div class="row"><span class="grow">Files</span>${seg('xsplit', [['one', 'One file'], ['each', 'One per voice']], split ? 'each' : 'one')}</div>` : ''}
+        ${n && !split ? `<label class="fld"><span>File name</span><span class="vfname"><input type="text" data-xname value="${esc(fname || defName())}"><i>.flvoice</i></span></label>` : ''}
+        ${n ? `<p class="muted xs">${split ? n + ' files: ' + files().map(esc).join(', ') : esc(files()[0]) + ' · ' + (voiceFile(picked()).length / 1024).toFixed(1) + ' KB'}</p>` : '<p class="muted xs">Pick at least one voice.</p>'}
+        <div class="foot vexpfoot"><button class="btn ghost" data-xcopy ${n ? '' : 'disabled'}>${ico('copy', 16)}Copy as text</button><button class="btn" data-xshare ${n ? '' : 'disabled'}>${ico('share', 16)}Share…</button><button class="btn pri" data-xsave ${n ? '' : 'disabled'}>${ico('dl', 16)}Save to…</button></div>`;
+    };
+    box.addEventListener('change', e => { const t = e.target; if (t.dataset.xc) { t.checked ? sel.add(t.dataset.xc) : sel.delete(t.dataset.xc); draw2(); } });
+    box.addEventListener('input', e => { if (e.target.matches('[data-xname]')) { fname = e.target.value; const pv = box.querySelector('p.muted.xs'); if (pv) pv.textContent = files()[0] + ' · ' + (voiceFile(picked()).length / 1024).toFixed(1) + ' KB'; } });
+    box.addEventListener('click', e => {
+      const b2 = e.target.closest('button'); if (!b2) return; e.stopPropagation();
+      if (b2.dataset.xall != null) { if (sel.size === VS.custom.length) sel.clear(); else VS.custom.forEach(c => sel.add(c.id)); return draw2(); }
+      const sv = b2.closest('[data-seg="xsplit"]'); if (sv) { split = b2.dataset.v === 'each'; return draw2(); }
+      if (b2.dataset.xsave != null) { closeOv(ov2); return toast(split ? 'Saved ' + files().length + ' voice files to the folder you picked' : 'Saved ' + files()[0] + ' where you picked'); }
+      if (b2.dataset.xshare != null) { closeOv(ov2); return toast('Opened the share menu with ' + (split ? files().length + ' files' : files()[0])); }
+      if (b2.dataset.xcopy != null) { closeOv(ov2); return toast('Copied. Paste it into Import on another device.'); }
+    });
+    draw2();
   };
   const importVoices = () => {
     const sample = [fixVoice({u9: 1, name: 'Storm Reader', base: 'kokoro', mix: [['am_michael', 60], ['bm_george', 40]], speed: 1.05, pitch: -1.5, formant: -1.5, rasp: 20, warmth: 4, presence: 2, room: 35, psent: 120}), fixVoice({u9: 1, name: 'Quick Study', base: 'p:en_US-lessac-medium', mix: [], speed: 1.6, pitch: 0, expr: 50, rhythm: 60, psent: 60, pcomma: 50})];
@@ -326,7 +347,7 @@ voicesPage = function voicesStudio(tab = 'mine', edit) {
     if (d.cnew != null) { draft = null; return draw(); }
     if (d.csaveas != null) { draft = Object.assign({}, draft, {id: 'c' + Date.now(), name: draft.name + ' 2', mix: draft.mix.map(x => [...x])}); VS.custom.push(draft); save('prefs'); toast(draft.name + ' saved as a new voice'); draft = null; tab = 'mine'; return draw(); }
     if (d.vimport != null) return importVoices();
-    if (d.vexportall != null) return exportVoices(VS.custom);
+    if (d.vexportall != null) return exportVoices([]);
     if (d.chear != null || d.corig != null) {
       const label = x => x.dataset.chear != null ? 'Hear it' : 'Hear the original';
       const idle = () => $$('[data-chear],[data-corig]', body).forEach(x => { x.disabled = false; x.classList.toggle('playing', false); x.innerHTML = ico('play', 16) + label(x); });

@@ -910,3 +910,8 @@ mark{background:rgba(255,200,0,.5);color:inherit;border-radius:3px}
 .vbyp span{position:absolute;inset:0;border-radius:99px;background:var(--line);transition:background .15s}.vbyp span::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
 .vbyp input:checked+span{background:var(--acc)}.vbyp input:checked+span::after{transform:translateX(14px)}.vbyp input:focus-visible+span{outline:2px solid var(--acc);outline-offset:2px}
 .vgroup>summary .grow{flex:1 1 auto}.vgroup>summary .grow b{flex:none}
+
+.vexphead{display:flex;align-items:center;justify-content:space-between;margin:8px 0 4px}
+.vexplist{border:1px solid var(--line);border-radius:12px;max-height:280px;overflow:auto}.vexprow{padding:10px 12px;gap:12px;cursor:pointer}.vexprow+.vexprow{border-top:1px solid var(--line)}.vexprow input{width:18px;height:18px;accent-color:var(--acc);flex:none}
+.vfname{display:flex;align-items:center;gap:6px}.vfname input{flex:1}.vfname i{font-style:normal;color:var(--ink2);font-size:13px}
+.vexpfoot{padding:12px 0 0!important;border:0!important;flex-wrap:wrap}
