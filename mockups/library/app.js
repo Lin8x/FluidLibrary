@@ -691,43 +691,70 @@ function qrSvg(seed) {
   }
   return `<svg class="qr" viewBox="0 0 25 25" fill="#000" role="img" aria-label="Share code">${s}</svg>`;
 }
-/* round 9: share the book as a file, in its own format or converted, from the book page */
+/* round 9b: one Share sheet. Pick the format, then what goes with it: each format offers only what it
+   can really hold. The FluidLibrary format carries everything, so it opens for a friend exactly as
+   it looks for you. */
 const SHARE_FMTS = {
-  EPUB: ['EPUB', 'The standard ebook format: opens in almost every reading app'],
-  PDF: ['PDF', 'Fixed pages that look the same everywhere: good for printing'],
-  TXT: ['Plain text', 'Just the words, for any device or editor'],
-  HTML: ['Web page', 'One file that opens in any browser'],
-  CBZ: ['CBZ comic', 'The pages as pictures, for comic readers'],
+  FLB: ['FluidLibrary book', 'For people using FluidLibrary: opens exactly the way it looks for you, with everything you pick below', 'flbook'],
+  EPUB: ['EPUB', 'The standard ebook format: opens in almost every reading app', 'epub'],
+  PDF: ['PDF', 'Fixed pages that look the same everywhere: good for printing', 'pdf'],
+  TXT: ['Plain text', 'Just the words, for any device or editor', 'txt'],
+  HTML: ['Web page', 'One file that opens in any browser', 'html'],
+  CBZ: ['CBZ comic', 'The pages as pictures, for comic readers', 'cbz'],
 };
-function shareFormats(b) {
-  const orig = b.fmt === 'DOCX' || b.fmt === 'DOC' ? b.fmt : b.fmt;
-  const conv = b.fmt === 'CBZ' ? ['PDF'] : ['EPUB', 'PDF', 'TXT', 'HTML'];
-  return [orig, ...conv.filter(f => f !== orig)];
+// what each format can carry, and how
+const SHARE_EXTRAS = {
+  file:   ['The book file', 'The book itself'],
+  meta:   ['Details and cover', 'Title, author, series, blurb and cover, with your edits'],
+  rate:   ['Your rating, tags and shelves', ''],
+  hl:     ['Highlights and notes', ''],
+  ink:    ['Drawings', 'What you drew on the pages'],
+  bm:     ['Bookmarks', 'Your saved places in the book'],
+  design: ['Your bookmark design', ''],
+  look:   ['How it looks', 'Font, size, page color and layout you set for this book'],
+  pos:    ['Where you are', 'Your place in the book'],
+};
+function shareCan(b, f) {
+  const orig = f === b.fmt, pdfBook = b.fmt === 'PDF';
+  if (f === 'FLB') return {file: 'The original ' + b.fmt + ' file (' + b.size + ')', meta: 'Including your edits', rate: '', hl: S.hl.filter(h => h.book === b.id).length + ' highlights and notes', ink: 'On the pages, as you drew them', bm: '', design: design(S.defDesign).name, look: '', pos: 'Off by default'};
+  if (f === 'PDF') return {meta: orig ? 'Your edited title and author in the file’s details' : 'A cover page and the details', hl: orig ? 'As real PDF highlights and comments, so any PDF app shows them' : 'Marked in the text, notes as comments', ink: orig || pdfBook ? 'As PDF drawings on the pages' : null, bm: 'As the PDF’s bookmarks list'};
+  if (f === 'EPUB') return {meta: orig ? 'Your edits to the details and cover' : 'Details and cover', hl: 'Marked in the text, with your notes in a chapter at the end', bm: 'As a list of your saved places at the end'};
+  if (f === 'HTML') return {meta: 'A cover and the details at the top', hl: 'Marked in the text, with your notes at the end', bm: 'As links to your saved places'};
+  if (f === 'TXT') return {meta: 'The title and author at the top', hl: 'Your highlights and notes at the end'};
+  if (f === 'CBZ') return {meta: orig ? 'Your edits, in the comic’s info file' : 'Details'};
+  return {};
 }
-function fileShareGroup(b) {
-  const fs = shareFormats(b), cur = S.shareFmt && fs.includes(S.shareFmt) ? S.shareFmt : fs[0];
-  const desc = f => f === fs[0] ? 'The original file, exactly as you added it' + (b.drm ? ' (with its DRM)' : '') : (SHARE_FMTS[f] || [f, ''])[1] + ' · made from ' + (b.fmt === 'PDF' ? 'the PDF’s text' : 'the book') + ' when you share';
-  return `<div class="group sfmt"><h3>Share the book as a file</h3>
-    ${fs.map(f => `<label class="row sfrow ${f === cur ? 'on' : ''}"><input type="radio" name="sfmt" value="${f}" ${f === cur ? 'checked' : ''} data-sfmt="${f}"><span class="grow"><b>${(SHARE_FMTS[f] || [f])[0]}${f === fs[0] ? ' <span class="pill ok">Recommended</span> <span class="pill">Original</span>' : ''}</b><small>${desc(f)}</small></span><span class="muted xs">${f === fs[0] ? b.size : f === 'TXT' ? '≈ 0.4 MB' : f === 'HTML' ? '≈ 0.6 MB' : '≈ ' + (b.fmt === 'CBZ' ? '24' : '1.2') + ' MB'}</span></label>`).join('')}
-    ${cur !== fs[0] && cur !== 'CBZ' ? sw('x.sfnotes', false, 'Add my highlights and notes at the end', S.hl.filter(h => h.book === b.id).length + ' items') : ''}
-    <div class="sfbtns"><button class="btn" data-sfsave>${ico('dl', 16)}Save to…</button><button class="btn pri" data-sfshare>${ico('share', 16)}Share…</button></div>
-    <p class="muted xs">Share opens your device's share menu (messages, mail, Drive, Bluetooth…). Save puts the file in a folder you pick.</p></div>`;
+const SHARE_ON = {file: true, meta: true, rate: true, hl: true, ink: true, bm: true, design: true, look: true, pos: false};
+function shareFormats(b) {
+  const conv = b.fmt === 'CBZ' ? ['PDF'] : ['EPUB', 'PDF', 'TXT', 'HTML'];
+  return ['FLB', b.fmt, ...conv.filter(f => f !== b.fmt)];
+}
+function shareBody(b) {
+  const fs = shareFormats(b), cur = S.shareFmt && fs.includes(S.shareFmt) ? S.shareFmt : 'FLB', can = shareCan(b, cur), x = S.shareX || (S.shareX = Object.assign({}, SHARE_ON));
+  const desc = f => f === b.fmt ? 'The original file' + (b.drm ? ' (with its DRM)' : '') + '. Best for other reading apps' : f === 'FLB' ? SHARE_FMTS.FLB[1] : SHARE_FMTS[f][1] + ' · made when you share';
+  const size = f => f === b.fmt ? b.size : f === 'FLB' ? b.size.replace(/[\d.]+/, n => (+n + .3).toFixed(1)) : f === 'TXT' ? '≈ 0.4 MB' : f === 'HTML' ? '≈ 0.6 MB' : '≈ ' + (b.fmt === 'CBZ' ? '24' : '1.2') + ' MB';
+  const keys = Object.keys(SHARE_EXTRAS).filter(k => can[k] !== undefined && can[k] !== null);
+  const added = keys.filter(k => x[k]).length;
+  return `<div class="group sfmt"><h3>Format</h3>
+    ${fs.map(f => `<label class="row sfrow ${f === cur ? 'on' : ''}"><input type="radio" name="sfmt" value="${f}" ${f === cur ? 'checked' : ''} data-sfmt="${f}"><span class="grow"><b>${SHARE_FMTS[f][0]}${f === 'FLB' ? ' <span class="pill acc">For FluidLibrary</span>' : ''}${f === b.fmt ? ' <span class="pill ok">Recommended</span> <span class="pill">Original</span>' : ''}</b><small>${desc(f)}</small></span><span class="muted xs">${size(f)}</span></label>`).join('')}</div>
+    <div class="group"><h3>What goes with it</h3>
+      ${keys.length ? keys.map(k => sw('sx.' + k, !!x[k], SHARE_EXTRAS[k][0], can[k] || SHARE_EXTRAS[k][1])).join('') : '<p class="muted sm">This format holds only the words.</p>'}
+      ${cur === b.fmt && !added ? '<p class="muted xs">Nothing added: the file goes exactly as you added it.</p>' : cur === b.fmt ? '<p class="muted xs">Added to a copy. Your own file isn’t changed.</p>' : ''}
+      ${cur !== 'FLB' ? `<p class="muted xs">${cur === 'PDF' ? (can.ink ? 'Drawings, highlights and comments' : 'Highlights and comments') + ' are standard PDF annotations: Adobe, Preview, Edge, Chrome and phone PDF apps all show them.' + (can.ink ? '' : ' Drawings only go with a PDF that was a PDF to begin with, since the pages here are new.') : cur === 'EPUB' ? 'EPUB has no standard for drawings or highlight colors, so highlights are marked in the text and your notes are a chapter at the end.' : 'Drawings can’t go in this format.'}</p>` : ''}</div>
+    <div class="group"><h3>Send</h3><div class="sfbtns"><button class="btn" data-sfsave>${ico('dl', 16)}Save to…</button><button class="btn pri" data-sfshare>${ico('share', 16)}Share…</button></div>
+      <p class="muted xs">Share opens your device's share menu (messages, mail, Drive, Bluetooth…). Save puts the file in a folder you pick.${cur === 'FLB' ? ' Your friend opens it in FluidLibrary and it lands in their library with everything you picked.' : ''}</p>
+      ${cur === 'FLB' ? `<h4 class="vlang" style="margin-top:14px">Or send it straight to a friend</h4>${friends.map(f => `<div class="devrow"><span class="ic">${ico('user')}</span><span class="grow" style="flex:1"><b>${esc(f.n)}</b><br><span class="muted sm">${esc(f.d)}</span></span><button class="btn sm" data-sendto="${esc(f.n)}">Send</button></div>`).join('')}
+      <div style="display:flex;gap:16px;align-items:center;padding:10px 0;flex-wrap:wrap">${qrSvg(b.id)}<div style="flex:1 1 180px" class="sm"><b>Or a one-time code</b><p class="muted">Scan in FluidLibrary on any device. Encrypted end to end; it expires in 24 hours and works once.</p><button class="btn sm" data-act="copylink">Copy link</button></div></div>` : ''}</div>`;
 }
 function shareSheet(id) {
-  const b = byId(id), n = S.hl.filter(h => h.book === b.id).length;
+  const b = byId(id);
   const ov = sheet('Share “' + b.t + '”', `<div style="display:flex;gap:14px;align-items:center;margin:8px 0 4px"><div style="width:56px">${cover(b)}</div><div><b>${esc(b.t)}</b><div class="muted sm">${b.fmt} · ${b.size} · ${b.drm ? 'DRM protected' : 'DRM-free'}</div></div></div>
-    ${b.drm ? `<div class="banner warn" style="margin-top:10px">${ico('lock')}<div class="grow sm">This book has DRM. You can still send the file: it goes as it is, with its DRM still on, so your friend needs an app and account that can open it. Your notes, highlights and bookmarks also attach to their own copy if they have one.</div></div>` : ''}
-    ${fileShareGroup(b)}
-    <div class="group" style="margin-top:10px"><h3>Or send it with your notes to a friend</h3><p class="muted sm" style="margin:4px 0 0">What goes along:</p>
-      ${sw('x.file', !b.drm, 'The book file', b.drm ? b.size + ', sent with its DRM, your choice' : b.size + ', DRM-free')}
-      ${sw('x.meta', true, 'Details, cover and blurb', 'Including edits you made')}${sw('x.rate', true, 'Your rating and tags')}
-      ${sw('x.hl', true, 'Highlights and notes', n + ' items')}${sw('x.ink', true, 'Drawings in the margins')}${sw('x.bm', true, 'Your bookmark design', design(S.defDesign).name)}${sw('x.pos', false, 'Where you are in the book', 'Off by default')}</div>
-    <div class="group"><h3>Send to</h3>${friends.map(f => `<div class="devrow"><span class="ic">${ico('user')}</span><span class="grow" style="flex:1"><b>${esc(f.n)}</b><br><span class="muted sm">${esc(f.d)}</span></span><button class="btn sm pri" data-sendto="${esc(f.n)}">Send</button></div>`).join('')}</div>
-    <div class="group"><h3>Or share a code</h3><div style="display:flex;gap:16px;align-items:center;padding:10px 0;flex-wrap:wrap">${qrSvg(b.id)}<div style="flex:1 1 180px" class="sm"><b>fluidlibrary://share?k=7QX…</b><p class="muted">Scan in FluidLibrary on any device, or send the link. Encrypted end to end; it expires in 24 hours and works once.</p><button class="btn sm" data-act="copylink">Copy link</button></div></div></div>
-    <p class="sm"><a href="#" data-act="howshare">How sharing works</a></p>`);
-  ov.addEventListener('change', e => { if (e.target.dataset.sfmt) { S.shareFmt = e.target.dataset.sfmt; $('.sfmt', ov).outerHTML = fileShareGroup(b); } });
-  ov.addEventListener('click', e => { const x = e.target.closest('[data-sfsave],[data-sfshare]'); if (!x) return; e.stopPropagation(); const f = $('.sfmt input:checked', ov).value, name = b.t + '.' + f.toLowerCase();
-    toast(x.dataset.sfsave != null ? (f === shareFormats(b)[0] ? 'Saved ' : 'Converted and saved ') + name : 'Opened the share menu with ' + name); });
+    ${b.drm ? `<div class="banner warn" style="margin-top:10px">${ico('lock')}<div class="grow sm">This book has DRM. It can only be shared as it is, with its DRM still on, so your friend needs an app and account that can open it.</div></div>` : ''}
+    <div id="sbody">${shareBody(b)}</div><p class="sm"><a href="#" data-act="howshare">How sharing works</a></p>`);
+  const redraw = () => { $('#sbody', ov).innerHTML = shareBody(b); };
+  ov.addEventListener('change', e => { const t = e.target; if (t.dataset.sfmt) { S.shareFmt = t.dataset.sfmt; redraw(); } if (t.dataset.sw && t.dataset.sw.startsWith('sx.')) { e.stopPropagation(); S.shareX[t.dataset.sw.slice(3)] = t.checked; redraw(); } }, true);
+  ov.addEventListener('click', e => { const x = e.target.closest('[data-sfsave],[data-sfshare]'); if (!x) return; e.stopPropagation(); const f = $('.sfmt input:checked', ov).value, name = b.t + '.' + SHARE_FMTS[f][2];
+    toast(x.dataset.sfsave != null ? 'Saved ' + name : 'Opened the share menu with ' + name); });
   return ov;
 }
 function howShare() {
