@@ -90,7 +90,7 @@ main{grid-column:2;overflow:auto;position:relative}
 .sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .sw:checked{background:var(--acc)}.sw:checked::after{transform:translateX(18px)}
 input[type=range]{accent-color:var(--acc);width:100%}
-select,input[type=text],input[type=search],input[type=url],input[type=time],input[type=number],textarea{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:15px;width:100%;color:var(--ink)}
+select,input[type=text],input[type=search],input[type=url],input[type=password],input[type=time],input[type=number],textarea{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:15px;width:100%;color:var(--ink)}
 textarea{resize:vertical}
 label.fld{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--ink2)}
 .row{display:flex;align-items:center;gap:8px 12px;padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
@@ -1061,3 +1061,23 @@ mark{background:rgba(255,200,0,.5);color:inherit;border-radius:3px}
 .opage.oimgp{background:#fff;display:grid;place-items:center}
 .oimg{width:100%;height:100%;object-fit:contain;display:block}
 #app:has(.scan) #toasts{bottom:auto;top:64px}
+/* round 12: find online for free */
+.olcard{background:var(--bg2);border:1px solid var(--line)}
+.ollist{display:grid;gap:2px}
+.olrow{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.olrow:last-child{border-bottom:0}
+.olcv{width:46px;flex:none;padding:0;background:none;border:0;cursor:pointer}
+.olcv .cv{width:46px;height:68px;font-size:6px}
+.oltxt{flex:1 1 auto;min-width:0;text-align:left;background:none;border:0;padding:0;color:inherit;cursor:pointer;font:inherit}
+.oltxt b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oltxt small{display:block;color:var(--ink2);font-size:13px;margin:2px 0 4px}
+.oltxt .pills{display:flex;flex-wrap:wrap;gap:4px}
+.olsrcs{display:grid;gap:6px}
+.olsrc{display:flex;align-items:center;gap:12px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg2);color:inherit;text-align:left;cursor:pointer;font:inherit}
+.olsrc .grow{flex:1;min-width:0}.olsrc small{display:block;color:var(--ink2);font-size:13px}
+.olsrc .ic{width:36px;height:36px;border-radius:10px;background:var(--accs);color:var(--acc);display:grid;place-items:center;flex:none}
+.freemini .fsrc{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--acc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bsrow{flex-wrap:wrap}
+.bsrow>.grow{flex:1 1 14em;min-width:0}
+.bstog{display:grid;justify-items:center;gap:2px;cursor:pointer}
+.bstog small{font-size:11px;color:var(--ink2)}
