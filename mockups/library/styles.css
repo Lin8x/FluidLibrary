@@ -915,3 +915,7 @@ mark{background:rgba(255,200,0,.5);color:inherit;border-radius:3px}
 .vexplist{border:1px solid var(--line);border-radius:12px;max-height:280px;overflow:auto}.vexprow{padding:10px 12px;gap:12px;cursor:pointer}.vexprow+.vexprow{border-top:1px solid var(--line)}.vexprow input{width:18px;height:18px;accent-color:var(--acc);flex:none}
 .vfname{display:flex;align-items:center;gap:6px}.vfname input{flex:1}.vfname i{font-style:normal;color:var(--ink2);font-size:13px}
 .vexpfoot{padding:12px 0 0!important;border:0!important;flex-wrap:wrap}
+
+/* round 9: share the book as a file */
+.sfmt .sfrow{gap:12px;cursor:pointer;border-radius:12px;padding:10px 8px}.sfmt .sfrow.on{background:color-mix(in srgb,var(--acc) 8%,transparent)}.sfmt .sfrow input{accent-color:var(--acc);width:18px;height:18px;flex:none}
+.sfbtns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin:10px 0 4px}
