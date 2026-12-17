@@ -23,7 +23,7 @@ views.book = id => {
       <h1 style="margin-top:10px">${esc(b.t)}</h1><div class="by">by <a data-author="${esc(b.a)}">${esc(b.a)}</a></div>
       <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:6px"><span class="stars" role="group" aria-label="Your rating">${[1,2,3,4,5].map(i => `<button data-rate="${i}" data-id="${b.id}" aria-label="Rate ${i} star${i > 1 ? 's' : ''}">${i <= b.rating ? '★' : '☆'}</button>`).join('')}</span>
         <button class="btn sm ghost" data-act="statusmenu" data-id="${b.id}">${ico(st === 'Finished' ? 'check' : 'book', 16)}${st}${ico('chevd', 14)}</button></div></div>
-      <div style="margin-top:14px"><div class="bar" style="height:7px"><i style="width:${b.prog * 100}%"></i></div><div class="sm muted" style="margin-top:6px">${progLine(b)}</div></div>
+      ${progBlock(b)}
       <div class="facts">${b.scan ? fact('Text', S.ocr[b.id] ? 'Recognized on this device' : 'Scanned pages, no text yet') : ''}${fact('Opens in', S.bookR[b.id] ? rSummary(S.bookR[b.id]) + ' (this book)' : 'Your defaults')}${fact('Format', b.fmt + ' · ' + b.size)}${fact('Length', b.pages + ' pages')}${fact('Reading time', fmtMin(b.pages * 1.55))}${fact('Published', b.year + ' · ' + b.pub)}${fact('Language', b.lang)}${fact('Sharing', b.drm ? 'DRM: notes only' : 'DRM-free')}${fact('Added', b.added.toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'}))}${b.audio ? fact('Audiobook', 'Paired · 11 h 20 min') : fact('Audiobook', 'None paired')}</div>
       <h2>About this book</h2><p class="blurb">${esc(b.blurb)}</p>
       <div class="sm muted" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${esc(b.src)}<button class="btn sm ghost" data-edit="${b.id}">Edit</button><button class="btn sm ghost" data-act="isbn" data-id="${b.id}">Look up by ISBN</button></div>
@@ -36,7 +36,7 @@ views.book = id => {
       <div class="secthead"><h2>Similar books</h2></div><div class="hscroll">${sim.map(mini).join('')}</div>
       <div class="secthead"><h2>Details</h2></div>
       <dl class="meta"><dt>Title</dt><dd>${esc(b.t)}</dd><dt>Author</dt><dd>${esc(b.a)}</dd><dt>Series</dt><dd>${b.series ? esc(b.series[0]) + ', book ' + b.series[1] : '·'}</dd><dt>Publisher</dt><dd>${esc(b.pub)}, ${b.year}</dd><dt>ISBN</dt><dd>${b.isbn}</dd><dt>Language</dt><dd>${b.lang}</dd><dt>Pages and words</dt><dd>${b.pages} pages · about ${b.words.toLocaleString()} words</dd><dt>File</dt><dd>${b.fmt}, ${b.size} · ${esc(bookPath(b))}</dd><dt>Info file</dt><dd>fluidlibrary.json next to it, updated 2 minutes ago <button class="btn sm ghost" data-act6="lffolder" data-id="${b.id}">Show</button></dd><dt>DRM</dt><dd>${b.drm ? 'Protected: only notes and bookmarks can be shared' : 'None: the full book can be shared'}</dd><dt>Identifiers</dt><dd>Calibre #${200 + b.id} · Open Library OL${9000 + b.id}W</dd></dl>
-      ${sessions(b).length ? `<div class="secthead"><h2>Reading history</h2></div><div class="card" style="padding:4px 16px">${sessions(b).map(([d, m, dev]) => `<div class="row"><span class="grow">${d}<small>${dev}</small></span><b>${m} min</b></div>`).join('')}</div>` : ''}
+      ${historyCard(b)}
     </div></div>`};
 };
 const hlText = h => { const w = words(); return w.slice(h.a, h.b + 1).join(' '); };
