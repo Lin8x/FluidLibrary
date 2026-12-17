@@ -891,3 +891,9 @@ body.pipmode #app>*{visibility:hidden}
 .vexpfoot{padding:12px 0 0!important;border:0!important;flex-wrap:wrap}
 .vcfoot{flex-wrap:wrap}
 @container (min-width:620px){.vshapes{margin-left:38px}}
+
+/* sharing a book (approved mockup round 9b) */
+.shhead{display:flex;gap:14px;align-items:center;margin:8px 0 10px}.shhead .cv{width:48px;flex:none}
+.sfmt .sfrow{gap:12px;cursor:pointer;border-radius:12px;padding:10px 8px}.sfmt .sfrow.on{background:color-mix(in srgb,var(--acc) 8%,transparent)}.sfmt .sfrow input{accent-color:var(--acc);width:18px;height:18px;flex:none}
+.sfbtns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin:10px 0 4px}
+.sfprog{margin-top:8px}.sfprog .bar{display:block;margin-bottom:4px}

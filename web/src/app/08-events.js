@@ -301,10 +301,11 @@ function act(a, t) {
     groupmenu: () => menu(t, mItems(['Group shelves by', ...GROUPS.map(g => [g[0], g[1]])], S.lib.group), v => { S.lib.group = v; save('lib'); render(); }),
     clearf: () => { S.lib.f = clone(D.lib.f); S.lib.q = ''; save('lib'); while ($('#layer > .ov')) closeOv(); render(); },
     newshelf: () => shelfSheet(),
+    sharebook: () => shareBookSheet(byId(id)),
     bookmore: () => { const b = byId(id); menu(t, mItems([...(b.status !== 'finished' ? [['fin','Mark as finished','check']] : []), ['shelf','Shelves','lib'], ['dl','Save a copy of the file','dl'], ['rset','Reading settings for this book','sliders'], '-', ['rm','Remove from library','trash']]), v => {
       if (v === 'fin') markFinished(id);
       if (v === 'shelf') editSheet(id);
-      if (v === 'dl') API.storage.loadBook(b.hash).then(x => x ? API.download(b.path || (b.t + '.' + b.fmt.toLowerCase()), x) : toast("The file isn't on this device"));
+      if (v === 'dl') API.storage.loadBook(b.hash).then(x => x ? API.saveFiles([{name: b.path || (b.t + '.' + b.fmt.toLowerCase()), data: x}]).then(n => n && toast('Saved'), e => toast(String(e.message || e))) : toast("The file isn't on this device"));
       if (v === 'rset') go('prefs-bookr');
       if (v === 'rm') { const ov = sheet('Remove “' + b.t + '”?', `<p>This removes the book, its highlights, notes, bookmarks and drawings from your library${S.sync.on ? ' on every linked device' : ''}. The original file you imported isn't touched.</p>`, {center: true, foot: '<button class="btn ghost" data-rmno>Keep it</button><button class="btn danger" data-rmyes>Remove</button>'}); ov.querySelector('[data-rmno]').onclick = () => closeOv(ov); ov.querySelector('[data-rmyes]').onclick = () => { API.call('delete_book', {id}); if (!allBooks().some(x => x.id !== id && x.hash === b.hash)) API.storage.saveBook(b.hash, undefined); closeOv(ov); loadData(); go('library'); toast('Removed'); }; }
     }); },

@@ -115,6 +115,14 @@
         "mimeType": "application/msword",
         "name": "Word 97-2003 document",
         "role": "Viewer"
+      },
+      {
+        "ext": [
+          "flbook"
+        ],
+        "mimeType": "application/x-fluidlibrary-book",
+        "name": "FluidLibrary book",
+        "role": "Editor"
       }
     ]
   },

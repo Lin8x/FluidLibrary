@@ -21,7 +21,7 @@ views.book = id => {
   const fact = (l, v) => `<div class="fact"><small>${l}</small><b title="${esc(v)}">${esc(v)}</b></div>`;
   const st = status(b);
   return {title: b.t, tclass: 'hide-sm', back: 'library', search: false,
-    actions: `<button class="ib" data-edit="${b.id}" aria-label="Edit details">${ico('edit')}</button><button class="ib" data-act="bookmore" data-id="${b.id}" aria-label="More">${ico('more')}</button>`,
+    actions: `<button class="ib" data-act="sharebook" data-id="${b.id}" aria-label="Share">${ico('share')}</button><button class="ib" data-edit="${b.id}" aria-label="Edit details">${ico('edit')}</button><button class="ib" data-act="bookmore" data-id="${b.id}" aria-label="More">${ico('more')}</button>`,
     body: `<div class="bk">
     <div><div class="cvbox">${cover(b)}</div>
       <div class="acts"><button class="btn pri lg" data-read="${b.id}">${ico('book', 18)}${b.prog > 0 && b.prog < 1 ? 'Continue' : b.prog === 1 ? 'Read again' : 'Start reading'}</button>${b.fmt !== 'CBZ' && b.hasTextLayer ? `<button class="btn lg" data-listen="${b.id}" aria-label="Listen">${ico('head', 18)}<span class="hide-sm">Listen</span></button>` : ''}</div>

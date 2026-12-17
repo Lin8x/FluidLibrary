@@ -59,6 +59,9 @@
         ],
         "application/msword": [
           ".doc"
+        ],
+        "application/x-fluidlibrary-book": [
+          ".flbook"
         ]
       }
     }

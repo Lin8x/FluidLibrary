@@ -35,7 +35,7 @@ export interface Imported {
   colors: [string, string, string];
 }
 
-export const ACCEPT = ".epub,.pdf,.docx,.doc,.cbz,.fb2,.zip,.txt,.md,.kepub,application/epub+zip,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword";
+export const ACCEPT = ".flbook,.epub,.pdf,.docx,.doc,.cbz,.fb2,.zip,.txt,.md,.kepub,application/epub+zip,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,application/octet-stream";
 
 /** A small cover picture (data URL) and three colours for the spine, from image bytes. */
 export async function coverFrom(blob: Blob): Promise<{ url: string; colors: [string, string, string] } | null> {

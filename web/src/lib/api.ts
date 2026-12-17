@@ -15,3 +15,16 @@ export function qrSvg(text: string): string {
   q.make();
   return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
 }
+
+/** A book in another format (EPUB, PDF, TXT, HTML), made on the device. Loaded only when used. */
+export async function convertBook(b: import("./convert").ExportBook, f: import("./convert").ExportFormat): Promise<Uint8Array> {
+  return (await import("./convert")).convert(b, f);
+}
+/** The reader's own PDF with their drawings, comments and bookmarks added (a copy). */
+export async function annotatePdf(bytes: Uint8Array, o: Parameters<typeof import("./convert").annotatePdf>[1]): Promise<Uint8Array> {
+  return (await import("./convert")).annotatePdf(bytes, o);
+}
+/** A stored-only zip, for .flbook files. */
+export async function zipFiles(files: [string, Uint8Array][]): Promise<Uint8Array> {
+  return (await import("./convert")).zip(files);
+}

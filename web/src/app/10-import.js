@@ -9,6 +9,9 @@ async function pickBooks() { const fs = await API.pickFiles(API.ACCEPT); if (fs.
 // One file: show each step, then a review screen. Several: add them all with what's in the files.
 async function importFiles(files) {
   files = [...files]; while ($('#layer > .ov')) closeOv();
+  // FluidLibrary books someone shared: the book and everything that came with it
+  for (const f of files.filter(isFlbook)) { try { await importFlbook(f); } catch (e) { toast("Couldn't open " + f.name + ': ' + friendlyErr(e)); } }
+  files = files.filter(f => !isFlbook(f)); if (!files.length) return;
   if (files.length === 1) return importOne(files[0]);
   S.importing = {done: 0, total: files.length}; render(true);
   let added = 0, dup = 0; const fails = [];
