@@ -116,6 +116,7 @@ function setPath(path, v) { const ks = path.split('.'); const last = ks.pop(); c
 
 /* ---------- covers and spines ---------- */
 function cover(b, extra = '') {
+  if (b.coverImg) return `<div class="cv photo ${extra}" style="background:#e9e3d6 url('${b.coverImg}') center/cover" aria-label="${esc(b.t)}"></div>`;
   const [c1, c2, c3] = b.c;
   return `<div class="cv ${b.fmt === 'CBZ' ? 'comic' : ''} ${extra}" style="background:linear-gradient(160deg,${c1},${c2});color:${c3}"><span class="orn" style="background:${c3}"></span><span class="orn2" style="background:${c3}"></span><div class="ct">${esc(b.t)}</div><div class="ca">${esc(b.a.toUpperCase())}</div></div>`;
 }

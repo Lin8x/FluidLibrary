@@ -9,6 +9,8 @@ const hasText = b => !b.scan || !!S.ocr[b.id];
 const origAble = b => b.fmt === 'PDF' || !!b.scan;
 const isOrig = () => !!R.b && R.b.fmt !== 'CBZ' && R.view === 'orig';
 function origPages() {
+  // Scanned books made in the app (and books you added scanned pages to) keep their own list of pages.
+  if (R.b && R.b.pagesList) return R.b.pagesList;
   // A printed book: a page holds about 300 words, and every chapter starts on a fresh page.
   const out = []; let cur = [], n = 0;
   CH.forEach(p => {
@@ -20,7 +22,7 @@ function origPages() {
 function origHTML() {
   const pages = origPages(), n = pages.length, i = R.opage = Math.min(R.opage || 0, n - 1), scan = !hasText(R.b);
   return `${scan ? `<div class="obanner">${ico('eye', 18)}<span class="grow"><b>Scanned pages, no text yet</b><small>Listening, search, highlights, the dictionary and text settings need text. Page turns, zoom, the pen and bookmarks all work.</small></span><button class="btn sm pri" data-act="ocr">Recognize text</button></div>` : ''}
-    <div class="obody ${R.ofit === 'width' ? 'fitw' : ''} ${scan ? 'hasban' : ''}" style="--oz:${R.ozoom || 1}"><div class="opage ${R.b.scan ? 'scan' : ''} ${S.r.oinv ? 'inv' : ''}" role="img" aria-label="Page ${i + 1} of ${n}${scan ? ', a scanned image without text' : ''}"><div class="oin">${pages[i].map(t => Array.isArray(t) ? `<h2 class="ochap">${esc(t[1])}</h2>` : `<p>${esc(t)}</p>`).join('')}</div><span class="opn">${i + 23}</span></div></div>
+    <div class="obody ${R.ofit === 'width' ? 'fitw' : ''} ${scan ? 'hasban' : ''}" style="--oz:${R.ozoom || 1}"><div class="opage ${R.b.scan && !pages[i].img ? 'scan' : ''} ${pages[i].img ? 'oimgp' : ''} ${S.r.oinv ? 'inv' : ''}" role="img" aria-label="Page ${i + 1} of ${n}${scan ? ', a scanned image without text' : ''}">${pages[i].img ? `<img class="oimg" src="${pages[i].img}" alt="">` : `<div class="oin">${pages[i].map(t => Array.isArray(t) ? `<h2 class="ochap">${esc(t[1])}</h2>` : `<p>${esc(t)}</p>`).join('')}</div><span class="opn">${i + 23}</span>`}</div></div>
     ${showArrows() ? `<button class="edgebtn l" data-r="prev" aria-label="Previous page">${ico('chevl')}</button><button class="edgebtn r" data-r="next" aria-label="Next page">${ico('chevr')}</button>` : ''}${R.pen ? penHTML() : ''}`;
 }
 function origTurn(dir) {
