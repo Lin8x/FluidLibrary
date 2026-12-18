@@ -6,6 +6,7 @@ export { storage, kind, isTauri, isAndroid, invoke, getJSON, openExternal, downl
 export * as sync from "./sync";
 export * as updates from "./updates";
 export * as voices from "./voices";
+export * as translate from "./translate";
 export const VERSION: string = __APP_VERSION__;
 import qrcode from "qrcode-generator";
 /** A QR code as an SVG string (black on white). */

@@ -91,6 +91,7 @@ function resUrl(path) {
 // A BCP 47 language tag for the open book (hyphenation needs one); English when the book doesn't say.
 const LANG_NAMES = {english: 'en', french: 'fr', german: 'de', spanish: 'es', italian: 'it', portuguese: 'pt', dutch: 'nl', swedish: 'sv', danish: 'da', norwegian: 'nb', finnish: 'fi', polish: 'pl', russian: 'ru', czech: 'cs', turkish: 'tr', greek: 'el'};
 function bookLang() {
+  const tl = trLangNow(); if (tl) return tl === 'zh_hant' ? 'zh-Hant' : tl;
   const l = String((R.b && R.b.lang) || '').trim().toLowerCase();
   if (/^[a-z]{2,3}(-[a-z0-9]{2,8})*$/.test(l)) return l;
   return LANG_NAMES[l] || 'en';
@@ -135,14 +136,14 @@ async function loadChapter(i) {
       lastPg = b.page;
     });
     if (html.includes('class="fnotes"')) html += '</div>';
-    const r = prepChapter(`<html><body>${html || '<p>No text on these pages.</p>'}</body></html>`, '');
+    const raw = `<html><body>${html || '<p>No text on these pages.</p>'}</body></html>`, r = prepChapter(raw, '');
     markChapters(r.root, []);
-    finishChapter(r); return;
+    return trFinish(r, raw, '', root => markChapters(root, []));
   }
   const c = JSON.parse(R.file.chapter(R.ch));
-  const r = prepChapter(c.html, c.path);
-  markChapters(r.root, (R.info.toc || []).filter(x => x.chapter === R.ch && x.anchor && (x.depth || 0) === 0).map(x => x.anchor));
-  finishChapter(r);
+  const r = prepChapter(c.html, c.path), anchors = (R.info.toc || []).filter(x => x.chapter === R.ch && x.anchor && (x.depth || 0) === 0).map(x => x.anchor);
+  markChapters(r.root, anchors);
+  return trFinish(r, c.html, c.path, root => markChapters(root, anchors));
 }
 // Headings that open a chapter start on a fresh page (but not the one already at the top).
 const CHAPTER_RE = /^(chapter|part|book|prologue|epilogue|introduction|preface|foreword|afterword|contents|acknowledg|appendix|stave|act)\b|^([0-9]{1,3}|[ivxlc]{1,7})\.?$/i;

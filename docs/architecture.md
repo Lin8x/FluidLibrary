@@ -44,6 +44,6 @@
 
 ## Not in this version yet
 
-Reading Rewind, study tools, dictionaries and translation, sharing with friends, OPDS and Calibre
+Reading Rewind, study tools, dictionaries, sharing with friends, OPDS and Calibre
 import, watched folders, MOBI/AZW3/CBR, scheduled backups, reminders, app lock, OCR for scanned
 PDFs and audiobook pairing are in the approved mockup and come in later versions.

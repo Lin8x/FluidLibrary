@@ -352,6 +352,59 @@ async fn relay(State(s): State<S>, h: HeaderMap, Json(r): Json<RelayReq>) -> Api
     Ok(Json(json!({"status": status, "body": body})).into_response())
 }
 
+// ---------- translation language packs for browsers ----------
+// Mozilla's model bucket doesn't allow browsers to fetch from it, so the web app downloads the
+// translation models (Firefox Translations, ~25 MB a language pair) through its own server. Only the
+// model list and the model files of that one bucket can be fetched, and the bytes are streamed.
+
+const MODEL_BUCKET: &str = "https://storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data/";
+
+fn model_path_ok(p: &str) -> bool {
+    p == "db/models.json"
+        || (p.starts_with("models/")
+            && p.ends_with(".gz")
+            && !p.contains("..")
+            && p.len() < 300
+            && p.chars().all(|c| c.is_ascii_alphanumeric() || "-_./".contains(c)))
+}
+
+async fn translate_model(State(s): State<S>, Path(path): Path<String>) -> ApiResult {
+    if !model_path_ok(&path) {
+        return Err(bad(StatusCode::NOT_FOUND, "Not a translation model"));
+    }
+    rate_limit(&s, "translate-models", 1.0, 40.0)?;
+    let client = reqwest::Client::builder()
+        .https_only(true)
+        .connect_timeout(Duration::from_secs(20))
+        .user_agent(concat!("FluidLibrary-server/", env!("CARGO_PKG_VERSION")))
+        .build()
+        .unwrap();
+    let res =
+        client.get(format!("{MODEL_BUCKET}{path}")).send().await.map_err(|e| bad(StatusCode::BAD_GATEWAY, &format!("Upstream error: {}", e.without_url())))?;
+    if !res.status().is_success() {
+        return Err(bad(StatusCode::BAD_GATEWAY, &format!("Upstream error: {}", res.status())));
+    }
+    let len = res.content_length();
+    let stream = futures_util::stream::unfold(res, |mut r| async move {
+        match r.chunk().await {
+            Ok(Some(b)) => Some((Ok::<Bytes, std::io::Error>(b), r)),
+            Ok(None) => None,
+            Err(e) => Some((Err(std::io::Error::other(e.without_url().to_string())), r)),
+        }
+    });
+    let mut out = Response::new(Body::from_stream(stream));
+    let hd = out.headers_mut();
+    hd.insert(
+        axum::http::header::CONTENT_TYPE,
+        axum::http::HeaderValue::from_static(if path.ends_with(".json") { "application/json" } else { "application/octet-stream" }),
+    );
+    hd.insert(axum::http::header::CACHE_CONTROL, axum::http::HeaderValue::from_static("public, max-age=86400"));
+    if let Some(n) = len {
+        hd.insert(axum::http::header::CONTENT_LENGTH, n.into());
+    }
+    Ok(out)
+}
+
 // ---------- backups via rclone ----------
 
 fn rclone(s: &S) -> Result<tokio::process::Command, (StatusCode, String)> {
@@ -512,6 +565,7 @@ fn router(s: S) -> Router {
         .route("/v1/backup/{remote}/", get(backup_list))
         .route("/v1/backup/{remote}/{*path}", put(backup_put).delete(backup_delete))
         .route("/v1/server/update", get(update_status).post(update_now))
+        .route("/v1/translate/{*path}", get(translate_model))
         .layer(axum::middleware::from_fn_with_state(s.clone(), count))
         .with_state(s);
     let static_files = tower_http::services::ServeDir::new(&web).append_index_html_on_directories(true).precompressed_gzip();
@@ -614,6 +668,16 @@ mod tests {
         assert!(!relay_allowed("http://openlibrary.org/"));
         assert!(!relay_allowed("https://evil.com/?x=openlibrary.org"));
         assert!(!relay_allowed("https://openlibrary.org.evil.com/"));
+    }
+
+    #[test]
+    fn translate_model_paths() {
+        assert!(model_path_ok("db/models.json"));
+        assert!(model_path_ok("models/en-es/retrain_x-Y/exported/model.enes.intgemm.alphas.bin.gz"));
+        assert!(!model_path_ok("models/../db/secret.gz"));
+        assert!(!model_path_ok("models/en-es/model.bin"));
+        assert!(!model_path_ok("db/other.json"));
+        assert!(!model_path_ok("models/a b.gz"));
     }
 
     #[test]

@@ -9,7 +9,7 @@ const origAble = b => b.fmt === 'PDF' || !!b.scan;
 const isOrig = () => !!R.b && R.b.fmt !== 'CBZ' && R.view === 'orig';
 const viewSeg = () => origAble(R.b) ? `<h4>View</h4>${hasText(R.b) ? seg('rview', [['text', 'Reflowed text'], ['orig', 'Original pages']], R.view, true) + (R.b.fmt === 'PDF' ? `<p class="muted xs" style="margin:6px 0 0">This PDF opens in the view you last read it in. ${R.view !== (S.prefs.pdfView || 'orig') ? `<button class="linkbtn" data-act="pdfviewdef">Open every PDF this way</button>` : `New PDFs open this way too.`}</p>` : '') : '<p class="muted sm">Original pages only: this PDF is scanned images with no text layer.</p>'}` : '';
 const noText = (what) => `<div class="lockcard">${ico('lock', 20)}<span class="grow"><b>${what} needs text</b><small>This book is scanned page images with no text layer, so this isn't available for it.</small></span></div>`;
-function textHTML() { return R.html || ''; }
+function textHTML() { return trBar() + (R.html || ''); }
 // Each book reads with the defaults plus its own changes, unless "use defaults for every book" is on.
 function loadBookR(b) {
   const def = S.rDef || S.r;
@@ -68,7 +68,7 @@ function buildReader() {
   const marked = !!bmHere();
   el.innerHTML = `<div class="rtop"><button class="ib" data-r="close" aria-label="Close book">${ico('chevl')}</button><button class="ib" data-r="toc" aria-label="Contents">${ico('toc')}</button>
       <div class="t"><b>${esc(b.t)}</b><small id="rwhere">${esc(whereLabel())}</small></div>
-      <button class="ib" data-r="search" aria-label="Search in book">${ico('search')}</button><button class="ib" data-r="bm" aria-label="${marked ? 'Remove bookmark' : 'Bookmark this page'}" aria-pressed="${marked}" style="${marked ? 'color:var(--acc)' : ''}">${marked ? `<svg class="i" viewBox="0 0 24 24" style="fill:currentColor">${P.bm}</svg>` : ico('bm')}</button><button class="ib" data-r="more" aria-label="More">${ico('more')}</button></div>
+      ${trTopBtn()}<button class="ib" data-r="search" aria-label="Search in book">${ico('search')}</button><button class="ib" data-r="bm" aria-label="${marked ? 'Remove bookmark' : 'Bookmark this page'}" aria-pressed="${marked}" style="${marked ? 'color:var(--acc)' : ''}">${marked ? `<svg class="i" viewBox="0 0 24 24" style="fill:currentColor">${P.bm}</svg>` : ico('bm')}</button><button class="ib" data-r="more" aria-label="More">${ico('more')}</button></div>
     <div class="rbody" id="rbody">${bodyHTML()}</div>
     <div class="rbot">${R.tts ? playerHTML() : ''}<div class="scrub"><span id="rpg">${comic || isOrig() ? 'Page ' + ((comic ? R.cpage : R.opage) + 1) + ' of ' + R.npages : ''}</span><input type="range" id="rscrub" min="0" max="100" value="0" aria-label="Position in book"><span id="rleft"></span></div>
       <div class="qs">${[['display','Display','aa'],['mode','Read mode','layers'],['listen','Listen','head'],['notes','Notes','notes'],['pen','Pen','pen'],['full','Focus','expand']].map(([k, l, i]) => `<button class="qb ${(k === 'pen' && R.pen) || (R.panel && R.ptab === k) ? 'on' : ''} ${k === 'listen' && (!hasText(b) || isOrig()) ? 'dim' : ''}" data-q="${k}" aria-label="${l}">${ico(i, 20)}${l}</button>`).join('')}</div></div>
@@ -78,7 +78,7 @@ function buildReader() {
   if (comic) { setupComic(); posUI(bookFrac()); }
   if (isOrig()) { R.drawing = drawOrig(); posUI(bookFrac()); }
   requestAnimationFrame(() => drawInk());
-  bindReader();
+  bindReader(); trStrip();
 }
 function bodyHTML() {
   const b = R.b, r = S.r;
@@ -219,7 +219,7 @@ function applyHl() {
   const fl = $('#flow', R.el); if (!fl) return;
   $$('.w.hl', fl).forEach(w => { w.className = 'w'; delete w.dataset.h; });
   S.hl.filter(h => h.book === R.b.id && (h.ch || 0) === R.ch).forEach(h => {
-    for (let i = h.a; i <= h.b; i++) { const w = $(`.w[data-i="${i}"]`, fl); if (w) { w.classList.add('hl', 'hl-' + h.color); if (h.style === 'ul') w.classList.add('ul'); w.dataset.h = h.id; if (i === h.b) { w.classList.add('hle'); if (h.note) w.classList.add('hasnote'); } } }
+    for (let i = h.a; i <= h.b; i++) for (const w of $$(`.w[data-i="${i}"]`, fl)) { { w.classList.add('hl', 'hl-' + h.color); if (h.style === 'ul') w.classList.add('ul'); w.dataset.h = h.id; if (i === h.b) { w.classList.add('hle'); if (h.note) w.classList.add('hasnote'); } } }
   });
 }
 function selRange() {
@@ -406,11 +406,11 @@ const opt = (name, v, l, cur, icon) => `<button data-opt="${name}" data-v="${v}"
 function panelBody() {
   const r = S.r, comic = R.b.fmt === 'CBZ';
   const gbar = `<button class="gbar" data-act="rglobal">${ico('gear', 16)}<span>Settings for all books</span>${ico('chevr', 16)}</button>`;
-  if (R.ptab === 'display' && isOrig()) return gbar + viewSeg() + `<h4>Fit</h4>${seg('ofit', [['page','Whole page'],['width','Fit width']], R.ofit, true)}
+  if (R.ptab === 'display' && isOrig()) return gbar + viewSeg() + trPanel() + `<h4>Fit</h4>${seg('ofit', [['page','Whole page'],['width','Fit width']], R.ofit, true)}
     <h4>Zoom</h4>${seg('ozoom', [[1,'100%'],[1.25,'125%'],[1.5,'150%'],[2,'200%']], R.ozoom, true)}
     ${sw('r.oinv', !!S.r.oinv, 'Night pages', 'Inverts the page colors for reading in the dark')}
     ${hasText(R.b) ? '<p class="muted xs">Fonts, text size and spacing apply in Reflowed text.</p>' : noText('Changing fonts and text size')}`;
-  if (R.ptab === 'display') return gbar + viewSeg() + `<h4>Page color</h4><div class="themesw">${RTHEMES.map(([k, bg, fg, n]) => `<button style="background:${bg};color:${fg}" data-rt="${k}" class="${(S.prefs.eink ? 'eink' : r.theme) === k ? 'on' : ''}" aria-label="${n}" title="${n}">Aa</button>`).join('')}</div>${r.theme === 'custom' && !S.prefs.eink ? `<div class="row" style="border:0;padding:8px 0 0"><span class="grow sm">Page and text</span><div class="colors"><input type="color" value="${S.prefs.col.page}" data-col="page" aria-label="Page color"><input type="color" value="${S.prefs.col.pageInk}" data-col="pageInk" aria-label="Text color"></div></div>` : ''}
+  if (R.ptab === 'display') return gbar + viewSeg() + trPanel() + `<h4>Page color</h4><div class="themesw">${RTHEMES.map(([k, bg, fg, n]) => `<button style="background:${bg};color:${fg}" data-rt="${k}" class="${(S.prefs.eink ? 'eink' : r.theme) === k ? 'on' : ''}" aria-label="${n}" title="${n}">Aa</button>`).join('')}</div>${r.theme === 'custom' && !S.prefs.eink ? `<div class="row" style="border:0;padding:8px 0 0"><span class="grow sm">Page and text</span><div class="colors"><input type="color" value="${S.prefs.col.page}" data-col="page" aria-label="Page color"><input type="color" value="${S.prefs.col.pageInk}" data-col="pageInk" aria-label="Text color"></div></div>` : ''}
     <h4>Font</h4><select data-rs="font" aria-label="Font">${FONTS.map(([v, l]) => `<option value="${v}" ${r.font === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
     <div style="display:flex;gap:6px;margin-top:8px"><button class="btn sm" data-fs="-1" aria-label="Smaller text">A−</button><button class="btn sm" data-fs="1" aria-label="Bigger text">A+</button><label class="btn sm ghost"><input type="checkbox" data-rb="bold" ${r.bold ? 'checked' : ''}>Bolder</label></div>
     <h4>Spacing</h4>${slider('fs', 'Text size', 13, 32, 1, 'px')}${slider('lh', 'Line height', 1.2, 2.2, .1)}${slider('mx', 'Margins', 1, 18, 1, '%')}${slider('ps', 'Paragraphs', 0, 2, .1, 'em')}${slider('ti', 'Indent', 0, 3, .2, 'em')}${slider('ls', 'Letter spacing', 0, .12, .01, 'em')}
@@ -505,6 +505,7 @@ const SIDE_KINDS = {book: 'Another book', notes: 'Your notes', same: 'Same book,
 function sideInfo(s) {
   if (s.kind === 'book') { const b = byId(s.id) || R.b; return {t: b.t, sub: b.a + (s.title ? ' · ' + s.title : ''), b}; }
   if (s.kind === 'notes') return {t: 'Notes and highlights', sub: R.b.t, b: R.b};
+  if (s.kind === 'orig') { const t = trFor(R.b); return {t: R.b.t, sub: 'Original · ' + langName(t.from), b: R.b}; }
   return {t: R.b.t, sub: s.title || 'Another part', b: R.b};
 }
 function sidePaneBody(s) {
@@ -526,6 +527,7 @@ async function loadSide(kind, id, ch) {
 }
 async function sideMove(d) {
   const s = R.side; if (!s || s.kind === 'notes') return;
+  if (s.kind === 'orig') return goChapter(R.ch + d);
   const nc = s.ch + d; if (nc < 0 || nc >= s.n) return toast(d > 0 ? 'That was the last part' : 'This is the first part');
   try { Object.assign(s, await loadSide(s.kind, s.id, nc)); buildReader(); } catch (e) { toast(String(e.message || e)); }
 }

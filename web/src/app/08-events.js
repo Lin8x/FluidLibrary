@@ -95,6 +95,7 @@ function keysSheet() { sheet('Keyboard shortcuts', keysTable(), {center: true});
 
 /* ---------- segmented controls ---------- */
 function segChange(name, v, btn) {
+  if (name.startsWith('tr')) return trSeg(name, v, btn);
   const ov = btn.closest('.ov');
   const mark = () => $$('button', btn.parentElement).forEach(b => { b.classList.toggle('on', b === btn); b.setAttribute('aria-pressed', b === btn); });
   const rr = () => { if (R.el) { buildReader(); } };
@@ -248,6 +249,7 @@ function readerClick(t, d, e) {
   if (d.sa) {
     const ctx = $('.selbar', R.el)._ctx;
     if (d.sa === 'note') noteSheet(addHl(ctx, 'y'));
+    if (d.sa === 'translate') trSelection(ctx);
     if (d.sa === 'copy') { navigator.clipboard && navigator.clipboard.writeText(ctx.text).catch(() => {}); closeSelbar(); toast('Copied'); }
     if (d.sa === 'quote') { closeSelbar(); quoteSheet(ctx.text || hlText(ctx)); }
     if (d.sa === 'find') { closeSelbar(); searchSheet(); setTimeout(() => { const i = $('#bsq'); if (i) { i.value = (ctx.text || '').split(/\s+/).slice(0, 4).join(' '); i.dispatchEvent(new Event('input')); } }, 50); }

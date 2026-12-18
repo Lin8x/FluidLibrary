@@ -225,6 +225,54 @@ async fn http_request(req: HttpReq) -> Result<HttpRes, String> {
     Ok(HttpRes { status: res.status().as_u16(), body: res.text().await.map_err(|e| e.to_string())? })
 }
 
+#[derive(Serialize)]
+struct RangeRes {
+    status: u16,
+    /// The whole file's size (0 if the server didn't say)
+    total: u64,
+    /// base64
+    data: String,
+}
+
+/// Download a piece of a file (a translation language pack, which can be 30 MB): bytes `start` to
+/// `start + len`. The web view can't fetch these itself (the host doesn't allow browsers), and
+/// pieces keep each IPC message small and let the progress bar move.
+#[tauri::command]
+async fn http_get_range(url: String, start: u64, len: u64) -> Result<RangeRes, String> {
+    use base64::Engine;
+    if !url.starts_with("https://") {
+        return Err("Only https:// is allowed".into());
+    }
+    let len = len.clamp(1, 8 * 1024 * 1024);
+    let res = client()
+        .get(&url)
+        .header("range", format!("bytes={}-{}", start, start + len - 1))
+        .send()
+        .await
+        .map_err(|e| format!("Network error: {}", e.without_url()))?;
+    let status = res.status().as_u16();
+    let enc = |b: &[u8]| base64::engine::general_purpose::STANDARD.encode(b);
+    if status == 416 {
+        // Asked past the end: nothing more to send.
+        return Ok(RangeRes { status: 200, total: start, data: String::new() });
+    }
+    if status == 206 {
+        // "bytes 0-4194303/31561787": the whole size is after the slash.
+        let total =
+            res.headers().get("content-range").and_then(|v| v.to_str().ok()).and_then(|v| v.rsplit('/').next()).and_then(|v| v.parse().ok()).unwrap_or(0);
+        let body = res.bytes().await.map_err(|e| e.to_string())?;
+        return Ok(RangeRes { status, total, data: enc(&body) });
+    }
+    if status >= 400 {
+        return Ok(RangeRes { status, total: 0, data: String::new() });
+    }
+    // A server that ignores ranges sends the whole file: hand back only the piece asked for.
+    let body = res.bytes().await.map_err(|e| e.to_string())?;
+    let from = (start as usize).min(body.len());
+    let to = from.saturating_add(len as usize).min(body.len());
+    Ok(RangeRes { status, total: body.len() as u64, data: enc(&body[from..to]) })
+}
+
 #[derive(serde::Deserialize)]
 struct OutFile {
     name: String,
@@ -296,6 +344,7 @@ pub fn run() {
         file_read_b64,
         delete_file,
         http_request,
+        http_get_range,
         export_files,
         update::install_info,
         update::update_check,

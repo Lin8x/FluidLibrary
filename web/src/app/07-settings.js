@@ -3,7 +3,7 @@ const SECT = [
   ['App'],
   ['general','General','gear'],['appearance','Appearance','palette'],['animations','Animations','spark'],['notifications','Goals','target'],
   ['Reading'],
-  ['reading','Reading defaults','book'],['listening','Listening','head'],
+  ['reading','Reading defaults','book'],['listening','Listening','head'],['translate','Translation','translate'],
   ['Library'],
   ['library','Library & import','lib'],
   ['Devices and data'],

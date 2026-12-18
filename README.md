@@ -33,6 +33,7 @@ A free ebook library and reader with no ads, no account and no tracking.<br>It r
 | 📖 **Reading** | Turn pages like a book (one or two pages, with a page curl) or scroll. Fonts including a dyslexia-friendly one, text size, spacing, margins and page colors, for all books or just this one. Tap, swipe, keys or arrows to turn. Comics and manga read right to left, left to right or as a vertical scroll. PDFs show their original pages, or reflowed text when they have it. |
 | ✍️ **Notes** | Highlights in four colors, notes, bookmarks in your own designs, and drawings with a finger, mouse or stylus that stay pinned to the words. Export everything to Markdown. |
 | 🎧 **Listening** | Read aloud with your device's voices. The page follows along word by word, with a sleep timer. |
+| 🌐 **Translation** | Read a book in another language: set what it's in and what to translate it into, per book, or translate every book into one language. Runs on your device with Mozilla's open translation models, works offline once a language pack is downloaded, and keeps your place, highlights and notes. You can also use your own LibreTranslate server or DeepL. |
 | 🎯 **Goals** | Daily and yearly goals, streaks, and charts of when and what you read. |
 | 🔄 **Sync** | Optional, through your own FluidLibrary server: your place, highlights, notes and shelves follow you, end-to-end encrypted. |
 
@@ -48,6 +49,7 @@ A free ebook library and reader with no ads, no account and no tracking.<br>It r
 * **Your books stay on your device.** The library file is encrypted with a key that never leaves it.
 * **Book files can't do anything sneaky.** Scripts, forms and remote content inside books are stripped before a page is shown.
 * **Sync is end to end.** Your server only stores scrambled data; the key lives on your devices.
+* **Translation stays on your device.** Language packs download once from Mozilla. Book text is only sent anywhere if you choose your own translation server or DeepL.
 * **Lookups are on request.** Searching Open Library or Google Books only sends the title, author or ISBN in the search box.
 
 <br>
