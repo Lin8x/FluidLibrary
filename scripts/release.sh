@@ -30,14 +30,16 @@ if [ $dry = 0 ]; then git push --quiet origin main 2>/dev/null || true; fi
 repo="$(git remote get-url origin | sed -E 's#^(git@|ssh://git@|https://)github\.com[:/]##; s#\.git$##')"
 sha="$(git rev-parse HEAD)"
 
-ci_status() {  # prints: success | failure | pending | none
-  local json
-  if have gh && gh auth status >/dev/null 2>&1; then
+ci_status() {  # prints: success | failure | pending | none | unknown (GitHub couldn't be asked)
+  local json=""
+  if have gh; then
     json="$(gh api "repos/$repo/actions/runs?head_sha=$sha&per_page=50" 2>/dev/null)" || json=""
   fi
-  [ -n "${json:-}" ] || json="$(curl -fsSL -H 'Accept: application/vnd.github+json' "https://api.github.com/repos/$repo/actions/runs?head_sha=$sha&per_page=50" 2>/dev/null)" || { echo none; return; }
+  [ -n "$json" ] || json="$(curl -fsSL -H 'Accept: application/vnd.github+json' "https://api.github.com/repos/$repo/actions/runs?head_sha=$sha&per_page=50" 2>/dev/null)" || { echo unknown; return; }
   node -e '
-    const runs = (JSON.parse(require("fs").readFileSync(0, "utf8")).workflow_runs || []).filter(r => r.name === "CI");
+    let data; try { data = JSON.parse(require("fs").readFileSync(0, "utf8")); } catch { console.log("unknown"); process.exit(); }
+    if (!Array.isArray(data.workflow_runs)) { console.log("unknown"); process.exit(); }
+    const runs = data.workflow_runs.filter(r => r.name === "CI");
     if (!runs.length) { console.log("none"); process.exit(); }
     const r = runs.sort((a, b) => b.run_attempt - a.run_attempt || b.id - a.id)[0];
     console.log(r.status !== "completed" ? "pending" : r.conclusion === "success" ? "success" : "failure");
@@ -50,7 +52,9 @@ if [ $wait_ci = 1 ]; then
     case "$s" in
       success) say "CI is green"; break ;;
       failure) die "CI failed on ${sha:0:7}: https://github.com/$repo/actions?query=branch%3Amain. Fix it, then run this again." ;;
-      none) [ "$i" -gt 6 ] && { warn "No CI run found for ${sha:0:7}; continuing."; break; } ;;
+      # A run can take minutes to show up, and a failed lookup says nothing, so keep waiting.
+      # Never release without a green run: after 20 minutes with none, stop.
+      none|unknown) [ "$i" -gt 40 ] && die "Couldn't find a CI run for ${sha:0:7} after 20 minutes (last answer: $s). Check https://github.com/$repo/actions, then run this again, or pass --no-wait to release without waiting." ;;
     esac
     [ "$i" = 120 ] && die "CI is still running after an hour. Run this again later."
     printf '.'; sleep 30
