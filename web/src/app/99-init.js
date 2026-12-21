@@ -133,6 +133,7 @@ setInterval(() => updCheck(false), 3600e3);
 
 /* ---------- start ---------- */
 app().innerHTML = shellHTML();
+watchShape();
 loadData();
 applyLibOpen(); applyLook(); syncState(); route();
 addEventListener('hashchange', route);

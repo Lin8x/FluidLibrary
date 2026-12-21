@@ -271,7 +271,7 @@ function penHTML() {
     ${['#c0392b','#1d4ed8','#15803d','#111111','#f59e0b'].map(c => `<button class="cdot ${penCfg.color === c ? 'on' : ''}" style="background:${c}" data-pc="${c}" aria-label="Color ${c}"></button>`).join('')}
     <input type="range" min="1" max="12" value="${penCfg.size}" data-psize data-def="3" aria-label="Size" style="width:70px">
     <button class="ib" data-pu aria-label="Undo" title="Undo">${ico('undo', 18)}</button><button class="btn sm ghost" data-pclear title="Remove the drawings on this page">Clear page</button>
-    ${seg('pdraw', [['any', S.plat === 'phone' || S.plat === 'tablet' ? 'Finger draws' : 'Mouse draws'], ['stylus', 'Stylus only']], penCfg.stylusOnly ? 'stylus' : 'any')}
+    ${seg('pdraw', [['any', coarse() ? 'Finger draws' : 'Mouse draws'], ['stylus', 'Stylus only']], penCfg.stylusOnly ? 'stylus' : 'any')}
     <button class="btn sm pri" data-q="pen">Done</button></div>`;
 }
 // Drawings are saved with the book. In books each stroke is pinned to the word under it, so it stays on
@@ -459,7 +459,7 @@ function tapNavHTML() {
     ${r.tap !== 'off' ? `<div class="row" style="padding:8px 0;border:0"><span class="grow sm">Tap area</span>${seg('tz', [['s','Small'],['m','Medium'],['l','Large']], r.tz)}</div>` : ''}
     ${sw('r.swipe', r.swipe, 'Swipe to turn', R.b.fmt === 'CBZ' && R.cdir === 'rtl' ? 'Swipe right for the next page (manga)' : 'Swipe left for the next page')}
     <div class="row" style="padding:8px 0;border:0"><span class="grow sm">Arrow buttons</span>${seg('arrows', [['always','Always'],['pen','With pen'],['never','Never']], r.arrows)}</div>
-    <p class="muted xs">${R.b.fmt === 'CBZ' ? 'Double-tap the page to zoom in. ' : ''}Tap the middle to show or hide the controls. Keyboard arrows always work${S.plat === 'phone' || S.plat === 'tablet' ? ', and volume keys can turn pages too' : ''}.</p>`;
+    <p class="muted xs">${R.b.fmt === 'CBZ' ? 'Double-tap the page to zoom in. ' : ''}Tap the middle to show or hide the controls. Keyboard arrows always work${coarse() ? ', and volume keys can turn pages too' : ''}.</p>`;
 }
 const TZ = {s: .18, m: .3, l: .42};
 function flashZones() {
@@ -560,7 +560,7 @@ function sideHTML() {
   const right = pane('r', info.t, info.sub, info.b, sidePaneBody(s), `${s.kind !== 'notes' ? `<button class="ib sm" data-act="sideprev" aria-label="Previous part">${ico('chevl', 16)}</button><button class="ib sm" data-act="sidenext" aria-label="Next part">${ico('chevr', 16)}</button>` : ''}<button class="btn sm" data-act="pick2">${ico('swap', 15)}Change</button><button class="ib sm" data-act="sideoff" aria-label="Close side by side">${ico('x', 17)}</button>`);
   return `<div class="side2 ${phone ? 'stack' : ''}" style="--split:${split}%">${s.swap ? right : left}<div class="sbdiv" role="separator" aria-label="Drag to resize the panes" tabindex="0"><span class="grip"></span><button class="sbtool ${s.link ? 'on' : ''}" data-act="sblink" title="${s.link ? 'Scrolling together' : 'Scrolling separately'}" aria-label="Link scrolling" aria-pressed="${!!s.link}">${ico(s.link ? 'link' : 'unlink', 15)}</button><button class="sbtool" data-act="sbswap" title="Swap sides" aria-label="Swap sides">${ico('swap', 15)}</button></div>${s.swap ? left : right}</div>`;
 }
-function phoneR() { return S.plat === 'phone' || app().clientWidth < 700; }
+function phoneR() { return phone(); }
 function setupSide() {
   const box = $('.side2', R.el); if (!box) return;
   const bodies = $$('.sbbody', box); let lock = false;

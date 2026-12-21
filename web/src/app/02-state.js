@@ -98,7 +98,54 @@ function rSummary(o) { const parts = []; if (o.layout) parts.push(RLABEL.layout[
 const design = id => S.designs.find(d => d.id === id) || S.designs[0];
 const animOn = k => !S.prefs.perf && !S.prefs.eink && !(S.prefs.followMotion && sysReduced) && (k ? S.prefs.anim[k] : true);
 const turnSpeed = () => ({fast:.2, normal:.34, slow:.55}[S.prefs.anim.speed] || .34);
-const phone = () => app().clientWidth <= 760;
+/* ---------- layout: from the space the window has, never from the device ----------
+   The one place the layout sizes are named (CSS px, about the same as Android dp). #app gets
+   data-w (narrow | medium | wide | vwide), data-h (tall | short | vshort) and data-nav (tabs | rail |
+   side), and every screen's CSS and code switch on those, live, as the window changes. */
+const LAYOUT = {
+  narrow: 600,     // under this it's a phone layout: one pane, bottom navigation, bottom sheets
+  tall: 1.45,      // ...or narrower than `medium` and at least this much taller than wide (about 9:16)
+  medium: 840,     // side rail, list and detail side by side where they fit
+  wide: 1280,      // full sidebar, two or three panes
+  vwide: 1800,     // more columns, content kept to a readable width
+  short: 560,      // wider than tall and under this height: navigation to the side, slim headers
+  vshort: 420,     // under this: secondary panels and decorations hide first
+};
+function shapeOf(w, h) {
+  const width = w < LAYOUT.narrow || (w < LAYOUT.medium && h >= w * LAYOUT.tall) ? 'narrow' : w < LAYOUT.wide ? 'medium' : w < LAYOUT.vwide ? 'wide' : 'vwide';
+  const height = h < LAYOUT.vshort ? 'vshort' : h < LAYOUT.short && w > h ? 'short' : 'tall';
+  const nav = width === 'narrow' ? 'tabs' : width === 'medium' || height !== 'tall' ? 'rail' : 'side';
+  return {width, height, nav};
+}
+let SHAPE = {width: '', height: '', nav: ''};
+function applyShape(first) {
+  const el = app(); if (!el) return;
+  const s = shapeOf(el.clientWidth || innerWidth, el.clientHeight || innerHeight);
+  if (s.width === SHAPE.width && s.height === SHAPE.height && s.nav === SHAPE.nav) return;
+  const widthChanged = s.width !== SHAPE.width && !first; SHAPE = s;
+  const set = () => { el.dataset.w = s.width; el.dataset.h = s.height; el.dataset.nav = s.nav; if (s.nav !== 'rail') delete el.dataset.railopen; if (widthChanged) keepWhileRedrawing(() => render(true)); };
+  set();
+  // a gentle settle into the new layout (none with Reduce motion or performance mode)
+  if (!first && animOn()) { el.classList.remove('reshape'); void el.offsetWidth; el.classList.add('reshape'); }
+}
+// Redraw for a new layout without losing what's open: the scroll position, and anything being typed.
+function keepWhileRedrawing(fn) {
+  const m = $('#main'), st = m ? m.scrollTop : 0, a = document.activeElement;
+  const key = a && a.matches && a.matches('input,textarea') ? (a.id ? '#' + a.id : [...a.attributes].filter(x => x.name.startsWith('data-')).map(x => `[${x.name}="${CSS.escape(x.value)}"]`).join('')) : '';
+  const val = key ? a.value : null, sel = key ? [a.selectionStart, a.selectionEnd] : null;
+  fn();
+  const m2 = $('#main'); if (m2) m2.scrollTop = st;
+  if (key) { const b = document.querySelector(key); if (b) { b.value = val; b.focus({preventScroll: true}); try { b.setSelectionRange(...sel); } catch {} } }
+}
+function watchShape() {
+  const el = app(); if (!el || el._shapeWatch) return; el._shapeWatch = true;
+  new ResizeObserver(() => applyShape()).observe(el); applyShape(true);
+  // the on-screen keyboard: keep sheets and fields above it
+  if (window.visualViewport) { const kb = () => { const k = Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop); el.style.setProperty('--kb', k + 'px'); }; visualViewport.addEventListener('resize', kb); visualViewport.addEventListener('scroll', kb); kb(); }
+}
+// a finger rather than a mouse (only for wording like "tap" or "click"; never for the layout)
+const coarse = () => matchMedia('(pointer: coarse)').matches;
+const phone = () => (SHAPE.width || shapeOf(app().clientWidth, app().clientHeight).width) === 'narrow';
 
 /* ---------- toasts, overlays, menus ---------- */
 // Pop-up messages: small, at most two on screen, and a repeat of the same message counts up (×2, ×3)
@@ -181,7 +228,8 @@ function spine(b) {
 const NAV = [['home','Home','home'],['library','Library','lib'],['bookmarks','Bookmarks','bm'],['stats','Goals & stats','stats'],['prefs','Settings','gear']];
 function shellHTML() {
   return `<div class="shell"><aside class="side" aria-label="Main">
-      <div class="brand">${logo()}FluidLibrary</div>
+      <button class="ib railbtn" data-act="railmenu" aria-label="Menu" title="Menu">${ico('list', 22)}</button>
+      <div class="brand">${logo()}<span>FluidLibrary</span></div>
       <nav class="nav" id="nav"></nav>
       <div class="sidefoot" id="syncfoot"></div>
     </aside>
@@ -198,7 +246,7 @@ function syncFoot() {
 function ago(ms) { const s = (Date.now() - ms) / 1000; return s < 60 ? 'just now' : s < 3600 ? Math.round(s / 60) + ' min ago' : s < 86400 ? Math.round(s / 3600) + ' h ago' : Math.round(s / 86400) + ' days ago'; }
 function navHTML() {
   const reading = allBooks().filter(b => b.status === 'reading').length, wish = allBooks().filter(b => b.status === 'wish').length;
-  const lnk = ([v, l, i], n) => `<a href="#${v}" class="${S.view === v || (v === 'library' && ['book','series','authors'].includes(S.view)) ? 'on' : ''}" ${S.view === v ? 'aria-current="page"' : ''}>${ico(i)}${l}${n != null ? `<span class="n">${n}</span>` : ''}</a>`;
+  const lnk = ([v, l, i], n) => `<a href="#${v}" title="${l}" class="${S.view === v || (v === 'library' && ['book','series','authors'].includes(S.view)) ? 'on' : ''}" ${S.view === v ? 'aria-current="page"' : ''}>${ico(i)}${l}${n != null ? `<span class="n">${n}</span>` : ''}</a>`;
   const sv = k => S.view === 'library' && S.lib.sv === k ? 'on' : '';
   return lnk(NAV[0]) + lnk(NAV[1], allBooks().length) + `<a href="#series" class="${S.view === 'series' ? 'on' : ''}" style="padding-left:42px;font-size:14px">Series</a><a href="#authors" class="${S.view === 'authors' ? 'on' : ''}" style="padding-left:42px;font-size:14px">Authors</a>` +
     lnk(NAV[2], S.bms.length) + lnk(NAV[3]) + `<h4>Shelves</h4>` +

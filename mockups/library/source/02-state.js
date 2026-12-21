@@ -56,7 +56,52 @@ function rSummary(o) { const parts = []; if (o.layout) parts.push(RLABEL.layout[
 const design = id => S.designs.find(d => d.id === id) || S.designs[0];
 const animOn = k => !S.prefs.perf && !S.prefs.eink && !(S.prefs.followMotion && sysReduced) && (k ? S.prefs.anim[k] : true);
 const turnSpeed = () => ({fast:.2, normal:.34, slow:.55}[S.prefs.anim.speed] || .34);
-const phone = () => app().clientWidth <= 760;
+/* ---------- layout: from the space the window has, never from the device ----------
+   The one place the layout sizes are named (CSS px, about the same as Android dp). #app gets
+   data-w (narrow | medium | wide | vwide), data-h (tall | short | vshort) and data-nav (tabs | rail |
+   side), and every screen's CSS and code switch on those, live, as the window changes. */
+const LAYOUT = {
+  narrow: 600,     // under this it's a phone layout: one pane, bottom navigation, bottom sheets
+  tall: 1.45,      // ...or narrower than `medium` and at least this much taller than wide (about 9:16)
+  medium: 840,     // side rail, list and detail side by side where they fit
+  wide: 1280,      // full sidebar, two or three panes
+  vwide: 1800,     // more columns, content kept to a readable width
+  short: 560,      // wider than tall and under this height: navigation to the side, slim headers
+  vshort: 420,     // under this: secondary panels and decorations hide first
+};
+function shapeOf(w, h) {
+  const width = w < LAYOUT.narrow || (w < LAYOUT.medium && h >= w * LAYOUT.tall) ? 'narrow' : w < LAYOUT.wide ? 'medium' : w < LAYOUT.vwide ? 'wide' : 'vwide';
+  const height = h < LAYOUT.vshort ? 'vshort' : h < LAYOUT.short && w > h ? 'short' : 'tall';
+  const nav = width === 'narrow' ? 'tabs' : width === 'medium' || height !== 'tall' ? 'rail' : 'side';
+  return {width, height, nav};
+}
+let SHAPE = {width: '', height: '', nav: ''};
+function applyShape(first) {
+  const el = app(); if (!el) return;
+  const s = shapeOf(el.clientWidth || innerWidth, el.clientHeight || innerHeight);
+  if (s.width === SHAPE.width && s.height === SHAPE.height && s.nav === SHAPE.nav) return;
+  const widthChanged = s.width !== SHAPE.width && !first; SHAPE = s;
+  const set = () => { el.dataset.w = s.width; el.dataset.h = s.height; el.dataset.nav = s.nav; if (s.nav !== 'rail') delete el.dataset.railopen; if (widthChanged) keepWhileRedrawing(() => render(true)); };
+  set();
+  // a gentle settle into the new layout (none with Reduce motion or performance mode)
+  if (!first && animOn()) { el.classList.remove('reshape'); void el.offsetWidth; el.classList.add('reshape'); }
+}
+// Redraw for a new layout without losing what's open: the scroll position, and anything being typed.
+function keepWhileRedrawing(fn) {
+  const m = $('#main'), st = m ? m.scrollTop : 0, a = document.activeElement;
+  const key = a && a.matches && a.matches('input,textarea') ? (a.id ? '#' + a.id : [...a.attributes].filter(x => x.name.startsWith('data-')).map(x => `[${x.name}="${CSS.escape(x.value)}"]`).join('')) : '';
+  const val = key ? a.value : null, sel = key ? [a.selectionStart, a.selectionEnd] : null;
+  fn();
+  const m2 = $('#main'); if (m2) m2.scrollTop = st;
+  if (key) { const b = document.querySelector(key); if (b) { b.value = val; b.focus({preventScroll: true}); try { b.setSelectionRange(...sel); } catch {} } }
+}
+function watchShape() {
+  const el = app(); if (!el || el._shapeWatch) return; el._shapeWatch = true;
+  new ResizeObserver(() => applyShape()).observe(el); applyShape(true);
+  // the on-screen keyboard: keep sheets and fields above it
+  if (window.visualViewport) { const kb = () => { const k = Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop); el.style.setProperty('--kb', k + 'px'); }; visualViewport.addEventListener('resize', kb); visualViewport.addEventListener('scroll', kb); kb(); }
+}
+const phone = () => (SHAPE.width || shapeOf(app().clientWidth, app().clientHeight).width) === 'narrow';
 
 /* ---------- toasts, overlays, menus ---------- */
 // Pop-up messages: small, at most two on screen, and a repeat of the same message counts up (×2, ×3)
@@ -138,7 +183,8 @@ function spine(b) {
 const NAV = [['home','Home','home'],['library','Library','lib'],['bookmarks','Bookmarks','bm'],['stats','Goals & stats','stats'],['study','Study','study'],['prefs','Settings','gear']];
 function shellHTML() {
   return `<div class="shell"><aside class="side" aria-label="Main">
-      <div class="brand">${logo()}FluidLibrary</div>
+      <button class="ib railbtn" data-act="railmenu" aria-label="Menu" title="Menu">${ico('list', 22)}</button>
+      <div class="brand">${logo()}<span>FluidLibrary</span></div>
       <nav class="nav" id="nav"></nav>
       <div class="sidefoot" id="syncfoot"></div>
     </aside>
@@ -153,7 +199,7 @@ function syncFoot() {
 }
 function navHTML() {
   const reading = allBooks().filter(b => b.prog > 0 && b.prog < 1).length;
-  const lnk = ([v, l, i], n) => `<a href="#${v}" class="${S.view === v || (v === 'library' && ['book','series','authors'].includes(S.view)) ? 'on' : ''}" ${S.view === v ? 'aria-current="page"' : ''}>${ico(i)}${l}${n != null ? `<span class="n">${n}</span>` : ''}</a>`;
+  const lnk = ([v, l, i], n) => `<a href="#${v}" title="${l}" class="${S.view === v || (v === 'library' && ['book','series','authors'].includes(S.view)) ? 'on' : ''}" ${S.view === v ? 'aria-current="page"' : ''}>${ico(i)}${l}${n != null ? `<span class="n">${n}</span>` : ''}</a>`;
   return lnk(NAV[0]) + lnk(NAV[1], allBooks().length) + `<a href="#series" class="${S.view === 'series' ? 'on' : ''}" style="padding-left:42px;font-size:14px">Series</a><a href="#authors" class="${S.view === 'authors' ? 'on' : ''}" style="padding-left:42px;font-size:14px">Authors</a>` +
     lnk(NAV[2], S.bms.length) + lnk(NAV[3]) + lnk(NAV[4]) + `<h4>Shelves</h4>` +
     [['reading','Currently reading',reading],['cozy','Cozy reads'],['short','Under 3 hours'],['wish','Wishlist',wishlist.length],['shared','Shared with me',1]].map(([k, l, n]) => `<a data-sv="${k}">${ico(k === 'wish' ? 'star' : k === 'shared' ? 'users' : 'bm', 18)}${l}${n != null ? `<span class="n">${n}</span>` : ''}</a>`).join('') + lnk(NAV[5]);
@@ -187,9 +233,18 @@ function route() {
 function go(h) { if (location.hash === '#' + h) route(); else location.hash = h; }
 
 /* ---------- mockup strip ---------- */
+// Window shapes to check the layout with (width x height in CSS px); "Drag" is a window you resize yourself.
+const SHAPES = [['fit', 'Fit'], ['390x844', 'Narrow tall'], ['760x1000', 'Medium'], ['1280x800', 'Wide'], ['2200x1000', 'Very wide'], ['900x460', 'Short wide'], ['1000x360', 'Very short'], ['drag', 'Drag']];
+function applyShapeFrame() {
+  const a = app(), st = $('#stage'), v = S.shape || 'fit'; document.body.dataset.shape = v;
+  a.style.width = a.style.height = a.style.transform = ''; a.style.transformOrigin = '';
+  if (/^\d+x\d+$/.test(v)) { const [w, h] = v.split('x').map(Number); a.style.width = w + 'px'; a.style.height = h + 'px'; const k = Math.min(1, (st.clientWidth - 32) / w, (st.clientHeight - 32) / h); if (k < 1) { a.style.transform = `scale(${k})`; } }
+  if (v === 'drag') { a.style.width = Math.min(900, st.clientWidth - 40) + 'px'; a.style.height = Math.min(700, st.clientHeight - 40) + 'px'; }
+}
 function mk() {
   const b = (g, v, l, cur) => `<button data-mk="${g}" data-v="${v}" class="${cur === v ? 'on' : ''}">${l}</button>`;
   $('#mkPlat').innerHTML = [['desktop','Desktop (Linux, Windows)'],['web','Web app'],['tablet','Tablet'],['phone','Phone (Android)']].map(([v, l]) => b('plat', v, l, S.plat)).join('');
+  $('#mkShape').innerHTML = '<span class="glbl">Window</span>' + SHAPES.map(([v, l]) => b('shape', v, l, S.shape || 'fit')).join('');
   $('#mkTheme').innerHTML = [['system','System'],['light','White'],['dark','Black']].map(([v, l]) => b('theme', v, l, S.theme)).join('') + `<select id="mkThm" aria-label="Color theme">${allThemes().map(t => `<option value="${t.id}" ${S.prefs.appTheme === t.id ? 'selected' : ''}>${esc(t.n)}</option>`).join('')}</select>`;
   $('#mkState').innerHTML = [['normal','Normal'],['empty','Empty library'],['loading','Importing'],['error','Sync error'],['offline','Offline']].map(([v, l]) => b('demo', v, l, S.demo)).join('');
 }

@@ -297,7 +297,7 @@ document.addEventListener('click', e => {
   if (menuEl && !e.target.closest('.menu')) closeMenu();
   if (!t) return;
   const d = t.dataset;
-  if (d.mk) { e.preventDefault(); if (d.mk === 'plat') { S.plat = d.v; store.set('plat', d.v); applyLook(); mk(); render(true); if (R.el) buildReader(); } if (d.mk === 'theme') { S.theme = d.v; store.set('theme', d.v); applyLook(); mk(); if (S.view === 'prefs') render(true); } if (d.mk === 'demo') { S.demo = d.v; mk(); render(); } return; }
+  if (d.mk) { e.preventDefault(); if (d.mk === 'shape') { S.shape = d.v; store.set('shape', d.v); applyShapeFrame(); mk(); return; } if (d.mk === 'plat') { S.plat = d.v; store.set('plat', d.v); applyLook(); mk(); render(true); if (R.el) buildReader(); } if (d.mk === 'theme') { S.theme = d.v; store.set('theme', d.v); applyLook(); mk(); if (S.view === 'prefs') render(true); } if (d.mk === 'demo') { S.demo = d.v; mk(); render(); } return; }
   if (W && (d.w || d.wgo)) { if (d.w === 'close') return wClose(); if (d.w === 'pause') return wPause(!W.paused); if (W.skip) return; if (d.w === 'next') return W.i === WS.length - 1 ? wClose() : wShow(W.i + 1); if (d.w === 'prev') return wShow(W.i - 1); if (d.wgo) return wShow(0); }
   if (d.v && t.parentElement && t.parentElement.dataset.seg) return segChange(t.parentElement.dataset.seg, d.v, t);
   if (d.go) { e.preventDefault(); return go(d.go); }
@@ -582,3 +582,5 @@ document.addEventListener('drop', e => { const d = e.target.closest && e.target.
 let rzT; addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (R.el && $('#flow', R.el)) { R.anchor = anchorWord(); layoutPages(); } else if (R.el) drawInk(); }, 120); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && R.autoH) { /* auto-scroll pauses itself while hidden */ } });
 
+
+document.addEventListener('click', e => { const a = app(); if (!a) return; if (e.target.closest('[data-act="railmenu"]')) { e.preventDefault(); e.stopPropagation(); if (a.dataset.railopen) delete a.dataset.railopen; else a.dataset.railopen = '1'; return; } if (a.dataset.railopen && (!e.target.closest('.side') || e.target.closest('.nav a'))) delete a.dataset.railopen; }, true);

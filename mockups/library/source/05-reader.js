@@ -686,7 +686,7 @@ function sideHTML() {
   const right = pane('r', info.t, info.sub, info.b, sidePaneBody(s), `<button class="btn sm" data-act="pick2">${ico('swap', 15)}Change</button><button class="ib sm" data-act="sideoff" aria-label="Close side by side">${ico('x', 17)}</button>`);
   return `<div class="side2 ${phone ? 'stack' : ''}" style="--split:${split}%">${s.swap ? right : left}<div class="sbdiv" role="separator" aria-label="Drag to resize the panes" tabindex="0"><span class="grip"></span><button class="sbtool ${s.link ? 'on' : ''}" data-act="sblink" title="${s.link ? 'Scrolling together' : 'Scrolling separately'}" aria-label="Link scrolling" aria-pressed="${!!s.link}">${ico(s.link ? 'link' : 'unlink', 15)}</button><button class="sbtool" data-act="sbswap" title="Swap sides" aria-label="Swap sides">${ico('swap', 15)}</button></div>${s.swap ? left : right}</div>`;
 }
-function phoneR() { return S.plat === 'phone' || app().clientWidth < 700; }
+function phoneR() { return phone(); }
 function setupSide() {
   const box = $('.side2', R.el); if (!box) return;
   const bodies = $$('.sbbody', box); let lock = false;

@@ -92,6 +92,21 @@ try {
   await sleep(500);
   const fs2 = await fsOf();
   if (fs2 !== fs1) fail("per-book text size not kept after reload: " + fs1 + " → " + fs2);
+  // Layout follows the window's shape: every shape gets its layout, nothing spills sideways,
+  // and a screenshot of each is kept in test-results/ to look over.
+  await page.keyboard.press("Escape").catch(() => {});
+  const SHAPES = { "narrow-tall": [390, 844, "narrow", "tall", "tabs"], medium: [760, 1000, "medium", "tall", "rail"], wide: [1280, 800, "wide", "tall", "side"], "very-wide": [2200, 1000, "vwide", "tall", "side"], "short-wide": [900, 460, "medium", "short", "rail"], "very-short": [1000, 360, "medium", "vshort", "rail"] };
+  const { mkdirSync } = await import("node:fs"); mkdirSync("test-results", { recursive: true });
+  for (const [name, [w, h, ew, eh, en]] of Object.entries(SHAPES)) {
+    await page.setViewportSize({ width: w, height: h });
+    for (const v of ["home", "library", "prefs"]) {
+      await page.goto(page.url().replace(/#.*$/, "") + "#" + v); await sleep(400);
+      const got = await page.evaluate(() => { const a = document.querySelector("#app"); return [a.dataset.w, a.dataset.h, a.dataset.nav, document.documentElement.scrollWidth > innerWidth]; });
+      if (got[0] !== ew || got[1] !== eh || got[2] !== en) fail(`layout at ${name} (${v}): got ${got.slice(0, 3).join("/")}, expected ${ew}/${eh}/${en}`);
+      if (got[3]) fail(`page scrolls sideways at ${name} (${v})`);
+      await page.screenshot({ path: `test-results/shape-${name}-${v}.png` });
+    }
+  }
   if (!process.exitCode) console.log("e2e passed");
 } catch (e) {
   fail(e.stack || e);

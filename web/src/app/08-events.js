@@ -229,7 +229,7 @@ function readerClick(t, d, e) {
   if (d.q) {
     const q = d.q;
     if (q === 'close') { R.panel = false; buildReader(); return true; }
-    if (q === 'pen') { R.pen = !R.pen; buildReader(); if (R.pen) toast(penCfg.stylusOnly ? 'Draw with your stylus. Fingers still turn pages and select text.' : (S.plat === 'phone' || S.plat === 'tablet' ? 'Draw with your finger. Use the arrows at the sides to turn pages.' : 'Draw with your mouse. Use the arrows at the sides or the keyboard to turn pages.')); return true; }
+    if (q === 'pen') { R.pen = !R.pen; buildReader(); if (R.pen) toast(penCfg.stylusOnly ? 'Draw with your stylus. Fingers still turn pages and select text.' : (coarse() ? 'Draw with your finger. Use the arrows at the sides to turn pages.' : 'Draw with your mouse. Use the arrows at the sides or the keyboard to turn pages.')); return true; }
     if (q === 'full') { R.immersive = true; R.panel = false; buildReader(); toast('Tap the middle of the page to bring the controls back'); return true; }
     if (R.panel && R.ptab === q) R.panel = false; else { R.panel = true; R.ptab = q; }
     buildReader(); return true;
@@ -303,6 +303,7 @@ function act(a, t) {
     groupmenu: () => menu(t, mItems(['Group shelves by', ...GROUPS.map(g => [g[0], g[1]])], S.lib.group), v => { S.lib.group = v; save('lib'); render(); }),
     clearf: () => { S.lib.f = clone(D.lib.f); S.lib.q = ''; save('lib'); while ($('#layer > .ov')) closeOv(); render(); },
     newshelf: () => shelfSheet(),
+    railmenu: () => { const a = app(); if (a.dataset.railopen) delete a.dataset.railopen; else a.dataset.railopen = '1'; },
     sharebook: () => shareBookSheet(byId(id)),
     bookmore: () => { const b = byId(id); menu(t, mItems([...(b.status !== 'finished' ? [['fin','Mark as finished','check']] : []), ['shelf','Shelves','lib'], ['dl','Save a copy of the file','dl'], ['rset','Reading settings for this book','sliders'], '-', ['rm','Remove from library','trash']]), v => {
       if (v === 'fin') markFinished(id);
@@ -459,3 +460,5 @@ document.addEventListener('dragover', e => { if (e.dataTransfer && [...e.dataTra
 let rzT; addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (R.el && $('#flow', R.el)) { R.anchor = anchorWord(); layoutPages(); } else if (R.el) drawInk(); }, 120); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && R.autoH) { /* auto-scroll pauses itself while hidden */ } });
 
+
+document.addEventListener('click', e => { const a = app(); if (!a || !a.dataset.railopen) return; if (e.target.closest('[data-act="railmenu"]')) return; if (!e.target.closest('.side') || e.target.closest('.nav a')) delete a.dataset.railopen; }, true);

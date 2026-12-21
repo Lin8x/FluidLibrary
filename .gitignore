@@ -16,3 +16,4 @@ node_modules/
 .DS_Store
 /apps/desktop/plugins/flnative/android/build/
 /apps/desktop/plugins/flnative/android/.tauri/
+web/test-results/
