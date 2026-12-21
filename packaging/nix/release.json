@@ -1,7 +1,7 @@
 {
-  "version": "0.2.0",
+  "version": "0.2.1",
   "appimage": {
-    "x86_64": "6b60450b158f30918c3078723bb1cd8fd1c446ad12a7219fc887656277208ee0",
-    "aarch64": "afa2f91e14ff4d67ca000a59aab2b40eda27e44dee7186fec72c36c9547bd2a1"
+    "x86_64": "d4db82d236f3ded98545c3e82c65d511aba7f5e8b5de5f3105771ddc4fc812d9",
+    "aarch64": "58f91763b02da7424aa83423eed05881b0f435c867f3c7b56ca42fa48f41b5de"
   }
 }
