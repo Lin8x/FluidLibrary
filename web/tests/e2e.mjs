@@ -117,6 +117,24 @@ try {
   if (!/Nothing will be sent/.test((await page.textContent(".rxset")) ?? "")) fail("the switch doesn't turn reminders off");
   await page.reload(); await page.waitForSelector(".rxset");
   if (!/Nothing will be sent/.test((await page.textContent(".rxset")) ?? "")) fail("reminders came back on after a reload");
+  // Scanning a print book: the test browser has no camera, so a photo of a (drawn) page is imported.
+  // Edges start where you put them; Find edges finds the page, then it's saved as a scanned PDF book.
+  await page.keyboard.press("Escape").catch(() => {});
+  await page.goto(`http://localhost:${port}/#library`); await sleep(500);
+  await page.click('[data-act="import"]'); await page.click('.sheet [data-act="scan"]');
+  await page.waitForSelector(".scnocam .scnob");
+  const photo = await page.evaluate(() => { const c = document.createElement("canvas"); c.width = 900; c.height = 1200; const x = c.getContext("2d"); x.fillStyle = "#3b2a1c"; x.fillRect(0, 0, 900, 1200); x.fillStyle = "#f2ecdf"; x.beginPath(); x.moveTo(170, 160); x.lineTo(760, 140); x.lineTo(790, 1050); x.lineTo(140, 1070); x.fill(); x.fillStyle = "#333"; for (let y = 260; y < 980; y += 34) x.fillRect(220, y, 470, 8); return c.toDataURL("image/png").split(",")[1]; });
+  await page.setInputFiles(".scnob input[multiple]", { name: "page.png", mimeType: "image/png", buffer: Buffer.from(photo, "base64") });
+  await page.waitForSelector("#scsvg [data-k='tl']");
+  const before = await page.getAttribute("#scsvg [data-k='tl']", "aria-valuetext");
+  await page.click('[data-sc="snap"]'); await sleep(600);
+  const after = await page.getAttribute("#scsvg [data-k='tl']", "aria-valuetext");
+  if (before === after || !/^(1[5-9]|2[0-2])% across/.test(after ?? "")) fail("Find edges didn't move the corner to the page: " + before + " -> " + after);
+  await page.click('[data-sc="cropok"]'); await page.click('.scdone [data-sc="pages"]'); await page.waitForSelector(".scgrid .sct img[src^='data:']");
+  await page.click('[data-sc="finish"]'); await page.fill('[data-sco="title"]', "E2E Scanned Pages"); await page.click('[data-scx="go"]');
+  await page.waitForSelector('[data-impadd="add"]', { timeout: 15000 }); await page.click('[data-impadd="add"]'); await sleep(800);
+  if (!/E2E Scanned Pages/.test((await page.textContent(".bk, #app")) ?? "")) fail("the scanned book wasn't added");
+  if (!/Scanned pages/.test((await page.textContent(".facts")) ?? "")) fail("the scanned book isn't marked as scanned pages");
   // Layout follows the window's shape: every shape gets its layout, nothing spills sideways,
   // and a screenshot of each is kept in test-results/ to look over.
   await page.keyboard.press("Escape").catch(() => {});

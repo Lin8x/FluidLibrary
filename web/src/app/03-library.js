@@ -51,7 +51,7 @@ function banners() {
 }
 function emptyLibrary() {
   return `<div class="empty"><div class="drop" id="drop">${logo(64)}<h2 style="margin-top:10px">Bring your books in</h2><p class="muted">Drop EPUB, PDF, Word, CBZ, FB2 or TXT files here. They stay on this device, and nothing needs an account.</p>
-    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn pri" data-act="pick">${ico('plus', 18)}Choose files</button></div></div>
+    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn pri" data-act="pick">${ico('plus', 18)}Choose files</button><button class="btn" data-act="scan">${ico('cam', 18)}Scan a print book</button></div></div>
     <p class="muted sm">Already use FluidLibrary on another device? <a href="#prefs-devices">Link it</a> and your library syncs here.</p></div>`;
 }
 

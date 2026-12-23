@@ -82,7 +82,7 @@ function palette() {
   let idx = 0, res = [];
   const all = () => [...allBooks().map(b => ({i: 'book', l: b.t, s: b.a, f: () => go('book-' + b.id)})), ...S.hl.map(h => ({i: 'hl', l: hlText(h).slice(0, 60), s: 'Highlight · ' + byId(h.book).t, f: () => go('book-' + h.book)})),
     ...NAV.map(([v, l, i]) => ({i, l, s: 'Go to', f: () => go(v)})), ...SECT.filter(s => s.length > 1).map(s => ({i: s[2], l: s[1], s: 'Settings', f: () => go('prefs-' + s[0])})),
-    {i: 'spark', l: 'Play 2026 Reading Rewind', s: 'Action', f: wrapped}, {i: 'target', l: 'Edit reading goal', s: 'Action', f: goalSheet}, {i: 'bell', l: 'Reading reminders', s: 'Action', f: remSheet}, {i: 'plus', l: 'Add books', s: 'Action', f: importSheet}, {i: 'spark', l: 'Turn off book animations', s: 'Action', f: () => { S.prefs.anim.lift = S.prefs.anim.open = false; S.prefs.anim.turn = 'none'; save('prefs'); toast('Book animations off'); }}];
+    {i: 'spark', l: 'Play 2026 Reading Rewind', s: 'Action', f: wrapped}, {i: 'target', l: 'Edit reading goal', s: 'Action', f: goalSheet}, {i: 'bell', l: 'Reading reminders', s: 'Action', f: remSheet}, {i: 'plus', l: 'Add books', s: 'Action', f: importSheet}, {i: 'cam', l: 'Scan a print book', s: 'Action', f: () => scanStart()}, {i: 'spark', l: 'Turn off book animations', s: 'Action', f: () => { S.prefs.anim.lift = S.prefs.anim.open = false; S.prefs.anim.turn = 'none'; save('prefs'); toast('Book animations off'); }}];
   const draw = () => { const q = $('#palq', ov).value.toLowerCase(); res = all().filter(r => !q || (r.l + ' ' + r.s).toLowerCase().includes(q)).slice(0, 12); idx = Math.min(idx, res.length - 1);
     $('#palr', ov).innerHTML = res.length ? res.map((r, k) => `<button data-pal="${k}" class="${k === idx ? 'on' : ''}">${ico(r.i, 18)}<span>${esc(r.l)}</span><small>${esc(r.s)}</small></button>`).join('') : '<p class="muted" style="padding:12px">Nothing found.</p>'; };
   draw(); $('#palq', ov).focus();
@@ -292,7 +292,7 @@ function liveR() {
 function act(a, t) {
   const id = t.dataset.id || null;
   const A = {
-    palette, goal: goalSheet, reminders: remSheet, import: importSheet, pick: pickBooks, filters: filtersSheet, keys: keysSheet,
+    palette, goal: goalSheet, reminders: remSheet, import: importSheet, pick: pickBooks, scan: () => scanStart(), scanresume: () => scanOpen(t.dataset.sid), scandel: () => scanDel(t.dataset.sid), filters: filtersSheet, keys: keysSheet,
     syncnow: () => syncNow(true),
     sortmenu: () => menu(t, mItems(['Sort by', ...SORTS.map(s => [s[0], s[1]]), '-', 'Order', ['asc', S.lib.sort === 'title' || S.lib.sort === 'author' ? 'A to Z' : 'Low to high'], ['desc', S.lib.sort === 'title' || S.lib.sort === 'author' ? 'Z to A' : 'High to low']], S.lib.sort) + `<style>.menu [data-v="${S.lib.dir > 0 ? 'asc' : 'desc'}"]{color:var(--acc);font-weight:600}</style>`, v => { if (v === 'asc' || v === 'desc') S.lib.dir = v === 'asc' ? 1 : -1; else { S.lib.sort = v; S.lib.dir = ['added','last','prog','rating'].includes(v) ? -1 : 1; } save('lib'); render(); }),
     groupmenu: () => menu(t, mItems(['Group shelves by', ...GROUPS.map(g => [g[0], g[1]])], S.lib.group), v => { S.lib.group = v; save('lib'); render(); }),
@@ -300,8 +300,9 @@ function act(a, t) {
     newshelf: () => shelfSheet(),
     railmenu: () => { const a = app(); if (a.dataset.railopen) delete a.dataset.railopen; else a.dataset.railopen = '1'; },
     sharebook: () => shareBookSheet(byId(id)),
-    bookmore: () => { const b = byId(id); menu(t, mItems([...(b.status !== 'finished' ? [['fin','Mark as finished','check']] : []), ['shelf','Shelves','lib'], ['dl','Save a copy of the file','dl'], ['rset','Reading settings for this book','sliders'], ...(b.status !== 'finished' ? [['remind', rxHas(b) ? 'Change its reminder' : 'Remind me to read this', 'bell']] : []), '-', ['rm','Remove from library','trash']]), v => {
+    bookmore: () => { const b = byId(id); menu(t, mItems([...(b.status !== 'finished' ? [['fin','Mark as finished','check']] : []), ['shelf','Shelves','lib'], ['dl','Save a copy of the file','dl'], ...(b.fmt === 'PDF' ? [['scanadd','Add scanned pages','cam']] : []), ['rset','Reading settings for this book','sliders'], ...(b.status !== 'finished' ? [['remind', rxHas(b) ? 'Change its reminder' : 'Remind me to read this', 'bell']] : []), '-', ['rm','Remove from library','trash']]), v => {
       if (v === 'fin') markFinished(id);
+      if (v === 'scanadd') return scanStart({target: id});
       if (v === 'remind') rxForBook(b);
       if (v === 'shelf') editSheet(id);
       if (v === 'dl') API.storage.loadBook(b.hash).then(x => x ? API.saveFiles([{name: b.path || (b.t + '.' + b.fmt.toLowerCase()), data: x}]).then(n => n && toast('Saved'), e => toast(String(e.message || e))) : toast("The file isn't on this device"));

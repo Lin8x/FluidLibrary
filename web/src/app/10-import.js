@@ -1,6 +1,7 @@
 /* ---------- adding books ---------- */
 function importSheet() {
   sheet('Add books', `<div class="drop" id="drop" style="text-align:center;margin:10px 0">${ico('dl', 30)}<p style="margin:8px 0"><b>Drop files here</b><br><span class="muted sm">EPUB, PDF, Word, CBZ, FB2 and TXT</span></p><button class="btn pri" data-act="pick">${ico('plus', 18)}Choose files</button></div>
+    ${scanCard()}
     <p class="muted sm">Books are copied into FluidLibrary's own storage on this device. Nothing is uploaded, and the original files stay where they are.</p>
     <p class="muted xs">MOBI, AZW3 and CBR can't be opened yet: convert them to EPUB or CBZ first (Calibre does this for free). Books with DRM can't be opened.</p>`);
 }
@@ -51,9 +52,10 @@ function draftPatch(d) {
 }
 
 // Review screen after a file is read: edit anything, and check the details online before adding.
-function reviewImport(prev, imp) {
+// x (optional, from the scanner): a category to start with, where the book came from, and what to do once it's added.
+function reviewImport(prev, imp, x = {}) {
   closeOv(prev);
-  const b = draftFrom(imp.meta, {fmt: imp.format, c: imp.colors, img: imp.cover, cover: imp.cover, colors: imp.colors, genre: API.guessGenre(imp.meta.subjects, imp.format), _status: 'unread'});
+  const b = draftFrom(imp.meta, {fmt: imp.format, c: imp.colors, img: imp.cover, cover: imp.cover, colors: imp.colors, genre: x.genre || API.guessGenre(imp.meta.subjects, imp.format), _status: 'unread'});
   b._src = {t: 'file', a: 'file', blurb: b.blurb ? 'file' : null, series: b.series ? 'file' : null, pub: b.pub ? 'file' : null, year: b.year ? 'file' : null, isbn: b.isbn ? 'file' : null, c: imp.cover ? 'file' : null};
   const ov = sheet('Check the details', '<div id="impb"></div>', {foot: `${imp.format !== 'CBZ' ? `<button class="btn" data-impadd="read">${ico('book', 18)}Add and start reading</button>` : `<button class="btn" data-impadd="read">${ico('book', 18)}Add and read</button>`}<button class="btn pri" data-impadd="add">Add to library</button>`});
   const srcTag = k => { const v = b._src[k]; return v ? `<small class="srct ${v === 'you' ? 'you' : v === 'file' ? '' : 'on'}">${v === 'file' ? 'from the file' : v === 'you' ? 'edited by you' : 'from ' + v}</small>` : ''; };
@@ -96,10 +98,10 @@ function reviewImport(prev, imp) {
   ov.querySelector('.foot').onclick = async e => {
     const btn = e.target.closest('[data-impadd]'); if (!btn) return;
     sync(); btn.disabled = true;
-    const patch = Object.assign(draftPatch(b), {genre: b.genre || 'Uncategorized', status: b._status, src: b._checked ? 'From the book file, checked on ' + META_SRC[b._checked] : 'From the book file'});
+    const patch = Object.assign(draftPatch(b), {genre: b.genre || 'Uncategorized', status: b._status, src: (x.src || 'From the book file') + (b._checked ? ', checked on ' + META_SRC[b._checked] : '')});
     if (b._status === 'finished') { patch.finished = Date.now(); patch.progress = 1; }
     let id; try { id = await API.addImported(imp, patch); } catch (err) { btn.disabled = false; return toast(friendlyErr(err)); }
-    loadData(); closeOv(ov);
+    loadData(); closeOv(ov); if (x.onAdded) x.onAdded(id);
     // Already reading it (in print or another app): set your place and the time you've spent before going on.
     if (b._status === 'reading') { goThen('book-' + id, () => progressSheet(byId(id), {start: true, after: btn.dataset.impadd === 'read' ? () => openReader(byId(id)) : () => render(true)})); return; }
     if (btn.dataset.impadd === 'read') { goThen('book-' + id, () => openReader(byId(id))); toast(`“${b.t}” added. Enjoy!`); }

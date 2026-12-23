@@ -11,6 +11,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- reading reminders come back after the phone restarts -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- scanning print books: asked for only when the scanner opens; phones without a camera can still install -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <application>
         <receiver android:name="io.github.lin8x.fluidlibrary.flnative.ReminderReceiver" android:exported="false">
             <intent-filter>

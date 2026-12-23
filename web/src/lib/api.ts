@@ -1,6 +1,6 @@
 // Everything the UI (src/app/*.js) uses from the platform and the core, in one place.
 export { call, flush, bookFile, onWrite } from "./core";
-export { readFile, addImported, coverFrom, colorsFor, ACCEPT, guessGenre } from "./books";
+export { readFile, addImported, coverFrom, colorsFor, ACCEPT, guessGenre, sha256 } from "./books";
 export { openPdf, renderPage, pageText, reflow } from "./pdf";
 export { storage, kind, isTauri, isAndroid, invoke, getJSON, openExternal, download, pickFiles, saveFiles, shareFiles, canShareFiles } from "./platform";
 export * as sync from "./sync";
@@ -29,4 +29,12 @@ export async function annotatePdf(bytes: Uint8Array, o: Parameters<typeof import
 /** A stored-only zip, for .flbook files. */
 export async function zipFiles(files: [string, Uint8Array][]): Promise<Uint8Array> {
   return (await import("./convert")).zip(files);
+}
+/** A PDF made from scanned pages (the scanner). Loaded only when used. */
+export async function scanPdf(...a: Parameters<typeof import("./scan").scanPdf>): ReturnType<typeof import("./scan").scanPdf> {
+  return (await import("./scan")).scanPdf(...a);
+}
+/** A PDF with scanned pages put in at a place. */
+export async function insertScanPages(...a: Parameters<typeof import("./scan").insertPages>): ReturnType<typeof import("./scan").insertPages> {
+  return (await import("./scan")).insertPages(...a);
 }

@@ -92,7 +92,7 @@ export function colorsFor(seed: string): [string, string, string] {
 }
 
 /** Read a file and work out what it is, without adding it yet. */
-async function sha256(bytes: Uint8Array): Promise<string> {
+export async function sha256(bytes: Uint8Array): Promise<string> {
   if (!globalThis.crypto?.subtle) return fileHash(bytes); // plain-http web app: no WebCrypto there
   const d = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes as BufferSource));
   return Array.from(d, (x) => x.toString(16).padStart(2, "0")).join("");
