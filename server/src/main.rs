@@ -471,6 +471,11 @@ async fn fetch_target(s: &S, url: &str) -> Result<(reqwest::Url, SocketAddr), (S
     Ok((u, addr))
 }
 
+/// The reader's sign-in goes only to the site they gave it for, never to one that site redirects to.
+fn auth_goes_to(asked: &str, now: &reqwest::Url) -> bool {
+    reqwest::Url::parse(asked).is_ok_and(|a| a.origin() == now.origin())
+}
+
 async fn web_fetch(State(s): State<S>, ConnectInfo(addr): ConnectInfo<SocketAddr>, h: HeaderMap, Query(q): Query<FetchQ>) -> ApiResult {
     if !s.cfg.fetch {
         return Err(bad(StatusCode::NOT_IMPLEMENTED, "This server doesn't fetch for the web app (FL_FETCH is off)"));
@@ -479,7 +484,7 @@ async fn web_fetch(State(s): State<S>, ConnectInfo(addr): ConnectInfo<SocketAddr
     rate_limit(&s, "fetch-all", 10.0, 200.0)?;
     // The reader's sign-in for their own source, if any, travels in x-fl-auth.
     let auth = h.get("x-fl-auth").and_then(|v| v.to_str().ok()).map(String::from);
-    let mut url = q.url;
+    let mut url = q.url.clone();
     let mut res = None;
     for _ in 0..6 {
         let (u, pin) = fetch_target(&s, &url).await?;
@@ -492,7 +497,7 @@ async fn web_fetch(State(s): State<S>, ConnectInfo(addr): ConnectInfo<SocketAddr
             .build()
             .map_err(|e| bad(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()))?;
         let mut rq = client.get(u.clone());
-        if let Some(a) = &auth {
+        if let Some(a) = auth.as_ref().filter(|_| auth_goes_to(&q.url, &u)) {
             rq = rq.header("authorization", a);
         }
         let r = rq.send().await.map_err(|e| bad(StatusCode::BAD_GATEWAY, &format!("Couldn't reach the site: {}", e.without_url())))?;
@@ -836,6 +841,16 @@ mod tests {
         ] {
             assert!(!public_ip(ip(p)), "{p}");
         }
+    }
+
+    #[test]
+    fn sign_in_stays_with_its_own_site() {
+        let to = |s: &str| auth_goes_to("https://books.example/opds", &reqwest::Url::parse(s).unwrap());
+        assert!(to("https://books.example/opds"));
+        assert!(to("https://books.example/files/1.epub"));
+        assert!(!to("https://cdn.example/1.epub"));
+        assert!(!to("http://books.example/opds"));
+        assert!(!to("https://books.example:8443/opds"));
     }
 
     #[test]
