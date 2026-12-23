@@ -65,7 +65,7 @@ const P = {
   ink:'<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
 };
 const ico = (n, s = 20) => `<svg class="i" viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true">${P[n] || ''}</svg>`;
-const logo = (s = 32) => `<svg width="${s}" height="${s}" aria-hidden="true"><use href="#logo"/></svg>`;
+const logo = (s = 32) => aiImg(S.icon.id, S.icon.v, s, {crop: true}); // drawn in 20-icons.js
 
 /* ---------- made-up data ---------- */
 const BK = [
