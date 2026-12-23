@@ -22,6 +22,8 @@ import android.provider.DocumentsContract
 import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
+import app.tauri.annotation.Permission
+import app.tauri.annotation.PermissionCallback
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSArray
@@ -41,9 +43,12 @@ import javax.crypto.spec.GCMParameterSpec
 @InvokeArg class OutFile { var name: String = "export"; var mime: String = ""; var data: String = "" }
 @InvokeArg class FilesArgs { var files: Array<OutFile> = arrayOf() }
 @InvokeArg class MediaArgs { var title: String = ""; var text: String = ""; var playing: Boolean = false; var bg: Boolean = true; var pip: Boolean = true }
+@InvokeArg class RemindPlanArgs { var plan: String = "[]"; var clear: Boolean = false }
+@InvokeArg class RemindShowArgs { var entry: String = "{}" }
+@InvokeArg class RemindAskArgs { var ask: Boolean = false }
 @InvokeArg class SpeakArgs { lateinit var text: String; var rate: Float = 1f; var pitch: Float = 1f; var volume: Float = 1f; var lang: String? = null; var voice: String? = null }
 
-@TauriPlugin
+@TauriPlugin(permissions = [Permission(strings = [android.Manifest.permission.POST_NOTIFICATIONS], alias = "notifications")])
 class NativePlugin(private val activity: Activity) : Plugin(activity) {
     private val alias = "fluidlibrary-unlock"
     private val prefs by lazy { activity.getSharedPreferences("flnative", Context.MODE_PRIVATE) }
@@ -64,6 +69,7 @@ class NativePlugin(private val activity: Activity) : Plugin(activity) {
 
     override fun load(webView: android.webkit.WebView) {
         web = webView
+        remindOpened(activity.intent)
         activity.runOnUiThread {
             val root = activity.findViewById<View>(android.R.id.content)
             ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
@@ -346,6 +352,64 @@ class NativePlugin(private val activity: Activity) : Plugin(activity) {
     fun mediaStop(invoke: Invoke) {
         ReadingService.stop(activity.applicationContext)
         if (Build.VERSION.SDK_INT >= 31) activity.runOnUiThread { try { activity.setPictureInPictureParams(android.app.PictureInPictureParams.Builder().setAutoEnterEnabled(false).build()) } catch (e: Exception) { } }
+        invoke.resolve(JSObject())
+    }
+
+    // ---------- reading reminders (Reminders.kt) ----------
+    /** Opened from a reminder: remember its book until the app asks (remindTake), and tell a running app. */
+    private fun remindOpened(i: Intent?) {
+        val book = i?.getStringExtra(Reminders.EXTRA_BOOK) ?: return
+        i.removeExtra(Reminders.EXTRA_BOOK)
+        // Reopening the app from the recent-apps list repeats the old intent: not a new tap.
+        if (i.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        Reminders.opened = book
+        Reminders.dismiss(activity.applicationContext)
+    }
+    override fun onNewIntent(intent: Intent) {
+        remindOpened(intent)
+        if (Reminders.opened != null) web?.post { web?.evaluateJavascript("window.dispatchEvent(new Event('fl-remind'))", null) }
+    }
+
+    @Command
+    fun remindTake(invoke: Invoke) {
+        val b = Reminders.opened
+        Reminders.opened = null
+        invoke.resolve(JSObject().put("open", b != null).put("book", b ?: ""))
+    }
+
+    @Command
+    fun remindPlan(invoke: Invoke) {
+        val a = invoke.parseArgs(RemindPlanArgs::class.java)
+        try { Reminders.plan(activity.applicationContext, a.plan, a.clear); invoke.resolve(JSObject()) } catch (e: Exception) { invoke.reject("Couldn't set the reminders: " + e.message) }
+    }
+
+    @Command
+    fun remindShow(invoke: Invoke) {
+        try { Reminders.show(activity.applicationContext, org.json.JSONObject(invoke.parseArgs(RemindShowArgs::class.java).entry)); invoke.resolve(JSObject()) } catch (e: Exception) { invoke.reject("Couldn't show it: " + e.message) }
+    }
+
+    private fun remindState(): String {
+        if (Reminders.enabled(activity.applicationContext)) return "granted"
+        val never = Build.VERSION.SDK_INT >= 33 && activity.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+            (!prefs.getBoolean("askedNotif", false) || activity.shouldShowRequestPermissionRationale(android.Manifest.permission.POST_NOTIFICATIONS))
+        return if (never) "prompt" else "denied"
+    }
+
+    /** Whether notifications are allowed; with ask, asks if Android still lets us. */
+    @Command
+    fun remindPermission(invoke: Invoke) {
+        val s = remindState()
+        if (invoke.parseArgs(RemindAskArgs::class.java).ask && s == "prompt") {
+            prefs.edit().putBoolean("askedNotif", true).apply()
+            requestPermissionForAlias("notifications", invoke, "remindAsked")
+        } else invoke.resolve(JSObject().put("state", s))
+    }
+    @PermissionCallback
+    fun remindAsked(invoke: Invoke) { invoke.resolve(JSObject().put("state", remindState())) }
+
+    @Command
+    fun remindSettings(invoke: Invoke) {
+        activity.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         invoke.resolve(JSObject())
     }
 }

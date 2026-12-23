@@ -195,6 +195,37 @@ async fn share_files<R: Runtime>(_app: tauri::AppHandle<R>, files: Vec<OutFile>)
     }
 }
 
+/// Reading reminders on Android: the system's alarm clock shows them, so they come with the app
+/// closed. Desktop has its own (remind.rs in the app crate).
+#[cfg(target_os = "android")]
+async fn remind<R: Runtime, T: serde::de::DeserializeOwned>(app: &tauri::AppHandle<R>, m: &str, a: serde_json::Value) -> Result<T, String> {
+    app.native().0.run_mobile_plugin_async(m, a).await.map_err(|e| e.to_string())
+}
+#[cfg(not(target_os = "android"))]
+async fn remind<R: Runtime, T: serde::de::DeserializeOwned>(_app: &tauri::AppHandle<R>, _m: &str, _a: serde_json::Value) -> Result<T, String> {
+    Err("not on this platform".into())
+}
+#[tauri::command]
+async fn remind_plan<R: Runtime>(app: tauri::AppHandle<R>, plan: String, clear: bool) -> Result<(), String> {
+    remind::<R, serde_json::Value>(&app, "remindPlan", serde_json::json!({ "plan": plan, "clear": clear })).await.map(|_| ())
+}
+#[tauri::command]
+async fn remind_show<R: Runtime>(app: tauri::AppHandle<R>, entry: String) -> Result<(), String> {
+    remind::<R, serde_json::Value>(&app, "remindShow", serde_json::json!({ "entry": entry })).await.map(|_| ())
+}
+#[tauri::command]
+async fn remind_take<R: Runtime>(app: tauri::AppHandle<R>) -> Result<serde_json::Value, String> {
+    remind(&app, "remindTake", serde_json::json!({})).await
+}
+#[tauri::command]
+async fn remind_permission<R: Runtime>(app: tauri::AppHandle<R>, ask: bool) -> Result<serde_json::Value, String> {
+    remind(&app, "remindPermission", serde_json::json!({ "ask": ask })).await
+}
+#[tauri::command]
+async fn remind_settings<R: Runtime>(app: tauri::AppHandle<R>) -> Result<(), String> {
+    remind::<R, serde_json::Value>(&app, "remindSettings", serde_json::json!({})).await.map(|_| ())
+}
+
 pub trait NativeExt<R: Runtime> {
     fn native(&self) -> &Native<R>;
 }
@@ -251,7 +282,12 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             media_poll,
             media_stop,
             export_files,
-            share_files
+            share_files,
+            remind_plan,
+            remind_show,
+            remind_take,
+            remind_permission,
+            remind_settings
         ])
         .setup(|app, _api| {
             #[cfg(target_os = "android")]

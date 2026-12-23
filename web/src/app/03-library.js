@@ -6,12 +6,6 @@ function ring(p, label, sub) {
   return `<svg class="ring" viewBox="0 0 100 100" role="img" aria-label="${esc(label)}"><circle cx="50" cy="50" r="${r}" fill="none" stroke="var(--bg3)" stroke-width="10"/><circle cx="50" cy="50" r="${r}" fill="none" stroke="var(--acc)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${c * Math.min(1, p)} ${c}" transform="rotate(-90 50 50)"/><text x="50" y="50" text-anchor="middle" font-size="20" font-weight="800" fill="currentColor">${esc(label)}</text><text x="50" y="68" text-anchor="middle" font-size="10" fill="var(--ink2)">${esc(sub)}</text></svg>`;
 }
 const goalText = () => ({minutes:`${S.goal.amount} min a day`, pages:`${S.goal.amount} pages a day`, chapters:`${S.goal.amount} chapter${S.goal.amount > 1 ? 's' : ''} a day`, books:`${S.goal.yearly} books this year`}[S.goal.type]);
-function nextReminder() {
-  const r = S.rem; if (!r.on) return 'Reminders are off';
-  if (r.mode === 'random') return `${r.count} random nudge${r.count > 1 ? 's' : ''} between ${r.from} and ${r.to}`;
-  if (r.mode === 'smart') return 'Around 9:40 PM, when you usually read';
-  return 'Today at ' + r.times.join(', ');
-}
 views.home = () => {
   if (S.demo === 'empty') return {title: 'Home', body: `<div class="pad">${emptyLibrary()}</div>`};
   const cur = reading(), b = cur[0], st = stats();
@@ -36,7 +30,8 @@ views.home = () => {
       ${contHTML}
       <section class="card goalcard" aria-label="Today's goal">
         <div class="ringw">${ring(goalP, goalL, goalS)}<div><h3 style="margin:0">${S.goal.type === 'books' ? 'This year' : "Today's goal"}</h3><div class="muted sm">${esc(goalText())}</div><div style="display:flex;gap:6px;align-items:center;margin-top:6px;font-weight:700">${ico('flame', 18)}${st.streak ? `${st.streak}-day streak` : 'Start a streak today'}</div></div></div>
-        <div style="display:flex;gap:8px;margin-top:8px"><button class="btn sm" data-act="goal">Edit goal</button><button class="btn sm ghost" data-go="stats">See stats</button></div>
+        <div class="row" style="padding:6px 0;border:0">${ico('bell', 18)}<span class="grow sm">${esc(nextReminder())}</span><button class="btn sm ghost" data-act="reminders">${S.rem.on ? 'Change' : 'Set up'}</button></div>
+        <div style="display:flex;gap:8px"><button class="btn sm" data-act="goal">Edit goal</button><button class="btn sm ghost" data-go="stats">See stats</button></div>
       </section>
     </div>
     ${cur.length > 1 ? `<div class="secthead"><h2>Also reading</h2></div><div class="hscroll">${cur.slice(1).map(mini).join('')}</div>` : ''}

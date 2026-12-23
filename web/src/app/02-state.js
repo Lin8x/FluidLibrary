@@ -7,7 +7,8 @@ const D = {
     kids:false, voice:'', ttsSpeed:1, sound:true, metaSrc:'openlibrary', askReplace:true, dupes:true, autoImport:true, notifyShare:true, lang:'English'},
   r: {layout:'auto', font:'Literata', fs:19, lh:1.6, mx:6, theme:'paper', align:'justify', ps:0, ls:0, ti:1.4, tap:'sides', vol:true, bionic:false, guide:false, mw:720, bold:false, focus:'none', cdir:'rtl', cmode:'page', tz:'m', swipe:true, arrows:'pen'},
   goal: {type:'minutes', amount:30, days:[0,1,2,3,4,5,6], yearly:24},
-  rem: {on:true, mode:'fixed', times:['21:30'], from:'09:00', to:'21:00', count:2, quietFrom:'23:00', quietTo:'07:00', streak:true, style:'gentle', days:[0,1,2,3,4,5,6]},
+  // Reminders are off until you turn them on (16-reminders.js fills in the list).
+  rem: {on:false},
 };
 const clone = o => JSON.parse(JSON.stringify(o));
 const CATEGORIES = ['Fiction', 'Fantasy', 'Science fiction', 'Mystery', 'Thriller', 'Horror', 'Romance', 'Historical fiction', 'Literary fiction', 'Young adult', 'Kids', 'Comics', 'Poetry', 'Drama', 'Classics', 'Nonfiction', 'Biography', 'History', 'Science', 'Philosophy', 'Religion', 'Self-help', 'Business', 'Psychology', 'Politics', 'Travel', 'Cooking', 'Art', 'Music', 'Health', 'Reference', 'Textbook', 'Uncategorized'];

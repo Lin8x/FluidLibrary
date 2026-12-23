@@ -34,7 +34,7 @@ A free ebook library and reader with no ads, no account and no tracking.<br>It r
 | ✍️ **Notes** | Highlights in four colors, notes, bookmarks in your own designs, and drawings with a finger, mouse or stylus that stay pinned to the words. Export everything to Markdown. |
 | 🎧 **Listening** | Read aloud with your device's voices. The page follows along word by word, with a sleep timer. |
 | 🌐 **Translation** | Read a book in another language: set what it's in and what to translate it into, per book, or translate every book into one language. Runs on your device with Mozilla's open translation models, works offline once a language pack is downloaded, and keeps your place, highlights and notes. You can also use your own LibreTranslate server or DeepL. |
-| 🎯 **Goals** | Daily and yearly goals, streaks, and charts of when and what you read. |
+| 🎯 **Goals** | Daily and yearly goals, streaks, and charts of when and what you read. Reminders to read at set or random times, for a certain book, a new one or whatever fits. |
 | 🔄 **Sync** | Optional, through your own FluidLibrary server: your place, highlights, notes and shelves follow you, end-to-end encrypted. |
 
 <p align="center">

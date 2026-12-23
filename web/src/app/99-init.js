@@ -139,6 +139,7 @@ applyLibOpen(); applyLook(); syncState(); route();
 addEventListener('hashchange', route);
 API.sync.start(afterSync);
 API.updates.registerServiceWorker();
+rxStart();
 setTimeout(() => updCheck(false), 8000);
 API.updates.savePrefs({channel: S.prefs.channel});
 API.updates.ui.onReady = () => toast('A new version of FluidLibrary is ready', 'Reload', () => API.updates.install());

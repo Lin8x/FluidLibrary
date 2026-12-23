@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-remind-take"
+description = "Enables the remind_take command without any pre-configured scope."
+commands.allow = ["remind_take"]
+
+[[permission]]
+identifier = "deny-remind-take"
+description = "Denies the remind_take command without any pre-configured scope."
+commands.deny = ["remind_take"]

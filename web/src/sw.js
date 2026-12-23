@@ -29,7 +29,16 @@ self.addEventListener("push", (e) => {
   e.waitUntil(self.registration.showNotification(d.title, { body: d.body, icon: "./icons/icon-192.png", tag: d.tag || "fl" }));
 });
 
+// Tapping a reading reminder opens the book; its buttons are handled by the page that set it.
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  e.waitUntil(self.clients.matchAll({ type: "window" }).then((w) => (w[0] ? w[0].focus() : self.clients.openWindow("./"))));
+  const d = e.notification.data || {};
+  const action = e.action || "read";
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((w) => {
+    if (w[0]) {
+      if (d.fl === "remind") w[0].postMessage({ fl: "remind", action, id: d.id, book: d.book });
+      return action === "read" ? w[0].focus() : undefined;
+    }
+    if (action === "read") return self.clients.openWindow(d.book ? "./#book-" + d.book : "./");
+  }));
 });

@@ -50,7 +50,7 @@ try {
   browser = await chromium.launch({ channel: process.env.FL_CHROME_CHANNEL ?? "chrome" }).catch(() => chromium.launch());
   const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
   page.on("pageerror", (e) => fail("page error: " + e.message));
-  await page.goto(`http://127.0.0.1:${port}/`);
+  await page.goto(`http://localhost:${port}/`);
   await page.waitForSelector("#drop");
 
   await page.evaluate((b64) => {
@@ -79,7 +79,7 @@ try {
   if (!/Page \d+ of \d+/.test(where ?? "")) fail("no page count: " + where);
   await page.click('[data-r="close"]');
   await sleep(800);
-  await page.goto(`http://127.0.0.1:${port}/#home`);
+  await page.goto(`http://localhost:${port}/#home`);
   await page.reload();
   await page.waitForSelector(".cont, .mini", { timeout: 15000 });
   const pct = await page.textContent(".cont");
@@ -92,6 +92,31 @@ try {
   await sleep(500);
   const fs2 = await fsOf();
   if (fs2 !== fs1) fail("per-book text size not kept after reload: " + fs1 + " → " + fs2);
+  // Reading reminders: off by default, set from a book, shown as a real notification, and one switch turns them off.
+  await page.context().grantPermissions(["notifications"], { origin: `http://localhost:${port}` });
+  await page.keyboard.press("Escape");
+  await page.click('[data-r="close"]').catch(() => {});
+  await page.goto(`http://localhost:${port}/#home`); await sleep(800);
+  if (!/Reminders are off/.test((await page.textContent(".goalcard")) ?? "")) fail("reminders should be off at first");
+  await page.click(".cont [data-book]"); await sleep(800);
+  await page.click('[data-act="bookmore"]'); await page.click('.menu [data-v="remind"]');
+  if (!/E2E Lanterns/.test((await page.textContent(".rxbk.sel")) ?? "")) fail("the book isn't picked for its reminder");
+  await page.click('[data-seg="rxmode"] [data-v="random"]');
+  await page.fill('[data-rxe="to"]', "08:00"); await page.click('.foot [data-rx="save"]');
+  if (!/end later/.test((await page.textContent("[data-rxmsg]")) ?? "")) fail("a window that ends before it starts was accepted");
+  await page.fill('[data-rxe="to"]', "20:00");
+  await page.click('[data-rx="test"]'); await sleep(700);
+  const note = await page.evaluate(async () => (await (await navigator.serviceWorker.getRegistration()).getNotifications()).map((n) => n.title + "|" + n.body + "|" + n.actions.length));
+  if (note.length !== 1 || !/E2E Lanterns.*\|2$/.test(note[0])) fail("test notification: " + JSON.stringify(note));
+  await page.click('.foot [data-rx="save"]'); await sleep(300);
+  await page.goto(`http://localhost:${port}/#prefs-notifications`); await sleep(400);
+  if ((await page.locator(".rxrow").count()) !== 2) fail("the new reminder isn't in Settings");
+  if (!/Next: .+at a random time|Next: .+ at 9:30/.test((await page.textContent(".rxset")) ?? "")) fail("no next reminder shown");
+  await page.screenshot({ path: "test-results/reminders.png" }).catch(() => {});
+  await page.click('[data-rxf="on"]');
+  if (!/Nothing will be sent/.test((await page.textContent(".rxset")) ?? "")) fail("the switch doesn't turn reminders off");
+  await page.reload(); await page.waitForSelector(".rxset");
+  if (!/Nothing will be sent/.test((await page.textContent(".rxset")) ?? "")) fail("reminders came back on after a reload");
   // Layout follows the window's shape: every shape gets its layout, nothing spills sideways,
   // and a screenshot of each is kept in test-results/ to look over.
   await page.keyboard.press("Escape").catch(() => {});

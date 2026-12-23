@@ -15,6 +15,11 @@ const COMMANDS: &[&str] = &[
     "media_stop",
     "export_files",
     "share_files",
+    "remind_plan",
+    "remind_show",
+    "remind_take",
+    "remind_permission",
+    "remind_settings",
 ];
 
 fn main() {

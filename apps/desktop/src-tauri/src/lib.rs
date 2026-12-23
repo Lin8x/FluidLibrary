@@ -2,9 +2,11 @@
 //!
 //! The whole app (UI + Rust core compiled to WebAssembly) runs in the system webview.
 //! This crate only adds what a browser can't do: private file storage, network calls
-//! without CORS limits, and signed in-app updates. There is no background service,
-//! no tray icon, and closing the window quits the app.
+//! without CORS limits, reading reminders, and signed in-app updates. There is no background
+//! service, no tray icon, and closing the window quits the app.
 
+#[cfg(desktop)]
+mod remind;
 mod update;
 
 use serde::{Deserialize, Serialize};
@@ -328,6 +330,8 @@ pub fn run() {
     }
     b.setup(|app| {
         update::finish_pending(app.handle());
+        #[cfg(desktop)]
+        remind::start(app.handle());
         Ok(())
     })
     .invoke_handler(tauri::generate_handler![
@@ -346,6 +350,10 @@ pub fn run() {
         http_request,
         http_get_range,
         export_files,
+        #[cfg(desktop)]
+        remind::remind_plan,
+        #[cfg(desktop)]
+        remind::remind_show,
         update::install_info,
         update::update_check,
         update::update_download,

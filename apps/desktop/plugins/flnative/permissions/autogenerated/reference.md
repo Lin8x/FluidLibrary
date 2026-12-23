@@ -20,6 +20,11 @@ Everything FluidLibrary's own window needs.
 - `allow-media-stop`
 - `allow-export-files`
 - `allow-share-files`
+- `allow-remind-plan`
+- `allow-remind-show`
+- `allow-remind-take`
+- `allow-remind-permission`
+- `allow-remind-settings`
 
 ## Permission Table
 
@@ -286,6 +291,136 @@ Enables the media_update command without any pre-configured scope.
 <td>
 
 Denies the media_update command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`flnative:allow-remind-permission`
+
+</td>
+<td>
+
+Enables the remind_permission command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`flnative:deny-remind-permission`
+
+</td>
+<td>
+
+Denies the remind_permission command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`flnative:allow-remind-plan`
+
+</td>
+<td>
+
+Enables the remind_plan command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`flnative:deny-remind-plan`
+
+</td>
+<td>
+
+Denies the remind_plan command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`flnative:allow-remind-settings`
+
+</td>
+<td>
+
+Enables the remind_settings command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`flnative:deny-remind-settings`
+
+</td>
+<td>
+
+Denies the remind_settings command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`flnative:allow-remind-show`
+
+</td>
+<td>
+
+Enables the remind_show command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`flnative:deny-remind-show`
+
+</td>
+<td>
+
+Denies the remind_show command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`flnative:allow-remind-take`
+
+</td>
+<td>
+
+Enables the remind_take command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`flnative:deny-remind-take`
+
+</td>
+<td>
+
+Denies the remind_take command without any pre-configured scope.
 
 </td>
 </tr>

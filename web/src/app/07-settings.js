@@ -1,7 +1,7 @@
 /* ---------- settings ---------- */
 const SECT = [
   ['App'],
-  ['general','General','gear'],['appearance','Appearance','palette'],['animations','Animations','spark'],['notifications','Goals','target'],
+  ['general','General','gear'],['appearance','Appearance','palette'],['animations','Animations','spark'],['notifications','Goals & reminders','bell'],
   ['Reading'],
   ['reading','Reading defaults','book'],['listening','Listening','head'],['translate','Translation','translate'],
   ['Library'],
@@ -77,7 +77,7 @@ const SETS = {
       `<div class="row"><span class="grow">Page turns</span>${seg('turn', [['curl','Curl'],['slide','Slide'],['vertical','Swipe up'],['fade','Fade'],['none','Instant']], S.prefs.anim.turn)}</div><div class="row"><span class="grow">Speed</span>${seg('tspeed', [['fast','Fast'],['normal','Normal'],['slow','Slow']], S.prefs.anim.speed)}</div>` + sw('prefs.sound', S.prefs.sound, 'Page-turn sound')) +
     group('System', sw('prefs.followMotion', S.prefs.followMotion, 'Follow the system\'s Reduce motion', sysReduced ? 'Your system asks for less motion, so effects are off' : 'Your system allows motion') + sw('prefs.perf', S.prefs.perf, 'Performance mode', 'No 3D, blur or shadows; best for older devices and battery') + sw('prefs.eink', S.prefs.eink, 'E-ink mode', 'Pure black on white, no animation, fewer screen refreshes')),
   notifications: () => group('Pop-up messages', `<div class="row"><span class="grow">Show<small>The small messages at the bottom, like “Saved”. Repeats count up instead of stacking, and a tap dismisses one.</small></span>${seg('toastlvl', [['all', 'All'], ['important', 'Important only'], ['off', 'Errors only']], S.prefs.toasts || 'all')}</div>`) + group('Goals', `<div class="row"><span class="grow">${esc(goalText())}<small>${S.goal.yearly} books this year</small></span><button class="btn sm" data-act="goal">Edit goals</button></div>`) +
-    `<p class="muted sm">Reading reminders are coming in a later version.</p>`,
+    `<div class="rxset">${rxBody()}</div>`,
   reading: () => readDefaults() +
     group('PDFs', `<div class="row"><span class="grow">Open PDFs in<small>For PDFs you haven't opened yet. After that, each PDF opens in the view you last read it in.</small></span>${seg('pdfview', [['orig', 'Original pages'], ['text', 'Reflowed text']], S.prefs.pdfView || 'orig')}</div>`) +
     group('Text and page', selRow('Font', 'r.font', FONTS) + `<label class="sl" style="grid-template-columns:8em 1fr 50px"><span>Text size</span><input type="range" min="13" max="32" value="${S.r.fs}" data-set="r.fs" data-def="${D.r.fs}"><output>${S.r.fs}px</output></label>` + selRow('Page color', 'r.theme', RTHEMES.map(t => [t[0], t[3]]))) +

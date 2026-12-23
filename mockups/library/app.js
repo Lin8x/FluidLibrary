@@ -5214,7 +5214,7 @@ const rxNew = (o = {}) => Object.assign({id: 'r' + Date.now().toString(36), on: 
 // Older saved reminders were a single one: keep it as the first in the list.
 if (!S.rem.items) {
   const o = S.rem;
-  S.rem = {on: o.on, streak: o.streak, style: o.style, quietFrom: o.quietFrom, quietTo: o.quietTo, skip: true, device: true, pause: null, items: [
+  S.rem = {on: o.on, streak: o.streak, style: o.style, quietFrom: o.quietFrom, quietTo: o.quietTo, skip: true, pause: null, items: [
     rxNew({id: 'r1', mode: o.mode, times: o.times, from: o.from, to: o.to, count: o.count, days: o.days}),
     rxNew({id: 'r2', mode: 'random', from: '10:00', to: '18:00', days: [0, 6], what: 'new'}),
     rxNew({id: 'r3', on: false, times: ['07:45'], days: [1, 2, 3, 4, 5], what: 'book', book: 8})]};
@@ -5280,8 +5280,8 @@ function rxBody() {
   return top + group('Your reminders', (r.items.map(rxRow).join('') || '<p class="muted sm">No reminders yet. Add one to get a nudge to read.</p>') + `<div class="rxadd"><button class="btn sm" data-rx="add">${ico('plus', 16)}Add a reminder</button><button class="btn sm ghost" data-rx="${paused ? 'resume' : 'pause'}">${ico(paused ? 'play' : 'pause', 16)}${paused ? 'Resume now' : 'Pause'}</button></div>`) +
     group('For every reminder', rxSw('skip', r.skip, 'Skip once I hit today\'s goal') + rxSw('streak', r.streak, 'Streak at risk', 'One extra nudge at 8 PM if you haven\'t read that day') +
       `<div class="row"><span class="grow">Quiet hours<small>No reminders between these times</small></span><span class="rxq"><input type="time" value="${r.quietFrom}" data-rxf="quietFrom" aria-label="Quiet from"><span>to</span><input type="time" value="${r.quietTo}" data-rxf="quietTo" aria-label="Quiet until"></span></div>` +
-      `<div class="row"><span class="grow">Tone</span>${seg('rxstyle', [['gentle', 'Gentle'], ['coach', 'Motivating'], ['book', 'Just the book']], r.style)}</div>` +
-      rxSw('device', r.device, 'Remind me on this device', 'Your other devices have their own switch, so you don\'t get the same nudge twice'));
+      `<div class="row"><span class="grow">Tone</span>${seg('rxstyle', [['gentle', 'Gentle'], ['coach', 'Motivating'], ['book', 'Just the book']], r.style)}</div>`) +
+    '<p class="muted sm">On Android, reminders come even when the app is closed. On a computer or in a browser, they show while FluidLibrary is open. Each device has its own reminders.</p>';
 }
 SETS.notifications = (old => () => { const h = old(), a = h.indexOf('<div class="group"><h3>Reminders</h3>'), z = h.indexOf('<div class="group"><h3>Other notifications</h3>');
   return h.slice(0, a) + `<div class="rxset">${rxBody()}</div>` + h.slice(z).replace(/<label class="row"><span class="grow">Streak at risk.*?<\/label>/, ''); })(SETS.notifications);

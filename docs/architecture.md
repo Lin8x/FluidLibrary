@@ -42,8 +42,17 @@
 * The sync key travels only in the link code you copy from one device to another.
 * Book files don't sync in this version.
 
+## Reading reminders
+
+`web/src/lib/reminders.ts` turns the settings, the library and the reading history into a list of
+notifications for the next 30 days, and works it out again after every change. It never leaves the
+device. Android gets the list through the `flnative` plugin (`Reminders.kt`), which sets one inexact
+system alarm at a time, so reminders come with the app closed and after a restart. On Windows and
+Linux a thread in the app (`remind.rs`) keeps the time, so they come only while the app is open, and
+in a browser only while the page is open.
+
 ## Not in this version yet
 
 Reading Rewind, study tools, dictionaries, sharing with friends, OPDS and Calibre
-import, watched folders, MOBI/AZW3/CBR, scheduled backups, reminders, app lock, OCR for scanned
+import, watched folders, MOBI/AZW3/CBR, scheduled backups, app lock, OCR for scanned
 PDFs and audiobook pairing are in the approved mockup and come in later versions.

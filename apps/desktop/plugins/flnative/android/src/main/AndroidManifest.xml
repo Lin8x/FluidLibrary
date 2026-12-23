@@ -9,7 +9,17 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- reading reminders come back after the phone restarts -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <application>
+        <receiver android:name="io.github.lin8x.fluidlibrary.flnative.ReminderReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
         <service android:name="io.github.lin8x.fluidlibrary.flnative.ReadingService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
         <!-- the reader can shrink into a floating window (picture-in-picture) while it reads -->
         <activity android:name="io.github.lin8x.fluidlibrary.MainActivity" android:supportsPictureInPicture="true" android:resizeableActivity="true" tools:node="merge" />

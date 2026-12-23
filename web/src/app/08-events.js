@@ -129,8 +129,6 @@ function segChange(name, v, btn) {
     case 'auto': R.auto = +v; clearInterval(R.autoH); if (R.auto) { if (S.r.layout !== 'scroll') { S.r.layout = 'scroll'; save('r'); buildReader(); } let acc = 0; R.autoH = setInterval(() => { const f = $('#flow', R.el); if (!f || document.hidden) return; acc += .45 * R.auto; if (acc >= 1) { f.scrollTop += Math.floor(acc); acc %= 1; } }, 40); toast('Auto-scroll on. Tap the page to show controls, set Off to stop.'); } return refreshPanel();
     case 'sleep': if (!R.tts) R.tts = {on: false, s: firstSentence(), w: 0}; R.tts.sleep = v === '0' ? 0 : v; updateTTSUI(); return toast(v === '0' ? 'Sleep timer off' : 'Sleep timer set');
     case 'gtype': ov._g.type = v; ov._g.amount = v === 'pages' ? 25 : v === 'chapters' ? 1 : 30; return ov._draw();
-    case 'rmode': ov._r.mode = v; return ov._draw();
-    case 'rstyle': ov._r.style = v; return ov._draw();
     case 'pentool': penCfg.tool = v; return mark();
     case 'pdraw': penCfg.stylusOnly = v === 'stylus'; R.el.classList.toggle('fingerdraw', !penCfg.stylusOnly); toast(penCfg.stylusOnly ? 'Only a stylus draws. Fingers and mouse turn pages and select text.' : 'Fingers and mouse draw now. Use the side arrows to turn pages.'); return mark();
     default: mark();
@@ -167,9 +165,6 @@ document.addEventListener('click', e => {
   if (d.bmmore) return menu(t, mItems([['open','Open at this page','book'],['note','Edit note','edit'],['style','Change design','bm'],['del','Remove','trash']]), v => { const m = S.bms.find(x => x.id === d.bmmore); if (v === 'open') goBm(m); if (v === 'note') { const n = prompt2(m); } if (v === 'style') { m.design = S.designs[(S.designs.findIndex(x => x.id === m.design) + 1) % S.designs.length].id; save('bms'); render(true); } if (v === 'del') { S.bms = S.bms.filter(x => x !== m); save('bms'); render(true); toast('Bookmark removed', 'Undo', () => { S.bms.push(m); save('bms'); render(true); }); } });
   if (d.gobm) return goBm(S.bms.find(x => x.id === d.gobm));
   if (d.gday) { const g = t.closest('.ov')._g, i = +d.gday; g.days = g.days.includes(i) ? g.days.filter(x => x !== i) : [...g.days, i]; return t.closest('.ov')._draw(); }
-  if (d.rday) { const r = t.closest('.ov')._r, i = +d.rday; r.days = r.days.includes(i) ? r.days.filter(x => x !== i) : [...r.days, i]; return t.closest('.ov')._draw(); }
-  if (d.radd !== undefined) { const ov = t.closest('.ov'); ov._r.times.push('12:30'); return ov._draw(); }
-  if (d.rdel) { const ov = t.closest('.ov'); ov._r.times.splice(+d.rdel, 1); return ov._draw(); }
   if (d.copy || d.copytext) { const txt = d.copytext || $('#' + d.copy).textContent; (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copied'), () => toast('Copying is blocked in this preview; select the text instead')); return; }
   if (d.pal) return;
   if (d.ttsget !== undefined) return ttsGet();
@@ -305,8 +300,9 @@ function act(a, t) {
     newshelf: () => shelfSheet(),
     railmenu: () => { const a = app(); if (a.dataset.railopen) delete a.dataset.railopen; else a.dataset.railopen = '1'; },
     sharebook: () => shareBookSheet(byId(id)),
-    bookmore: () => { const b = byId(id); menu(t, mItems([...(b.status !== 'finished' ? [['fin','Mark as finished','check']] : []), ['shelf','Shelves','lib'], ['dl','Save a copy of the file','dl'], ['rset','Reading settings for this book','sliders'], '-', ['rm','Remove from library','trash']]), v => {
+    bookmore: () => { const b = byId(id); menu(t, mItems([...(b.status !== 'finished' ? [['fin','Mark as finished','check']] : []), ['shelf','Shelves','lib'], ['dl','Save a copy of the file','dl'], ['rset','Reading settings for this book','sliders'], ...(b.status !== 'finished' ? [['remind', rxHas(b) ? 'Change its reminder' : 'Remind me to read this', 'bell']] : []), '-', ['rm','Remove from library','trash']]), v => {
       if (v === 'fin') markFinished(id);
+      if (v === 'remind') rxForBook(b);
       if (v === 'shelf') editSheet(id);
       if (v === 'dl') API.storage.loadBook(b.hash).then(x => x ? API.saveFiles([{name: b.path || (b.t + '.' + b.fmt.toLowerCase()), data: x}]).then(n => n && toast('Saved'), e => toast(String(e.message || e))) : toast("The file isn't on this device"));
       if (v === 'rset') go('prefs-bookr');
@@ -371,7 +367,6 @@ document.addEventListener('input', e => {
   if (d.colr) { S.prefs.col[d.colr] = +t.value; t.parentElement.querySelector('output').textContent = t.value + '%'; save('prefs'); applyLook(); return; }
   if (d.colhl) { S.prefs.col.hl[d.colhl] = t.value; save('prefs'); applyLook(); return; }
   if (d.g) { const ov = t.closest('.ov'); ov._g[d.g] = +t.value; t.parentElement.querySelector('output').textContent = t.value + (d.g === 'amount' ? ' ' + (ov._g.type === 'minutes' ? 'min' : ov._g.type) : ''); return; }
-  if (d.rem && t.type === 'range') { const ov = t.closest('.ov'); ov._r[d.rem] = +t.value; t.parentElement.querySelector('output').textContent = t.value; return; }
   if (d.psize !== undefined) { penCfg.size = +t.value; return; }
   if (t.id === 'rscrub') { const f = +t.value / 100, lf = $('#rleft', R.el); if (lf) lf.textContent = `Go to ${Math.round(f * 100)}%`; return; }
   if (d.set && t.type === 'range') { setPath(d.set, +t.value); const o = t.parentElement.querySelector('output'); if (o) o.textContent = t.value + (d.set === 'prefs.textSize' ? '%' : 'px'); applyLook(); return; }
@@ -399,8 +394,6 @@ document.addEventListener('change', e => {
   if ((d.col || d.colr || d.colhex) && S.view === 'prefs' && !R.el) { render(true); return; }
   if (d.set && t.tagName === 'SELECT' && d.set.startsWith('rd.')) { setPath(d.set, t.value); if (R.el) { loadBookR(R.b); buildReader(); } toast('Default saved for every book'); return; }
   if (d.set && t.tagName === 'SELECT') { if (d.set.startsWith('x.')) return toast('Saved'); setPath(d.set, t.value); if (d.set.startsWith('prefs.libOpen')) { applyLibOpen(); toast('The library will open like this from now on'); } applyLook(); if (R.el) buildReader(); return; }
-  if (d.rem && t.type !== 'range') { const ov = t.closest('.ov'); ov._r[d.rem] = t.type === 'checkbox' ? t.checked : t.value; if (d.rem === 'on') ov._draw(); return; }
-  if (d.rtime) { t.closest('.ov')._r.times[+d.rtime] = t.value; return; }
   if (d.rb) { S.r[d.rb] = t.checked; save('r'); buildReader(); return; }
   if (false) { penCfg.stylusOnly = t.checked; toast(t.checked ? 'Only a stylus draws. Fingers and mouse turn pages and select text.' : 'Mouse and fingers draw too. Use the side arrows or keys to turn pages.'); return; }
   if (d.tset) {

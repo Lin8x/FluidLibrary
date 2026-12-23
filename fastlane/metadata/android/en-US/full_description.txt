@@ -7,7 +7,7 @@ FluidLibrary is a home for your ebooks, and a comfortable place to read them.
 <li>Read aloud with the device's voices, following along word by word</li>
 <li>A shelf of real spines, grid and list views, series, authors, shelves, ratings and filters</li>
 <li>Book details and covers from Open Library or Google Books, only when you ask</li>
-<li>Reading goals, streaks and stats</li>
+<li>Reading goals, reminders, streaks and stats</li>
 <li>Optional end-to-end encrypted sync through your own FluidLibrary server</li>
 </ul>
 <p>No account, no tracking, no ads. Books stay on your device.</p>

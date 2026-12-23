@@ -415,6 +415,66 @@
           "markdownDescription": "Denies the media_update command without any pre-configured scope."
         },
         {
+          "description": "Enables the remind_permission command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-remind-permission",
+          "markdownDescription": "Enables the remind_permission command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the remind_permission command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-remind-permission",
+          "markdownDescription": "Denies the remind_permission command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the remind_plan command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-remind-plan",
+          "markdownDescription": "Enables the remind_plan command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the remind_plan command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-remind-plan",
+          "markdownDescription": "Denies the remind_plan command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the remind_settings command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-remind-settings",
+          "markdownDescription": "Enables the remind_settings command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the remind_settings command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-remind-settings",
+          "markdownDescription": "Denies the remind_settings command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the remind_show command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-remind-show",
+          "markdownDescription": "Enables the remind_show command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the remind_show command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-remind-show",
+          "markdownDescription": "Denies the remind_show command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the remind_take command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-remind-take",
+          "markdownDescription": "Enables the remind_take command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the remind_take command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-remind-take",
+          "markdownDescription": "Denies the remind_take command without any pre-configured scope."
+        },
+        {
           "description": "Enables the set_secure command without any pre-configured scope.",
           "type": "string",
           "const": "allow-set-secure",
@@ -487,10 +547,10 @@
           "markdownDescription": "Denies the tts_voices command without any pre-configured scope."
         },
         {
-          "description": "Everything FluidLibrary's own window needs.\n#### This default permission set includes:\n\n- `allow-install-source`\n- `allow-install-apk`\n- `allow-keystore-put`\n- `allow-keystore-get`\n- `allow-keystore-clear`\n- `allow-app-cert-sha256`\n- `allow-set-secure`\n- `allow-tts-voices`\n- `allow-tts-speak`\n- `allow-tts-stop`\n- `allow-tts-get-voices`\n- `allow-media-update`\n- `allow-media-poll`\n- `allow-media-stop`\n- `allow-export-files`\n- `allow-share-files`",
+          "description": "Everything FluidLibrary's own window needs.\n#### This default permission set includes:\n\n- `allow-install-source`\n- `allow-install-apk`\n- `allow-keystore-put`\n- `allow-keystore-get`\n- `allow-keystore-clear`\n- `allow-app-cert-sha256`\n- `allow-set-secure`\n- `allow-tts-voices`\n- `allow-tts-speak`\n- `allow-tts-stop`\n- `allow-tts-get-voices`\n- `allow-media-update`\n- `allow-media-poll`\n- `allow-media-stop`\n- `allow-export-files`\n- `allow-share-files`\n- `allow-remind-plan`\n- `allow-remind-show`\n- `allow-remind-take`\n- `allow-remind-permission`\n- `allow-remind-settings`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Everything FluidLibrary's own window needs.\n#### This default permission set includes:\n\n- `allow-install-source`\n- `allow-install-apk`\n- `allow-keystore-put`\n- `allow-keystore-get`\n- `allow-keystore-clear`\n- `allow-app-cert-sha256`\n- `allow-set-secure`\n- `allow-tts-voices`\n- `allow-tts-speak`\n- `allow-tts-stop`\n- `allow-tts-get-voices`\n- `allow-media-update`\n- `allow-media-poll`\n- `allow-media-stop`\n- `allow-export-files`\n- `allow-share-files`"
+          "markdownDescription": "Everything FluidLibrary's own window needs.\n#### This default permission set includes:\n\n- `allow-install-source`\n- `allow-install-apk`\n- `allow-keystore-put`\n- `allow-keystore-get`\n- `allow-keystore-clear`\n- `allow-app-cert-sha256`\n- `allow-set-secure`\n- `allow-tts-voices`\n- `allow-tts-speak`\n- `allow-tts-stop`\n- `allow-tts-get-voices`\n- `allow-media-update`\n- `allow-media-poll`\n- `allow-media-stop`\n- `allow-export-files`\n- `allow-share-files`\n- `allow-remind-plan`\n- `allow-remind-show`\n- `allow-remind-take`\n- `allow-remind-permission`\n- `allow-remind-settings`"
         }
       ]
     }

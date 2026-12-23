@@ -68,7 +68,7 @@ views.stats = per => {
   const yearDone = st.finished_this_year || 0;
   const top = [...inPer.reduce((m, x) => m.set(x.book, (m.get(x.book) || 0) + (x.minutes || 0)), new Map())].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([id]) => byId(id)).filter(Boolean);
   const today = Math.round(st.today_minutes || 0);
-  return {title: 'Goals & stats', body: `<div class="ltool">${seg('per', [['week','Week'],['month','Month'],['year','Year'],['all','All time']], per)}<span class="grow"></span><button class="btn sm" data-act="goal">${ico('target', 16)}Goals</button></div>
+  return {title: 'Goals & stats', body: `<div class="ltool">${seg('per', [['week','Week'],['month','Month'],['year','Year'],['all','All time']], per)}<span class="grow"></span><button class="btn sm" data-act="goal">${ico('target', 16)}Goals</button><button class="btn sm" data-act="reminders">${ico('bell', 16)}Reminders</button></div>
   <div class="pad">
     <div class="cards">
       <div class="card"><div class="ringw">${ring(today / g, today + ' min', 'of ' + g)}<div><b>Today</b><div class="muted sm">${esc(goalText())}</div><div class="sm" style="margin-top:4px">${today >= g ? 'Goal reached. Nice!' : (g - today) + ' min to go'}</div></div></div></div>
@@ -94,27 +94,6 @@ function goalSheet() {
 `;
   const ov = sheet('Reading goals', `<div id="gbody">${draw()}</div>`, {foot: `<button class="btn pri" data-gsave>Save goals</button>`});
   ov._g = g; ov._draw = () => { $('#gbody', ov).innerHTML = draw(); };
-  ov.querySelector('[data-gsave]').onclick = () => { S.goal = g; save('goal'); closeOv(ov); render(true); toast('Goal saved: ' + goalText()); };
+  ov.querySelector('[data-gsave]').onclick = () => { S.goal = g; save('goal'); rxPlan(); closeOv(ov); render(true); toast('Goal saved: ' + goalText()); };
   return ov;
 }
-function remSheet() {
-  const r = clone(S.rem);
-  const draw = () => `${`<label class="row"><span class="grow"><b>Reading reminders</b><small>A nudge to read, on this device and your others</small></span><input type="checkbox" class="sw" data-rem="on" ${r.on ? 'checked' : ''}></label>`}
-    <div style="${r.on ? '' : 'opacity:.45;pointer-events:none'}">
-    <h3 style="margin-top:14px">When</h3>${seg('rmode', [['fixed','At set times'],['random','Random times'],['smart','When I usually read']], r.mode, true)}
-    ${r.mode === 'fixed' ? `<div style="display:grid;gap:8px;margin-top:12px">${r.times.map((t, i) => `<div style="display:flex;gap:8px"><input type="time" value="${t}" data-rtime="${i}" aria-label="Reminder time ${i + 1}">${r.times.length > 1 ? `<button class="ib" data-rdel="${i}" aria-label="Remove time">${ico('trash', 18)}</button>` : ''}</div>`).join('')}<button class="btn sm ghost" data-radd style="justify-self:start">${ico('plus', 16)}Add a time</button></div>` : ''}
-    ${r.mode === 'random' ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px"><label class="fld"><span>From</span><input type="time" value="${r.from}" data-rem="from"></label><label class="fld"><span>To</span><input type="time" value="${r.to}" data-rem="to"></label></div><label class="sl" style="grid-template-columns:auto 1fr 40px"><span>Nudges a day</span><input type="range" min="1" max="5" value="${r.count}" data-rem="count"><output>${r.count}</output></label>` : ''}
-    ${r.mode === 'smart' ? `<p class="muted sm" style="margin-top:10px">FluidLibrary learns when you usually open a book (right now around 9:40 PM) and reminds you then. This stays on your devices.</p>` : ''}
-    <h3 style="margin-top:16px">Days</h3><div class="goal-days">${DAYS.map((d, i) => `<button data-rday="${i}" class="${r.days.includes(i) ? 'on' : ''}" aria-pressed="${r.days.includes(i)}">${d}</button>`).join('')}</div>
-    ${sw('x.ifgoal', true, 'Skip if I already hit today\'s goal')}${`<label class="row"><span class="grow">Streak at risk<small>One extra nudge at 8 PM if you haven't read today</small></span><input type="checkbox" class="sw" data-rem="streak" ${r.streak ? 'checked' : ''}></label>`}
-    <div class="row"><span class="grow">Quiet hours</span><input type="time" value="${r.quietFrom}" style="width:auto" data-rem="quietFrom" aria-label="Quiet from"> to <input type="time" value="${r.quietTo}" style="width:auto" data-rem="quietTo" aria-label="Quiet until"></div>
-    <h3 style="margin-top:14px">Tone</h3>${seg('rstyle', [['gentle','Gentle'],['coach','Motivating'],['book','Just the book']], r.style, true)}
-    <div class="notif"><span class="ic">${ico('book', 18)}</span><div><b class="sm">FluidLibrary · now</b><div class="sm">${{gentle:'A few pages of The Lantern Cartographer before bed? You\'re 6 minutes from the end of the chapter.', coach:'12 minutes left on today\'s goal. Keep your 12-day streak going!', book:'The Lantern Cartographer · Chapter 2 · 6 min left'}[r.style]}</div><small>Tap to open right where you stopped</small></div></div>
-    <p class="muted xs">Android and desktop use system notifications. The web app asks for permission the first time.</p></div>`;
-  const ov = sheet('Reminders', `<div id="rbody2">${draw()}</div>`, {foot: `<button class="btn ghost" data-rtest>Send a test</button><button class="btn pri" data-rsave>Save</button>`});
-  ov._r = r; ov._draw = () => { $('#rbody2', ov).innerHTML = draw(); };
-  ov.querySelector('[data-rsave]').onclick = () => { S.rem = r; save('rem'); closeOv(ov); render(true); toast(r.on ? 'Reminders saved' : 'Reminders off'); };
-  ov.querySelector('[data-rtest]').onclick = () => toast('Test notification sent to this device');
-  return ov;
-}
-
