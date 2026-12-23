@@ -497,7 +497,7 @@ function banners() {
   return '';
 }
 function emptyLibrary() {
-  return `<div class="empty"><div class="drop" id="drop">${logo(64)}<h2 style="margin-top:10px">Bring your books in</h2><p class="muted">Drop EPUB, PDF, MOBI, AZW3, CBZ, CBR, FB2, DJVU or TXT files here. They stay on this device, and nothing needs an account.</p>
+  return `<div class="empty"><div class="drop" id="drop">${art('shelf', '168 208 688 612', 168)}<h2 style="margin-top:10px">Bring your books in</h2><p class="muted">Drop EPUB, PDF, MOBI, AZW3, CBZ, CBR, FB2, DJVU or TXT files here. They stay on this device, and nothing needs an account.</p>
     <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn pri" data-act="fakepick">${ico('plus', 18)}Choose files</button><button class="btn" data-act="import">Watched folder, Calibre or OPDS</button></div></div>
     <p class="muted sm">Already use FluidLibrary on another device? <a href="#prefs-devices">Link it</a> and your library syncs here.</p></div>`;
 }
@@ -565,7 +565,7 @@ views.library = () => {
   if (L.sv === 'wish') return {title: 'Library', body: tool + svRow + `<div class="pad"><div class="cards">${wishlist.map((w, i) => `<div class="card" style="display:flex;gap:14px"><div style="width:70px;flex:none">${cover({t:w.t, a:w.a, c:w.c, fmt:'EPUB'})}</div><div style="flex:1"><b>${esc(w.t)}</b><div class="muted sm">${esc(w.a)}</div><div style="margin:8px 0"><b>${w.price}</b> <span class="pill acc">Alert at ${w.alert}</span></div><div class="sm muted">${esc(w.note)} · ${esc(w.lib)}</div><div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"><button class="btn sm" data-act="libby">Borrow with Libby</button><button class="btn sm ghost" data-act="pricealert">Price alert</button></div></div></div>`).join('')}</div><p class="muted sm" style="margin-top:14px">Prices come from stores you pick in Settings › Library. FluidLibrary only links to them.</p></div>`};
   const list = libList();
   let body = tool + svRow + activePills() + (S.demo !== 'normal' ? `<div class="pad" style="padding-bottom:0">${banners()}</div>` : '');
-  if (!list.length) body += `<div class="empty"><h2>No books match</h2><p class="muted">Try fewer filters or a different search.</p><button class="btn" data-act="clearf">Clear filters</button></div>`;
+  if (!list.length) body += `<div class="empty">${art('glasses', '200 190 624 640')}<h2>No books match</h2><p class="muted">Try fewer filters or a different search.</p><button class="btn" data-act="clearf">Clear filters</button></div>`;
   else if (L.layout === 'grid') body += libGroups(list).map(([k, bs]) => `${S.lib.group !== 'none' ? `<div class="secthead" style="margin:18px clamp(14px,3cqw,32px) 0"><h2>${esc(k)}</h2><span class="muted sm">${bs.length}</span></div>` : ''}<div class="grid" style="--gs:${L.gs}px">${bs.map(tile).join('')}</div>`).join('');
   else if (L.layout === 'list') body += `<div class="listwrap"><table class="ltab"><thead><tr>${[['title','Title'],['author','Author'],['series','Series'],['prog','Progress'],['rating','Rating'],['pages','Length'],['added','Added']].map(([k, l]) => `<th data-sortcol="${k}" aria-sort="${L.sort === k ? (L.dir > 0 ? 'ascending' : 'descending') : 'none'}" class="${['series','added','pages'].includes(k) ? 'hide-sm' : ''}">${l}${L.sort === k ? (L.dir > 0 ? ' ↑' : ' ↓') : ''}</th>`).join('')}<th class="hide-sm">Format</th></tr></thead><tbody>
       ${list.map(b => `<tr data-book="${b.id}" tabindex="0"><td><div style="display:flex;gap:10px;align-items:center"><span style="width:32px;flex:none">${cover(b)}</span><b>${esc(b.t)}</b></div></td><td>${esc(b.a)}</td><td class="hide-sm">${b.series ? `${esc(b.series[0])} #${b.series[1]}` : '<span class="muted">·</span>'}</td><td style="min-width:80px"><div class="bar"><i style="width:${b.prog * 100}%"></i></div><small class="muted">${status(b)}</small></td><td>${b.rating ? '★'.repeat(b.rating) : '<span class="muted">·</span>'}</td><td class="hide-sm">${b.pages} p</td><td class="hide-sm">${b.added.toLocaleDateString('en-US', {month:'short', day:'numeric'})}</td><td class="hide-sm"><span class="pill">${b.fmt}</span></td></tr>`).join('')}</tbody></table></div>`;
@@ -5544,16 +5544,20 @@ function icoSvg(id, tile, o = {}) {
   else if (light && c.id === 'spines') tones = ['#cf3b45', '#3576d0', '#ffdf9a'];
   else if (light) tones = defT.map(x => lumOfHex(x) > .82 ? ICO_TILES[c.tile === 'sand' ? 'forest' : c.tile][1] : x);
   const obj = simple ? c.small(...tones) : c.full(tile);
-  const flat = o.minimal ? `<path d="${ICO_SQ}" fill="${flatT}"/>` : `<path d="${ICO_SQ}" fill="url(#t)"/>${o.small ? '' : `<path d="${ICO_SQ}" fill="url(#glow)"/>`}`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${o.small ? '100 100 824 824' : '0 0 1024 1024'}" role="img"><defs>${icoLG('t', [[0, t[0]], [1, t[1]]])}
-    <radialGradient id="glow" cx=".5" cy="0" r=".75"><stop offset="0" stop-color="#fff" stop-opacity="${light ? 0 : tile === 'dark' ? .1 : .3}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+  // o.part: 'tile' or 'object' for one layer alone (Android draws them separately). o.bleed: the tile
+  // fills the whole canvas, for systems that cut the shape themselves. o.view: another viewBox.
+  const shape = o.bleed || o.part === 'tile' ? 'M-600 -600H1624V1624H-600Z' : ICO_SQ;
+  const flat = o.minimal ? `<path d="${shape}" fill="${flatT}"/>` : `<path d="${shape}" fill="url(#t)"/>${o.small ? '' : `<path d="${shape}" fill="url(#glow)"/>`}`;
+  const bare = simple || o.bleed || o.part;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${o.view || (o.small ? '100 100 824 824' : '0 0 1024 1024')}" role="img"><defs><linearGradient id="t" gradientUnits="userSpaceOnUse" x1="0" y1="100" x2="0" y2="924"><stop offset="0" stop-color="${t[0]}"/><stop offset="1" stop-color="${t[1]}"/></linearGradient>${simple ? '' : `
+    <radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="512" cy="100" r="618"><stop offset="0" stop-color="#fff" stop-opacity="${light ? 0 : tile === 'dark' ? .1 : .3}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
     ${icoLG('rim', [[0, '#fff', .75], [.3, '#fff', .12], [1, '#000', .12]])}${icoLG('side', [[0, '#fff', 0], [.5, '#000', 0], [1, '#000', .12]])}${icoLG('rb', [[0, '#ff6b78'], [.5, '#e32c42'], [1, '#a60f28']], .4, 1)}
     <filter id="ts" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="12" stdDeviation="13" flood-opacity=".32"/></filter>
     <filter id="obj" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#0a0610" flood-opacity=".28"/><feDropShadow dx="0" dy="20" stdDeviation="20" flood-color="#0a0610" flood-opacity=".3"/></filter>
     <filter id="con" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#0a0610" flood-opacity=".32"/></filter>
-    <clipPath id="sq"><path d="${ICO_SQ}"/></clipPath></defs>
-  <g id="tile"${simple ? '' : ' filter="url(#ts)"'}>${flat}</g><g id="object" clip-path="url(#sq)">${obj}</g>
-  ${simple ? '' : `<g id="gloss" clip-path="url(#sq)"><path d="${ICO_SQ}" fill="none" stroke="url(#rim)" stroke-width="7"/></g>`}</svg>`;
+    <clipPath id="sq"><path d="${ICO_SQ}"/></clipPath>`}</defs>
+  ${o.part === 'object' ? '' : `<g id="tile"${bare ? '' : ' filter="url(#ts)"'}>${flat}</g>`}${o.part === 'tile' ? '' : `<g id="object"${bare ? '' : ' clip-path="url(#sq)"'}>${obj}</g>`}
+  ${bare ? '' : `<g id="gloss" clip-path="url(#sq)"><path d="${ICO_SQ}" fill="none" stroke="url(#rim)" stroke-width="7"/></g>`}</svg>`;
 }
 function lumOfHex(h) { const n = parseInt(h.slice(1, 7), 16); return (.299 * (n >> 16) + .587 * (n >> 8 & 255) + .114 * (n & 255)) / 255; }
 /* ---------- round 15: app icon options, the app icon setting, settings icon tiles ---------- */
@@ -5576,9 +5580,12 @@ const aiVars = c => [['default', 'Default'], ['dark', 'Dark'], ['light', 'Light'
 const aiNum = id => ICO_CONCEPTS.findIndex(c => c.id === id) + 1;
 function aiApply(id, v) { S.icon = {id, v}; save('icon'); const b = $('.brand'); if (b) b.innerHTML = logo() + '<span>FluidLibrary</span>'; }
 
+// A 3D picture for an empty screen: a concept's object without its tile.
+const art = (id, view, s = 132) => `<img class="art" src="data:image/svg+xml,${encodeURIComponent(icoSvg(id, undefined, {part: 'object', view}))}" width="${s}" height="${s}" alt="">`;
+
 /* ---- the options page (for choosing; not part of the app) ---- */
 function aiGallery() {
-  const ov = sheet('App icon options', `<p class="muted" style="margin:12px 0 4px">Twelve original ideas, all on the same grid with the same light. Open one to see it small, on different backgrounds and in its other colors. Then tell Claude the numbers you like.</p>
+  const ov = sheet('App icon options', `<p class="muted" style="margin:12px 0 4px">Twelve original ideas, all on the same grid with the same light. Open one to see it small, on different backgrounds and in its other colors. You picked number 1, Three spines.</p>
     <div class="aigrid">${ICO_CONCEPTS.map((c, i) => `<button class="aicard ${S.icon.id === c.id ? 'on' : ''}" data-ai="open" data-id="${c.id}">${aiImg(c.id, 'default', 150)}<b>${i + 1}. ${c.n}</b><small>${c.d}</small></button>`).join('')}</div>
     <h3 style="margin-top:26px">All together at home-screen size</h3>
     <div class="aibgs">${[['light', 'Light'], ['dark', 'Dark'], ['photo', 'Colorful']].map(([k, l]) => `<div class="aibg ${k}" aria-label="${l} background">${ICO_CONCEPTS.map(c => `<span>${aiImg(c.id, 'default', 60, {crop: true})}</span>`).join('')}</div>`).join('')}</div>`,

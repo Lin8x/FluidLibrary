@@ -77,7 +77,9 @@ const P = {
   ink:'<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
 };
 const ico = (n, s = 20) => `<svg class="i" viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true">${P[n] || ''}</svg>`;
-const logo = (s = 32) => `<svg width="${s}" height="${s}" aria-hidden="true"><use href="#logo"/></svg>`;
+const logo = (s = 32) => `<img class="applogo" src="${API.appicon.src(S.icon, s * devicePixelRatio)}" width="${s}" height="${s}" alt="">`;
+// A 3D picture for an empty screen (public/icons/art)
+const art = (n, s = 132) => `<img class="art" src="./icons/art/${n}.svg" width="${s}" height="${s}" alt="">`;
 
 /* ---------- library data (from the core) ---------- */
 // Books come from the core as entities; the UI works with this simpler shape.

@@ -49,7 +49,9 @@ fi
 if [ "$uninstall" = 1 ]; then
   rm -rf "$app_dir" "$bin_dir/fluidlibrary" \
     "$data_home/applications/$APP_ID.desktop" \
-    "$data_home/icons/hicolor/256x256/apps/$APP_ID.png"
+    "$data_home"/icons/hicolor/*/apps/"$APP_ID".png \
+    "$data_home/icons/hicolor/scalable/apps/$APP_ID.svg" \
+    "$data_home/icons/hicolor/symbolic/apps/$APP_ID-symbolic.svg"
   if [ "$purge" = 1 ]; then
     rm -rf "$user_data"
     say "FluidLibrary and its data were removed."
@@ -132,7 +134,11 @@ else
   mkdir -p "$bin_dir" "$data_home/applications" "$data_home/icons/hicolor/256x256/apps"
   ln -sf "$app_dir/fluidlibrary" "$bin_dir/fluidlibrary"
   sed "s|^Exec=.*|Exec=$app_dir/fluidlibrary %U|" "$app_dir/$APP_ID.desktop" > "$data_home/applications/$APP_ID.desktop"
-  cp "$app_dir/icon.png" "$data_home/icons/hicolor/256x256/apps/$APP_ID.png"
+  if [ -d "$app_dir/icons/hicolor" ]; then
+    cp -R "$app_dir/icons/hicolor" "$data_home/icons/"
+  else
+    cp "$app_dir/icon.png" "$data_home/icons/hicolor/256x256/apps/$APP_ID.png"
+  fi
   command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$data_home/applications" 2>/dev/null || true
   say "Installed to $app_dir"
   case ":$PATH:" in *":$bin_dir:"*) ;; *) echo "Add $bin_dir to your PATH to run 'fluidlibrary' from a terminal." ;; esac

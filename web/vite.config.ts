@@ -11,6 +11,8 @@ function serviceWorker(): Plugin {
     apply: "build",
     generateBundle(_, bundle) {
       const files = Object.keys(bundle).filter((f) => !f.endsWith(".map"));
+      // The pictures the app itself shows, so they work offline too.
+      for (const d of ["icons/app", "icons/art"]) files.push(...readdirSync(new URL(`./public/${d}/`, import.meta.url)).map((f) => `${d}/${f}`));
       const src = readFileSync(new URL("./src/sw.js", import.meta.url), "utf8")
         .replace("__VERSION__", version)
         .replace("__FILES__", JSON.stringify(["./", ...files.map((f) => "./" + f)]));

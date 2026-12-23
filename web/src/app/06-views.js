@@ -21,7 +21,7 @@ views.bookmarks = tab => {
   if (tab === 'saved') {
     const list = S.bms.filter(m => !S.bmFilter || m.book == S.bmFilter);
     const g = new Map(); list.forEach(m => { if (!g.has(m.book)) g.set(m.book, []); g.get(m.book).push(m); });
-    return {title: 'Bookmarks', body: head + `<div class="pad">${list.length ? [...g].filter(([id]) => byId(id)).map(([id, ms]) => `<div class="secthead" style="margin-top:8px"><h2>${esc(byId(id).t)}</h2><span class="muted sm">${ms.length}</span></div><div class="bmlist">${ms.map(m => `<div style="display:flex;gap:6px;align-items:center">${bmItem(m)}<button class="ib" data-bmmore="${m.id}" aria-label="Bookmark options">${ico('more')}</button></div>`).join('')}</div>`).join('') : `<div class="empty">${ico('bm', 40)}<h2>No bookmarks yet</h2><p class="muted">Tap the bookmark at the top of any page. It shows up here and as a ribbon on your shelf.</p></div>`}
+    return {title: 'Bookmarks', body: head + `<div class="pad">${list.length ? [...g].filter(([id]) => byId(id)).map(([id, ms]) => `<div class="secthead" style="margin-top:8px"><h2>${esc(byId(id).t)}</h2><span class="muted sm">${ms.length}</span></div><div class="bmlist">${ms.map(m => `<div style="display:flex;gap:6px;align-items:center">${bmItem(m)}<button class="ib" data-bmmore="${m.id}" aria-label="Bookmark options">${ico('more')}</button></div>`).join('')}</div>`).join('') : `<div class="empty">${art('ribbon')}<h2>No bookmarks yet</h2><p class="muted">Tap the bookmark at the top of any page. It shows up here and as a ribbon on your shelf.</p></div>`}
       <p class="muted sm" style="margin-top:20px">Each bookmark uses one of your designs, so it looks the same on the shelf, in the reader and when you print it.</p></div>`};
   }
   if (tab === 'designs') return {title: 'Bookmarks', body: head + `<div class="pad"><div class="presets" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px">${S.designs.map(d => `<div class="card" style="padding:12px;text-align:center"><div style="height:200px;display:flex;justify-content:center">${bmSvg(d, 70, 210)}</div><b style="display:block;margin-top:8px">${esc(d.name)}</b><span class="muted xs">${S.bms.filter(m => m.design === d.id).length} bookmarks${S.defDesign === d.id ? ' · default' : ''}</span>
@@ -82,7 +82,7 @@ views.stats = per => {
       <div class="card"><h2>When you read</h2><div class="cols" style="height:110px">${hours.map((v, i) => `<div><i style="height:${v / hmx * 100}%;max-width:10px"></i>${i % 6 === 0 ? (i ? i + 'h' : '12a') : ''}</div>`).join('')}</div></div>
       <div class="card"><h2>Reading calendar</h2><div class="heat" role="img" aria-label="Days you read over the last six months">${heat.map(c => `<i class="${c}"></i>`).join('')}</div><p class="muted sm" style="margin-top:8px">Last 26 weeks · darker means longer</p></div>
     </div>
-    ${top.length ? `<div class="secthead"><h2>Most read</h2></div><div class="hscroll">${top.map(mini).join('')}</div>` : ''}` : `<div class="empty" style="margin-top:20px"><h2>No reading time yet</h2><p class="muted">Open a book and read for a bit. Your minutes, streaks and charts show up here.</p></div>`}
+    ${top.length ? `<div class="secthead"><h2>Most read</h2></div><div class="hscroll">${top.map(mini).join('')}</div>` : ''}` : `<div class="empty" style="margin-top:20px">${art('lamp')}<h2>No reading time yet</h2><p class="muted">Open a book and read for a bit. Your minutes, streaks and charts show up here.</p></div>`}
   </div>`};
 };
 function goalSheet() {

@@ -6,6 +6,8 @@
 //! service, no tray icon, and closing the window quits the app.
 
 #[cfg(desktop)]
+mod icon;
+#[cfg(desktop)]
 mod remind;
 mod update;
 
@@ -382,7 +384,10 @@ pub fn run() {
     b.setup(|app| {
         update::finish_pending(app.handle());
         #[cfg(desktop)]
-        remind::start(app.handle());
+        {
+            remind::start(app.handle());
+            icon::start(app.handle());
+        }
         Ok(())
     })
     .invoke_handler(tauri::generate_handler![
@@ -403,6 +408,10 @@ pub fn run() {
         web_get,
         web_get_range,
         export_files,
+        #[cfg(desktop)]
+        icon::app_icon,
+        #[cfg(desktop)]
+        icon::set_app_icon,
         #[cfg(desktop)]
         remind::remind_plan,
         #[cfg(desktop)]

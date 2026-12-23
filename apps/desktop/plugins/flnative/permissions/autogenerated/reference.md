@@ -25,6 +25,7 @@ Everything FluidLibrary's own window needs.
 - `allow-remind-take`
 - `allow-remind-permission`
 - `allow-remind-settings`
+- `allow-app-icon`
 
 ## Permission Table
 
@@ -57,6 +58,32 @@ Enables the app_cert_sha256 command without any pre-configured scope.
 <td>
 
 Denies the app_cert_sha256 command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`flnative:allow-app-icon`
+
+</td>
+<td>
+
+Enables the app_icon command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`flnative:deny-app-icon`
+
+</td>
+<td>
+
+Denies the app_icon command without any pre-configured scope.
 
 </td>
 </tr>

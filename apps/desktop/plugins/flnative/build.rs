@@ -20,6 +20,7 @@ const COMMANDS: &[&str] = &[
     "remind_take",
     "remind_permission",
     "remind_settings",
+    "app_icon",
 ];
 
 fn main() {

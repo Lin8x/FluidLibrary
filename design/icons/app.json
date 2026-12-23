@@ -1,0 +1,13 @@
+{
+  "icon": "spines",
+  "variants": [
+    { "id": "default", "name": "Default", "tile": "default" },
+    { "id": "dark", "name": "Dark", "tile": "dark" },
+    { "id": "light", "name": "Light", "tile": "light" },
+    { "id": "minimal", "name": "Minimal", "tile": "default" },
+    { "id": "ocean", "name": "Ocean", "tile": "ocean" },
+    { "id": "forest", "name": "Forest", "tile": "forest" },
+    { "id": "ruby", "name": "Ruby", "tile": "ruby" },
+    { "id": "plum", "name": "Plum", "tile": "plum" }
+  ]
+}

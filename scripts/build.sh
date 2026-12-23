@@ -38,7 +38,8 @@ desktop() {
       cp "$rel/fluidlibrary" "$t/"
       cp packaging/linux/io.github.lin8x.fluidlibrary.desktop packaging/linux/io.github.lin8x.fluidlibrary.metainfo.xml install.sh LICENSE "$t/"
       sed -i "s/@VERSION@/$VERSION/; s/@DATE@/$(date +%F)/" "$t/io.github.lin8x.fluidlibrary.metainfo.xml"
-      cp apps/desktop/src-tauri/icons/128x128@2x.png "$t/icon.png"
+      cp apps/desktop/src-tauri/icons/128x128@2x.png "$t/icon.png"  # older install.sh copies look for this name
+      cp -R apps/desktop/src-tauri/icons/linux "$t/icons"
       tar -C "$(dirname "$t")" -czf "dist/FluidLibrary-linux-$arch.tar.gz" FluidLibrary
       ;;
     Darwin)

@@ -24,8 +24,8 @@
             </intent-filter>
         </receiver>
         <service android:name="io.github.lin8x.fluidlibrary.flnative.ReadingService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
-        <!-- the reader can shrink into a floating window (picture-in-picture) while it reads -->
-        <activity android:name="io.github.lin8x.fluidlibrary.MainActivity" android:supportsPictureInPicture="true" android:resizeableActivity="true" tools:node="merge" />
+        <!-- AppActivity: see scripts/android-icons.sh. The reader can shrink into a floating window (picture-in-picture) while it reads -->
+        <activity android:name="io.github.lin8x.fluidlibrary.AppActivity" android:supportsPictureInPicture="true" android:resizeableActivity="true" tools:node="merge" />
         <provider
             android:name="io.github.lin8x.fluidlibrary.flnative.UpdateFileProvider"
             android:authorities="${applicationId}.fbupdates"

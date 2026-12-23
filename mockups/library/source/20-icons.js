@@ -18,9 +18,12 @@ const aiVars = c => [['default', 'Default'], ['dark', 'Dark'], ['light', 'Light'
 const aiNum = id => ICO_CONCEPTS.findIndex(c => c.id === id) + 1;
 function aiApply(id, v) { S.icon = {id, v}; save('icon'); const b = $('.brand'); if (b) b.innerHTML = logo() + '<span>FluidLibrary</span>'; }
 
+// A 3D picture for an empty screen: a concept's object without its tile.
+const art = (id, view, s = 132) => `<img class="art" src="data:image/svg+xml,${encodeURIComponent(icoSvg(id, undefined, {part: 'object', view}))}" width="${s}" height="${s}" alt="">`;
+
 /* ---- the options page (for choosing; not part of the app) ---- */
 function aiGallery() {
-  const ov = sheet('App icon options', `<p class="muted" style="margin:12px 0 4px">Twelve original ideas, all on the same grid with the same light. Open one to see it small, on different backgrounds and in its other colors. Then tell Claude the numbers you like.</p>
+  const ov = sheet('App icon options', `<p class="muted" style="margin:12px 0 4px">Twelve original ideas, all on the same grid with the same light. Open one to see it small, on different backgrounds and in its other colors. You picked number 1, Three spines.</p>
     <div class="aigrid">${ICO_CONCEPTS.map((c, i) => `<button class="aicard ${S.icon.id === c.id ? 'on' : ''}" data-ai="open" data-id="${c.id}">${aiImg(c.id, 'default', 150)}<b>${i + 1}. ${c.n}</b><small>${c.d}</small></button>`).join('')}</div>
     <h3 style="margin-top:26px">All together at home-screen size</h3>
     <div class="aibgs">${[['light', 'Light'], ['dark', 'Dark'], ['photo', 'Colorful']].map(([k, l]) => `<div class="aibg ${k}" aria-label="${l} background">${ICO_CONCEPTS.map(c => `<span>${aiImg(c.id, 'default', 60, {crop: true})}</span>`).join('')}</div>`).join('')}</div>`,

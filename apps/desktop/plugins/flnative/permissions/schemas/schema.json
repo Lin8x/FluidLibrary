@@ -307,6 +307,18 @@
           "markdownDescription": "Denies the app_cert_sha256 command without any pre-configured scope."
         },
         {
+          "description": "Enables the app_icon command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-app-icon",
+          "markdownDescription": "Enables the app_icon command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the app_icon command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-app-icon",
+          "markdownDescription": "Denies the app_icon command without any pre-configured scope."
+        },
+        {
           "description": "Enables the export_files command without any pre-configured scope.",
           "type": "string",
           "const": "allow-export-files",
@@ -547,10 +559,10 @@
           "markdownDescription": "Denies the tts_voices command without any pre-configured scope."
         },
         {
-          "description": "Everything FluidLibrary's own window needs.\n#### This default permission set includes:\n\n- `allow-install-source`\n- `allow-install-apk`\n- `allow-keystore-put`\n- `allow-keystore-get`\n- `allow-keystore-clear`\n- `allow-app-cert-sha256`\n- `allow-set-secure`\n- `allow-tts-voices`\n- `allow-tts-speak`\n- `allow-tts-stop`\n- `allow-tts-get-voices`\n- `allow-media-update`\n- `allow-media-poll`\n- `allow-media-stop`\n- `allow-export-files`\n- `allow-share-files`\n- `allow-remind-plan`\n- `allow-remind-show`\n- `allow-remind-take`\n- `allow-remind-permission`\n- `allow-remind-settings`",
+          "description": "Everything FluidLibrary's own window needs.\n#### This default permission set includes:\n\n- `allow-install-source`\n- `allow-install-apk`\n- `allow-keystore-put`\n- `allow-keystore-get`\n- `allow-keystore-clear`\n- `allow-app-cert-sha256`\n- `allow-set-secure`\n- `allow-tts-voices`\n- `allow-tts-speak`\n- `allow-tts-stop`\n- `allow-tts-get-voices`\n- `allow-media-update`\n- `allow-media-poll`\n- `allow-media-stop`\n- `allow-export-files`\n- `allow-share-files`\n- `allow-remind-plan`\n- `allow-remind-show`\n- `allow-remind-take`\n- `allow-remind-permission`\n- `allow-remind-settings`\n- `allow-app-icon`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Everything FluidLibrary's own window needs.\n#### This default permission set includes:\n\n- `allow-install-source`\n- `allow-install-apk`\n- `allow-keystore-put`\n- `allow-keystore-get`\n- `allow-keystore-clear`\n- `allow-app-cert-sha256`\n- `allow-set-secure`\n- `allow-tts-voices`\n- `allow-tts-speak`\n- `allow-tts-stop`\n- `allow-tts-get-voices`\n- `allow-media-update`\n- `allow-media-poll`\n- `allow-media-stop`\n- `allow-export-files`\n- `allow-share-files`\n- `allow-remind-plan`\n- `allow-remind-show`\n- `allow-remind-take`\n- `allow-remind-permission`\n- `allow-remind-settings`"
+          "markdownDescription": "Everything FluidLibrary's own window needs.\n#### This default permission set includes:\n\n- `allow-install-source`\n- `allow-install-apk`\n- `allow-keystore-put`\n- `allow-keystore-get`\n- `allow-keystore-clear`\n- `allow-app-cert-sha256`\n- `allow-set-secure`\n- `allow-tts-voices`\n- `allow-tts-speak`\n- `allow-tts-stop`\n- `allow-tts-get-voices`\n- `allow-media-update`\n- `allow-media-poll`\n- `allow-media-stop`\n- `allow-export-files`\n- `allow-share-files`\n- `allow-remind-plan`\n- `allow-remind-show`\n- `allow-remind-take`\n- `allow-remind-permission`\n- `allow-remind-settings`\n- `allow-app-icon`"
         }
       ]
     }

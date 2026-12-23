@@ -1152,3 +1152,12 @@ body.pipmode #app>*{visibility:hidden}
 .bstog small{font-size:11px;color:var(--ink2)}
 .row.dim{opacity:.55}
 .bsctl{display:flex;align-items:center;gap:12px;margin-left:auto;flex:none}
+
+/* ---------- app icon setting, settings icon tiles, pictures on empty screens ---------- */
+.aimg,.applogo,.art{display:block;flex:none;object-fit:contain}
+.stile{width:var(--ts);height:var(--ts);border-radius:27%;flex:none;display:grid;place-items:center;color:#fff;background:linear-gradient(var(--t1),var(--t2));box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 1px 2px rgba(0,0,0,.28)}
+.stile svg.i{width:62%;height:62%;stroke-width:2.1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}
+.aipick{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:8px;margin:10px 0}
+.aipick button{display:grid;justify-items:center;gap:4px;padding:8px 4px 9px;border-radius:14px;border:2px solid transparent;font-size:12.5px;font-weight:600}
+.aipick button:hover{background:var(--bg2)}.aipick button.on{border-color:var(--acc);background:var(--accs)}
+.empty .art{margin:0 auto 6px}

@@ -52,6 +52,8 @@ try {
   page.on("pageerror", (e) => fail("page error: " + e.message));
   await page.goto(`http://localhost:${port}/`);
   await page.waitForSelector("#drop");
+  const { mkdirSync: mkdirs } = await import("node:fs"); mkdirs("test-results", { recursive: true });
+  await sleep(300); await page.screenshot({ path: "test-results/empty-library.png" });
 
   await page.evaluate((b64) => {
     const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
@@ -150,6 +152,28 @@ try {
       await page.screenshot({ path: `test-results/shape-${name}-${v}.png` });
     }
   }
+  // The app icon: every picture loads, picking one changes the tab icon and the logo and survives a
+  // reload, and the icons are drawn at their real sizes on light, dark and colored backgrounds.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const base = page.url().replace(/#.*$/, "");
+  await page.goto(base + "#prefs-appearance"); await page.waitForSelector("#aigroup");
+  await page.waitForFunction(() => [...document.querySelectorAll(".aipick img, .applogo")].every((i) => i.complete && i.naturalWidth > 0), null, { timeout: 5000 }).catch(() => fail("an app icon picture is missing"));
+  if ((await page.$$(".aipick button")).length !== 8) fail("expected 8 app icons to pick from");
+  await page.click('[data-ai="ocean"]'); await page.keyboard.press("ArrowRight");
+  const picked = () => page.evaluate(() => [document.querySelector(".aipick .on")?.dataset.ai, document.querySelector('link[rel="icon"]').getAttribute("href"), document.querySelector(".brand img").getAttribute("src")].join(" "));
+  const want = "forest ./icons/app/forest-32.png ./icons/app/forest-32.png";
+  if ((await picked()) !== want) fail("picking an app icon: " + (await picked()));
+  await page.reload(); await page.waitForSelector("#aigroup");
+  if ((await picked()) !== want) fail("the app icon wasn't kept: " + (await picked()));
+  await page.$eval("#aigroup", (e) => e.scrollIntoView()); await page.screenshot({ path: "test-results/app-icon-picker.png" });
+  await page.setViewportSize({ width: 390, height: 844 }); await sleep(300);
+  await page.$eval("#aigroup", (e) => e.scrollIntoView()); await page.screenshot({ path: "test-results/app-icon-picker-phone.png" });
+  await page.click('[data-ai="default"]');
+  const sheet = await browser.newPage({ viewport: { width: 1000, height: 620 } });
+  await sheet.goto(base); await sheet.waitForSelector(".brand img");
+  await sheet.setContent(["#f2f3f6", "#101114", "linear-gradient(120deg,#f7a072,#d65db1 45%,#4a6cf0)"].map((bg) => `<div style="background:${bg};padding:18px;display:flex;gap:18px;align-items:flex-end">${[["icon-192", 128], ["icon-192", 64], ["icon-192", 48], ["icon-32", 32], ["icon-32", 24], ["icon-32", 16]].map(([f, n]) => `<img src="${base}icons/${f}.png" width="${n}" height="${n}">`).join("")}${["dark", "light", "minimal", "ocean"].map((v) => `<img src="${base}icons/app/${v}-256.png" width="64" height="64">`).join("")}</div>`).join(""));
+  await sheet.waitForFunction(() => [...document.images].every((i) => i.complete && i.naturalWidth > 0), null, { timeout: 5000 }).catch(() => fail("an exported icon is missing"));
+  await sheet.screenshot({ path: "test-results/app-icon-sizes.png" });
   if (!process.exitCode) console.log("e2e passed");
 } catch (e) {
   fail(e.stack || e);

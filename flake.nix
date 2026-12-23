@@ -23,7 +23,8 @@
             };
             extraInstallCommands = ''
               install -Dm644 ${./packaging/linux/io.github.lin8x.fluidlibrary.desktop} $out/share/applications/io.github.lin8x.fluidlibrary.desktop
-              install -Dm644 ${./apps/desktop/src-tauri/icons/128x128 + "@2x.png"} $out/share/icons/hicolor/256x256/apps/io.github.lin8x.fluidlibrary.png
+              mkdir -p $out/share/icons
+              cp -R ${./apps/desktop/src-tauri/icons/linux/hicolor} $out/share/icons/hicolor
             '';
             meta = with pkgs.lib; {
               description = "Your ebook library and reader, private and offline";

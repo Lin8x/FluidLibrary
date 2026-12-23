@@ -58,10 +58,34 @@
     "linux": {
       "deb": {
         "desktopTemplate": null,
-        "section": "text"
+        "section": "text",
+        "files": {
+          "/usr/share/icons/hicolor/16x16/apps/fluidlibrary.png": "icons/linux/hicolor/16x16/apps/io.github.lin8x.fluidlibrary.png",
+          "/usr/share/icons/hicolor/22x22/apps/fluidlibrary.png": "icons/linux/hicolor/22x22/apps/io.github.lin8x.fluidlibrary.png",
+          "/usr/share/icons/hicolor/24x24/apps/fluidlibrary.png": "icons/linux/hicolor/24x24/apps/io.github.lin8x.fluidlibrary.png",
+          "/usr/share/icons/hicolor/48x48/apps/fluidlibrary.png": "icons/linux/hicolor/48x48/apps/io.github.lin8x.fluidlibrary.png",
+          "/usr/share/icons/hicolor/64x64/apps/fluidlibrary.png": "icons/linux/hicolor/64x64/apps/io.github.lin8x.fluidlibrary.png",
+          "/usr/share/icons/hicolor/96x96/apps/fluidlibrary.png": "icons/linux/hicolor/96x96/apps/io.github.lin8x.fluidlibrary.png",
+          "/usr/share/icons/hicolor/256x256/apps/fluidlibrary.png": "icons/linux/hicolor/256x256/apps/io.github.lin8x.fluidlibrary.png",
+          "/usr/share/icons/hicolor/scalable/apps/fluidlibrary.svg": "icons/linux/hicolor/scalable/apps/io.github.lin8x.fluidlibrary.svg",
+          "/usr/share/icons/hicolor/symbolic/apps/fluidlibrary-symbolic.svg": "icons/linux/hicolor/symbolic/apps/io.github.lin8x.fluidlibrary-symbolic.svg"
+        }
       },
       "appimage": {
         "bundleMediaFramework": false
+      },
+      "rpm": {
+        "files": {
+          "/usr/share/icons/hicolor/16x16/apps/fluidlibrary.png": "icons/linux/hicolor/16x16/apps/io.github.lin8x.fluidlibrary.png",
+          "/usr/share/icons/hicolor/22x22/apps/fluidlibrary.png": "icons/linux/hicolor/22x22/apps/io.github.lin8x.fluidlibrary.png",
+          "/usr/share/icons/hicolor/24x24/apps/fluidlibrary.png": "icons/linux/hicolor/24x24/apps/io.github.lin8x.fluidlibrary.png",
+          "/usr/share/icons/hicolor/48x48/apps/fluidlibrary.png": "icons/linux/hicolor/48x48/apps/io.github.lin8x.fluidlibrary.png",
+          "/usr/share/icons/hicolor/64x64/apps/fluidlibrary.png": "icons/linux/hicolor/64x64/apps/io.github.lin8x.fluidlibrary.png",
+          "/usr/share/icons/hicolor/96x96/apps/fluidlibrary.png": "icons/linux/hicolor/96x96/apps/io.github.lin8x.fluidlibrary.png",
+          "/usr/share/icons/hicolor/256x256/apps/fluidlibrary.png": "icons/linux/hicolor/256x256/apps/io.github.lin8x.fluidlibrary.png",
+          "/usr/share/icons/hicolor/scalable/apps/fluidlibrary.svg": "icons/linux/hicolor/scalable/apps/io.github.lin8x.fluidlibrary.svg",
+          "/usr/share/icons/hicolor/symbolic/apps/fluidlibrary-symbolic.svg": "icons/linux/hicolor/symbolic/apps/io.github.lin8x.fluidlibrary-symbolic.svg"
+        }
       }
     },
     "windows": {

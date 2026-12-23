@@ -145,15 +145,19 @@ function icoSvg(id, tile, o = {}) {
   else if (light && c.id === 'spines') tones = ['#cf3b45', '#3576d0', '#ffdf9a'];
   else if (light) tones = defT.map(x => lumOfHex(x) > .82 ? ICO_TILES[c.tile === 'sand' ? 'forest' : c.tile][1] : x);
   const obj = simple ? c.small(...tones) : c.full(tile);
-  const flat = o.minimal ? `<path d="${ICO_SQ}" fill="${flatT}"/>` : `<path d="${ICO_SQ}" fill="url(#t)"/>${o.small ? '' : `<path d="${ICO_SQ}" fill="url(#glow)"/>`}`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${o.small ? '100 100 824 824' : '0 0 1024 1024'}" role="img"><defs>${icoLG('t', [[0, t[0]], [1, t[1]]])}
-    <radialGradient id="glow" cx=".5" cy="0" r=".75"><stop offset="0" stop-color="#fff" stop-opacity="${light ? 0 : tile === 'dark' ? .1 : .3}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+  // o.part: 'tile' or 'object' for one layer alone (Android draws them separately). o.bleed: the tile
+  // fills the whole canvas, for systems that cut the shape themselves. o.view: another viewBox.
+  const shape = o.bleed || o.part === 'tile' ? 'M-600 -600H1624V1624H-600Z' : ICO_SQ;
+  const flat = o.minimal ? `<path d="${shape}" fill="${flatT}"/>` : `<path d="${shape}" fill="url(#t)"/>${o.small ? '' : `<path d="${shape}" fill="url(#glow)"/>`}`;
+  const bare = simple || o.bleed || o.part;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${o.view || (o.small ? '100 100 824 824' : '0 0 1024 1024')}" role="img"><defs><linearGradient id="t" gradientUnits="userSpaceOnUse" x1="0" y1="100" x2="0" y2="924"><stop offset="0" stop-color="${t[0]}"/><stop offset="1" stop-color="${t[1]}"/></linearGradient>${simple ? '' : `
+    <radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="512" cy="100" r="618"><stop offset="0" stop-color="#fff" stop-opacity="${light ? 0 : tile === 'dark' ? .1 : .3}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
     ${icoLG('rim', [[0, '#fff', .75], [.3, '#fff', .12], [1, '#000', .12]])}${icoLG('side', [[0, '#fff', 0], [.5, '#000', 0], [1, '#000', .12]])}${icoLG('rb', [[0, '#ff6b78'], [.5, '#e32c42'], [1, '#a60f28']], .4, 1)}
     <filter id="ts" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="12" stdDeviation="13" flood-opacity=".32"/></filter>
     <filter id="obj" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#0a0610" flood-opacity=".28"/><feDropShadow dx="0" dy="20" stdDeviation="20" flood-color="#0a0610" flood-opacity=".3"/></filter>
     <filter id="con" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#0a0610" flood-opacity=".32"/></filter>
-    <clipPath id="sq"><path d="${ICO_SQ}"/></clipPath></defs>
-  <g id="tile"${simple ? '' : ' filter="url(#ts)"'}>${flat}</g><g id="object" clip-path="url(#sq)">${obj}</g>
-  ${simple ? '' : `<g id="gloss" clip-path="url(#sq)"><path d="${ICO_SQ}" fill="none" stroke="url(#rim)" stroke-width="7"/></g>`}</svg>`;
+    <clipPath id="sq"><path d="${ICO_SQ}"/></clipPath>`}</defs>
+  ${o.part === 'object' ? '' : `<g id="tile"${bare ? '' : ' filter="url(#ts)"'}>${flat}</g>`}${o.part === 'tile' ? '' : `<g id="object"${bare ? '' : ' clip-path="url(#sq)"'}>${obj}</g>`}
+  ${bare ? '' : `<g id="gloss" clip-path="url(#sq)"><path d="${ICO_SQ}" fill="none" stroke="url(#rim)" stroke-width="7"/></g>`}</svg>`;
 }
 function lumOfHex(h) { const n = parseInt(h.slice(1, 7), 16); return (.299 * (n >> 16) + .587 * (n >> 8 & 255) + .114 * (n & 255)) / 255; }

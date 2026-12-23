@@ -11,6 +11,11 @@ const SECT = [
   ['About'],
   ['accessibility','Accessibility','eye'],['about','About & updates','info'],
 ];
+// Each section's icon is a white glyph on a small gradient tile, one color per section.
+const STILE = {general: ['#a3a9b5', '#6b7280'], appearance: ['#ff8fb8', '#d92d78'], animations: ['#c39bff', '#7d3fe0'], notifications: ['#ff8a80', '#dc2f2f'],
+  reading: ['#7ea2ff', '#2f55d8'], listening: ['#ffb163', '#e2660c'], translate: ['#5fd3c4', '#0f8a7d'], library: ['#c99a6b', '#7a4a24'],
+  sync: ['#6fd6f2', '#0f86b8'], data: ['#93a4bb', '#48596f'], accessibility: ['#6db7ff', '#1a5fd0'], about: ['#b7bcc6', '#7b8290']};
+const stile = (k, i, s = 26) => `<span class="stile" style="--t1:${(STILE[k] || STILE.general)[0]};--t2:${(STILE[k] || STILE.general)[1]};--ts:${s}px">${ico(i, Math.round(s * .62))}</span>`;
 const group = (title, inner) => `<div class="group">${title ? `<h3>${title}</h3>` : ''}${inner}</div>`;
 const selRow = (label, path, opts, sub = '') => `<div class="row"><span class="grow">${label}${sub ? `<small>${sub}</small>` : ''}</span><select data-set="${path}">${opts.map(o => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}" ${String(getPath(path)) === String(v) ? 'selected' : ''}>${esc(l)}</option>`; }).join('')}</select></div>`;
 const btnRow = (label, sub, btn, act, cls = '') => `<div class="row"><span class="grow">${label}${sub ? `<small>${sub}</small>` : ''}</span><button class="btn sm ${cls}" data-act="${act}">${btn}</button></div>`;
@@ -120,7 +125,7 @@ views.prefs = sec => {
   const cur = sec || (phone() ? null : 'general');
   // Subpages: [id, title, icon, parent, parent's title, phone title]
   const SUBP = {bookr: ['bookr', 'Books with their own settings', 'book', 'reading', 'Reading defaults', 'Per-book settings'], booksrc: ['booksrc', 'Online book sources', 'globe', 'library', 'Library & import', 'Online book sources']};
-  const nav = `<nav class="setnav" aria-label="Settings sections"><label class="search">${ico('search', 18)}<input id="setq" type="search" placeholder="Search settings" value="${esc(S.setQ || '')}" aria-label="Search settings"></label>${items.map(s => s.length === 1 ? `<h5>${s[0]}</h5>` : `<button data-go="prefs-${s[0]}" class="${cur === s[0] || (SUBP[cur] && SUBP[cur][3] === s[0]) ? 'on' : ''}">${ico(s[2], 19)}${s[1]}</button>`).join('')}</nav>`;
+  const nav = `<nav class="setnav" aria-label="Settings sections"><label class="search">${ico('search', 18)}<input id="setq" type="search" placeholder="Search settings" value="${esc(S.setQ || '')}" aria-label="Search settings"></label>${items.map(s => s.length === 1 ? `<h5>${s[0]}</h5>` : `<button data-go="prefs-${s[0]}" class="${cur === s[0] || (SUBP[cur] && SUBP[cur][3] === s[0]) ? 'on' : ''}">${stile(s[0], s[2])}${s[1]}</button>`).join('')}</nav>`;
   const st = SUBP[cur] || SECT.find(s => s[0] === cur);
   return {title: phone() && st ? (SUBP[cur] ? SUBP[cur][5] : st[1]) : 'Settings', back: phone() && sec ? (SUBP[sec] ? 'prefs-' + SUBP[sec][3] : 'prefs') : null, search: false, after: cur === 'bookr' ? brFilter : cur === 'sync' ? syncAfter : cur === 'data' ? dataAfter : null,
     body: `<div class="set ${sec ? 'sub' : ''}">${nav}<div class="setbody">${st ? `${SUBP[cur] ? `<button class="btn sm ghost hide-sm brback" data-go="prefs-${SUBP[cur][3]}">${ico('chevl', 16)}${SUBP[cur][4]}</button>` : ''}<h2 class="hide-sm">${st[1]}</h2>${SETS[cur]()}` : ''}</div></div>`};

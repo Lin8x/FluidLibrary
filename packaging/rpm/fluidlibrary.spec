@@ -25,14 +25,15 @@ Read EPUB, PDF, comics (CBZ), FB2 and TXT books with highlights, notes, bookmark
 install -Dm755 fluidlibrary %{buildroot}%{_bindir}/fluidlibrary
 install -Dm644 io.github.lin8x.fluidlibrary.desktop %{buildroot}%{_datadir}/applications/io.github.lin8x.fluidlibrary.desktop
 install -Dm644 io.github.lin8x.fluidlibrary.metainfo.xml %{buildroot}%{_datadir}/metainfo/io.github.lin8x.fluidlibrary.metainfo.xml
-install -Dm644 icon.png %{buildroot}%{_datadir}/icons/hicolor/256x256/apps/io.github.lin8x.fluidlibrary.png
+mkdir -p %{buildroot}%{_datadir}/icons
+cp -R icons/hicolor %{buildroot}%{_datadir}/icons/
 
 %files
 %license LICENSE
 %{_bindir}/fluidlibrary
 %{_datadir}/applications/io.github.lin8x.fluidlibrary.desktop
 %{_datadir}/metainfo/io.github.lin8x.fluidlibrary.metainfo.xml
-%{_datadir}/icons/hicolor/256x256/apps/io.github.lin8x.fluidlibrary.png
+%{_datadir}/icons/hicolor/*/apps/io.github.lin8x.fluidlibrary*
 
 %changelog
 * @RPMDATE@ Lin8x <lin8x.github@gmail.com> - @VERSION@-1

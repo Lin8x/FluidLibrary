@@ -1,6 +1,7 @@
 package io.github.lin8x.fluidlibrary.flnative
 
 import android.app.Activity
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -45,6 +46,7 @@ import javax.crypto.spec.GCMParameterSpec
 @InvokeArg class MediaArgs { var title: String = ""; var text: String = ""; var playing: Boolean = false; var bg: Boolean = true; var pip: Boolean = true }
 @InvokeArg class RemindPlanArgs { var plan: String = "[]"; var clear: Boolean = false }
 @InvokeArg class RemindShowArgs { var entry: String = "{}" }
+@InvokeArg class IconArgs { var id: String = "" }
 @InvokeArg class RemindAskArgs { var ask: Boolean = false }
 @InvokeArg class SpeakArgs { lateinit var text: String; var rate: Float = 1f; var pitch: Float = 1f; var volume: Float = 1f; var lang: String? = null; var voice: String? = null }
 
@@ -411,5 +413,33 @@ class NativePlugin(private val activity: Activity) : Plugin(activity) {
     fun remindSettings(invoke: Invoke) {
         activity.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         invoke.resolve(JSObject())
+    }
+
+    /**
+     * The launcher icon. Each one is an <activity-alias> (scripts/android-icons.sh writes them): ".MainActivity"
+     * is the default and ".Icon_<id>" the others, and exactly one is enabled. Turning the new one on first means
+     * the app never disappears from the launcher. Returns the id that is on.
+     */
+    @Command
+    fun appIcon(invoke: Invoke) {
+        val pm = activity.packageManager
+        val pkg = activity.packageName
+        val main = "$pkg.MainActivity"
+        try {
+            val all = pm.getPackageInfo(pkg, PackageManager.GET_ACTIVITIES or PackageManager.MATCH_DISABLED_COMPONENTS)
+                .activities.orEmpty().map { it.name }.filter { it == main || it.startsWith("$pkg.Icon_") }
+            fun idOf(name: String) = if (name == main) "default" else name.removePrefix("$pkg.Icon_")
+            fun state(name: String) = pm.getComponentEnabledSetting(ComponentName(pkg, name))
+            fun on(name: String) = state(name).let { it == PackageManager.COMPONENT_ENABLED_STATE_ENABLED || (it == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && name == main) }
+            fun turn(name: String, on: Boolean) = pm.setComponentEnabledSetting(ComponentName(pkg, name),
+                if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+            val id = invoke.parseArgs(IconArgs::class.java).id
+            if (id.isNotEmpty()) {
+                val want = all.find { idOf(it) == id } ?: return invoke.reject("no such icon")
+                if (!on(want)) turn(want, true)
+                all.filter { it != want && on(it) }.forEach { turn(it, false) }
+            }
+            invoke.resolve(JSObject().put("value", all.find { on(it) }?.let { idOf(it) } ?: "default"))
+        } catch (e: Exception) { invoke.reject(e.message ?: "couldn't change the icon") }
     }
 }
