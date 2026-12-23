@@ -1645,7 +1645,7 @@ dependencies = [
 
 [[package]]
 name = "flnative"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1655,7 +1655,7 @@ dependencies = [
 
 [[package]]
 name = "fluidlibrary-app"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "base64 0.22.1",
  "flnative",
@@ -1679,7 +1679,7 @@ dependencies = [
 
 [[package]]
 name = "fluidlibrary-core"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "argon2",
  "base64 0.22.1",
@@ -1697,7 +1697,7 @@ dependencies = [
 
 [[package]]
 name = "fluidlibrary-server"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "axum",
  "fluidlibrary-core",
@@ -1717,7 +1717,7 @@ dependencies = [
 
 [[package]]
 name = "fluidlibrary-wasm"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "fluidlibrary-core",
  "serde",
