@@ -18,8 +18,8 @@ const rxMin = t => RM.mins(t);
 const rxTime = t => new Date(2026, 0, 1, 0, rxMin(t)).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
 const rxQuiet = t => RM.isQuiet(rxMin(t), S.rem);
 const rxWinBad = i => rxMin(i.to) <= rxMin(i.from);
-const rxCtx = () => { const st = stats(); return {books: allBooks(), sessions: API.call('list', {kind: 'session'}), goal: S.goal, todayMinutes: Math.round(st.today_minutes || 0), streak: st.streak || 0}; };
-const rxUsual = () => { const u = RM.usualTime(API.call('list', {kind: 'session'}), S.rem); return {known: u != null, t: RM.hhmm(u ?? RM.USUAL_DEFAULT)}; };
+const rxCtx = () => { const st = stats(); return {books: allBooks(), sessions: API.call('list', {kind: 'session'}).filter(x => x.counted !== false), goal: S.goal, todayMinutes: Math.round(st.today_minutes || 0), streak: st.streak || 0}; };
+const rxUsual = () => { const u = RM.usualTime(API.call('list', {kind: 'session'}).filter(x => !x.manual), S.rem); return {known: u != null, t: RM.hhmm(u ?? RM.USUAL_DEFAULT)}; };
 const rxPaused = () => !!S.rem.pause && new Date(S.rem.pause) > new Date();
 function rxDays(d) {
   const k = [...d].sort().join('');

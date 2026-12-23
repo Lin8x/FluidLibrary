@@ -204,6 +204,37 @@ impl App {
                 self.put(now, "book", &id, &p);
                 json!(true)
             }
+            "set_place" => {
+                // Your place set by hand, back or forward: the start, anywhere in between, or the end.
+                let id = s(a, "id").to_string();
+                if self.st.store.get("book", &id).filter(|e| e.is_live()).is_none() {
+                    return Err("That book isn't in the library".into());
+                }
+                let frac = a.get("fraction").and_then(|f| f.as_f64()).unwrap_or(0.0).clamp(0.0, 1.0);
+                let frac = (frac * 10_000.0).round() / 10_000.0;
+                let mut p = Map::new();
+                p.insert("progress".into(), json!(frac));
+                p.insert("locator".into(), if frac == 0.0 { Value::Null } else { a.get("locator").cloned().unwrap_or(Value::Null) });
+                let status =
+                    self.st.store.get("book", &id).and_then(|e| e.fields.get("status")).and_then(|f| f.value.as_str().map(str::to_string)).unwrap_or_default();
+                if frac >= 1.0 {
+                    p.insert("status".into(), json!("finished"));
+                    if status != "finished" {
+                        p.insert("finished".into(), json!(now));
+                    }
+                } else if frac == 0.0 {
+                    if status == "reading" || status == "finished" {
+                        p.insert("status".into(), json!("unread"));
+                    }
+                } else {
+                    if status != "reading" {
+                        p.insert("status".into(), json!("reading"));
+                    }
+                    p.insert("last".into(), json!(now));
+                }
+                self.put(now, "book", &id, &p);
+                json!(true)
+            }
             "settings" => {
                 let mut m = Map::new();
                 for (id, e) in self.st.store.live("setting") {
@@ -328,6 +359,10 @@ impl App {
         let mut per_day: std::collections::BTreeMap<i64, f64> = Default::default();
         let mut words_total = 0u64;
         for (_, e) in self.st.store.live("session") {
+            // Time you added by hand can be kept on the book only, out of goals, streaks and stats.
+            if e.fields.get("counted").is_some_and(|f| f.value == json!(false)) {
+                continue;
+            }
             let g = |k: &str| e.fields.get(k).and_then(|v| v.value.as_f64()).unwrap_or(0.0);
             let (start, mins) = (g("start") as u64, g("minutes"));
             *per_day.entry(day(start)).or_default() += mins;
@@ -480,6 +515,36 @@ mod tests {
         assert_eq!(st["streak"], json!(1));
         call(&mut b, "delete_book", json!({"now": 3000, "id": id}));
         assert_eq!(call(&mut b, "list", json!({"kind": "hl"})), json!([]));
+    }
+
+    #[test]
+    fn place_and_time_set_by_hand() {
+        let mut app = App::new(None, None, 1).unwrap();
+        let id = call(&mut app, "add_book", json!({"now": 1000, "hash": "h1", "book": {"title": "Saltmere"}}))["id"].as_str().unwrap().to_string();
+        let get = |app: &mut App| call(app, "get", json!({"kind": "book", "id": id}));
+        // Forward, then back past where you were: both are fine.
+        call(&mut app, "set_place", json!({"now": 2000, "id": id, "fraction": 0.6, "locator": {"ch": 5, "w": 10}}));
+        assert_eq!((get(&mut app)["status"].clone(), get(&mut app)["progress"].clone()), (json!("reading"), json!(0.6)));
+        call(&mut app, "set_place", json!({"now": 3000, "id": id, "fraction": 0.2, "locator": {"ch": 1, "w": 0}}));
+        assert_eq!(get(&mut app)["progress"], json!(0.2));
+        assert_eq!(get(&mut app)["locator"], json!({"ch": 1, "w": 0}));
+        // The end marks it finished; the start makes it not started again.
+        call(&mut app, "set_place", json!({"now": 4000, "id": id, "fraction": 1.0}));
+        assert_eq!((get(&mut app)["status"].clone(), get(&mut app)["finished"].clone()), (json!("finished"), json!(4000)));
+        call(&mut app, "set_place", json!({"now": 5000, "id": id, "fraction": 0.0, "locator": {"ch": 3}}));
+        assert_eq!((get(&mut app)["status"].clone(), get(&mut app)["locator"].clone()), (json!("unread"), Value::Null));
+        assert!(app.call("set_place", &json!({"id": "nope", "fraction": 0.5})).get("error").is_some());
+        // Time added by hand counts, can take time off, and can stay out of the stats.
+        let day = 86_400_000u64;
+        call(&mut app, "put", json!({"now": 6000, "kind": "session", "patch": {"book": id, "start": 10 * day + 1000, "minutes": 40, "manual": true}}));
+        call(&mut app, "put", json!({"now": 6001, "kind": "session", "patch": {"book": id, "start": 10 * day + 2000, "minutes": -10, "manual": true}}));
+        call(
+            &mut app,
+            "put",
+            json!({"now": 6002, "kind": "session", "patch": {"book": id, "start": 9 * day, "minutes": 50, "manual": true, "counted": false}}),
+        );
+        let st = call(&mut app, "stats", json!({"now": 10 * day + 5000, "tz": 0}));
+        assert_eq!((st["today_minutes"].clone(), st["total_minutes"].clone(), st["streak"].clone()), (json!(30.0), json!(30.0), json!(1)));
     }
 
     #[test]

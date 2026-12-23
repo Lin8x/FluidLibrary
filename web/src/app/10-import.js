@@ -100,6 +100,8 @@ function reviewImport(prev, imp) {
     if (b._status === 'finished') { patch.finished = Date.now(); patch.progress = 1; }
     let id; try { id = await API.addImported(imp, patch); } catch (err) { btn.disabled = false; return toast(friendlyErr(err)); }
     loadData(); closeOv(ov);
+    // Already reading it (in print or another app): set your place and the time you've spent before going on.
+    if (b._status === 'reading') { goThen('book-' + id, () => progressSheet(byId(id), {start: true, after: btn.dataset.impadd === 'read' ? () => openReader(byId(id)) : () => render(true)})); return; }
     if (btn.dataset.impadd === 'read') { goThen('book-' + id, () => openReader(byId(id))); toast(`“${b.t}” added. Enjoy!`); }
     else { go('book-' + id); toast(`“${b.t}” added to your library`, 'Show on shelf', () => { S.lib.layout = 'shelf'; S.lib.sv = 'all'; save('lib'); go('library'); }); }
   };

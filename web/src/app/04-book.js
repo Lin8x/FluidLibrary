@@ -1,12 +1,6 @@
 /* ---------- book page ---------- */
 const DEV = {desktop: 'Desktop', web: 'Web', phone: 'Phone', tablet: 'Tablet', android: 'Android'};
 const dayLabel = ms => { const d = new Date(ms), t = new Date(); const diff = Math.round((new Date(t.toDateString()) - new Date(d.toDateString())) / 86400000); return diff === 0 ? 'Today' : diff === 1 ? 'Yesterday' : d.toLocaleDateString(undefined, {month: 'short', day: 'numeric'}); };
-// Reading sessions of a book, newest first, merged per day: [label, minutes, devices].
-function sessions(b) {
-  const m = new Map();
-  API.call('list', {kind: 'session', book: b.id}).sort((x, y) => y.start - x.start).forEach(x => { const k = dayLabel(x.start), v = m.get(k) || [k, 0, new Set()]; v[1] += x.minutes || 0; v[2].add(DEV[x.device] || 'This device'); m.set(k, v); });
-  return [...m.values()].slice(0, 8).map(([k, mins, dev]) => [k, Math.max(1, Math.round(mins)), [...dev].join(', ')]);
-}
 const readMin = b => (b.words || b.pages * 275) / 250;
 function seriesOf(b) { return b.series ? allBooks().filter(x => x.series && x.series[0] === b.series[0]).sort((x, y) => x.series[1] - y.series[1]) : []; }
 function progLine(b) {
@@ -31,7 +25,7 @@ views.book = id => {
       <h1 style="margin-top:10px">${esc(b.t)}</h1><div class="by">by <a data-author="${esc(b.a)}">${esc(b.a)}</a></div>
       <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:6px"><span class="stars" role="group" aria-label="Your rating">${[1,2,3,4,5].map(i => `<button data-rate="${i}" data-id="${b.id}" aria-label="Rate ${i} star${i > 1 ? 's' : ''}">${i <= b.rating ? '★' : '☆'}</button>`).join('')}</span>
         <button class="btn sm ghost" data-act="statusmenu" data-id="${b.id}">${ico(st === 'Finished' ? 'check' : 'book', 16)}${st}${ico('chevd', 14)}</button></div></div>
-      <div style="margin-top:14px"><div class="bar" style="height:7px"><i style="width:${b.prog * 100}%"></i></div><div class="sm muted" style="margin-top:6px">${progLine(b)}</div></div>
+      ${progBlock(b)}
       ${b.incomplete ? `<div class="metacard warn">${ico('shield', 20)}<span class="grow"><b>This book's file is incomplete</b><small>It didn't fully download, so some chapters are missing. Download it again and add it to get the whole book.</small></span></div>` : ''}<div class="facts">${b.scan ? fact('Text', 'Scanned pages, no text layer') : ''}${b.incomplete ? fact('File', 'Incomplete: some of the book is missing') : ''}${fact('Opens in', S.bookR[b.id] ? rSummary(S.bookR[b.id]) + ' (this book)' : 'Your defaults')}${fact('Format', b.fmt + (b.size ? ' · ' + b.size : ''))}${fact('Length', b.pages + ' pages')}${b.fmt !== 'CBZ' ? fact('Reading time', fmtMin(readMin(b))) : ''}${b.year || b.pub ? fact('Published', [b.year, b.pub].filter(Boolean).join(' · ')) : ''}${b.lang ? fact('Language', b.lang) : ''}${trFact(b)}${fact('Added', b.added.toLocaleDateString(undefined, {month:'short', day:'numeric', year:'numeric'}))}</div>
       ${trRow(b)}<h2>About this book</h2><p class="blurb">${b.blurb ? esc(b.blurb) : '<span class="muted">No description yet. Edit the details, or look it up online.</span>'}</p>
       <div class="sm muted" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${esc(b.src)}<button class="btn sm ghost" data-edit="${b.id}">Edit</button><button class="btn sm ghost" data-act="fetchmeta" data-id="${b.id}">Look up online</button></div>
@@ -44,7 +38,7 @@ views.book = id => {
       ${sim.length ? `<div class="secthead"><h2>Similar books</h2></div><div class="hscroll">${sim.map(mini).join('')}</div>` : ''}
       <div class="secthead"><h2>Details</h2></div>
       <dl class="meta"><dt>Title</dt><dd>${esc(b.t)}</dd><dt>Author</dt><dd>${esc(b.a)}</dd><dt>Series</dt><dd>${b.series ? esc(b.series[0]) + ', book ' + b.series[1] : '·'}</dd><dt>Publisher</dt><dd>${esc([b.pub, b.year].filter(Boolean).join(', ') || '·')}</dd><dt>ISBN</dt><dd>${esc(b.isbn || '·')}</dd><dt>Language</dt><dd>${esc(b.lang || '·')}</dd><dt>Pages and words</dt><dd>${b.pages} pages${b.words ? ` · about ${b.words.toLocaleString()} words` : ''}</dd><dt>File</dt><dd>${b.fmt}${b.size ? ', ' + b.size : ''}${b.path ? ' · ' + esc(b.path) : ''}</dd></dl>
-      ${sessions(b).length ? `<div class="secthead"><h2>Reading history</h2></div><div class="card" style="padding:4px 16px">${sessions(b).map(([d, m, dev]) => `<div class="row"><span class="grow">${d}<small>${esc(dev)}</small></span><b>${m} min</b></div>`).join('')}</div>` : ''}
+      ${historyCard(b)}
     </div></div>`};
 };
 const hlText = h => h.text || '';

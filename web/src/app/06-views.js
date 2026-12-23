@@ -54,7 +54,7 @@ const DAYS = ['S','M','T','W','T','F','S'];
 views.stats = per => {
   per = per || 'week';
   const st = stats(), g = S.goal.type === 'minutes' ? S.goal.amount : 30;
-  const sess = API.call('list', {kind: 'session'});
+  const sess = API.call('list', {kind: 'session'}).filter(x => x.counted !== false);
   const dayKey = ms => new Date(ms).toDateString();
   const perDay = new Map(); sess.forEach(x => perDay.set(dayKey(x.start), (perDay.get(dayKey(x.start)) || 0) + (x.minutes || 0)));
   const now = new Date(), days = Array.from({length: 7}, (_, i) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + i));
@@ -62,7 +62,7 @@ views.stats = per => {
   const since = {week: 7, month: 30, year: 365, all: 1e5}[per], cut = Date.now() - since * 86400000;
   const inPer = sess.filter(x => x.start >= cut), perMin = inPer.reduce((a, x) => a + (x.minutes || 0), 0);
   const heat = Array.from({length: 182}, (_, i) => { const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 181 + i), m = perDay.get(d.toDateString()) || 0; return m >= 45 ? 'l3' : m >= 20 ? 'l2' : m >= 1 ? 'l1' : ''; });
-  const hours = Array(24).fill(0); inPer.forEach(x => { hours[new Date(x.start).getHours()] += x.minutes || 0; }); const hmx = Math.max(...hours, 1);
+  const hours = Array(24).fill(0); inPer.forEach(x => { if (!x.manual) hours[new Date(x.start).getHours()] += x.minutes || 0; }); const hmx = Math.max(...hours, 1);
   const byGenre = new Map(); inPer.forEach(x => { const b = byId(x.book); if (b) byGenre.set(b.genre, (byGenre.get(b.genre) || 0) + (x.minutes || 0)); });
   const genres = [...byGenre].sort((a, b) => b[1] - a[1]).slice(0, 6), gtot = genres.reduce((a, x) => a + x[1], 0) || 1;
   const yearDone = st.finished_this_year || 0;
