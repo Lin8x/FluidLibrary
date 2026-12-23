@@ -2,6 +2,7 @@
 function importSheet() {
   sheet('Add books', `<div class="drop" id="drop" style="text-align:center;margin:10px 0">${ico('dl', 30)}<p style="margin:8px 0"><b>Drop files here</b><br><span class="muted sm">EPUB, PDF, Word, CBZ, FB2 and TXT</span></p><button class="btn pri" data-act="pick">${ico('plus', 18)}Choose files</button></div>
     ${scanCard()}
+    ${onlineCard()}
     <p class="muted sm">Books are copied into FluidLibrary's own storage on this device. Nothing is uploaded, and the original files stay where they are.</p>
     <p class="muted xs">MOBI, AZW3 and CBR can't be opened yet: convert them to EPUB or CBZ first (Calibre does this for free). Books with DRM can't be opened.</p>`);
 }

@@ -53,6 +53,6 @@ in a browser only while the page is open.
 
 ## Not in this version yet
 
-Reading Rewind, study tools, dictionaries, sharing with friends, OPDS and Calibre
+Reading Rewind, study tools, dictionaries, sharing with friends, Calibre
 import, watched folders, MOBI/AZW3/CBR, scheduled backups, app lock, OCR for scanned
 PDFs and audiobook pairing are in the approved mockup and come in later versions.

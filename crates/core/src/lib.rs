@@ -15,6 +15,7 @@ pub mod crypto;
 pub mod date;
 pub mod formats;
 pub mod hlc;
+pub mod opds;
 pub mod schedule;
 pub mod store;
 pub mod sync;

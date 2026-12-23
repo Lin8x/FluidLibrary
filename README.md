@@ -31,6 +31,7 @@ A free ebook library and reader with no ads, no account and no tracking.<br>It r
 |---|---|
 | 📚 **Your library** | Drop in EPUB, PDF, Word (DOCX and DOC), CBZ, FB2 or TXT files. Titles, authors, series and covers come out of the files, and you can fill in the rest from Open Library or Google Books (only when you ask, and you see every change first). Browse a shelf of real spines, a grid or a list; sort, group, filter, rate, and make your own shelves. |
 | 📷 **Scanning** | Turn a print book into a PDF in your library with your phone's camera: one page or both pages of an open book at a time. You drag the corners to the page edges (or tap Find edges), and each page is straightened and cleaned up of shadows. Stop any time and finish later, or add scanned pages to a PDF you already have. Everything stays on your device. |
+| 🌍 **Free books online** | Find online for free when you add books: search Project Gutenberg, Standard Ebooks, the Internet Archive's free downloads and more, browse a catalog, or paste a link to any book or PDF page. Add your own sources too: a Calibre, Kavita or Komga server or any OPDS catalog, a website with book or PDF files, or a search address. Home suggests free books from the sources you pick, and each source can be kept out of suggestions. |
 | 📖 **Reading** | Turn pages like a book (one or two pages, with a page curl) or scroll. Fonts including a dyslexia-friendly one, text size, spacing, margins and page colors, for all books or just this one. Tap, swipe, keys or arrows to turn. Comics and manga read right to left, left to right or as a vertical scroll. PDFs show their original pages, or reflowed text when they have it. |
 | ✍️ **Notes** | Highlights in four colors, notes, bookmarks in your own designs, and drawings with a finger, mouse or stylus that stay pinned to the words. Export everything to Markdown. |
 | 🎧 **Listening** | Read aloud with your device's voices. The page follows along word by word, with a sleep timer. |
@@ -51,6 +52,7 @@ A free ebook library and reader with no ads, no account and no tracking.<br>It r
 * **Book files can't do anything sneaky.** Scripts, forms and remote content inside books are stripped before a page is shown.
 * **Sync is end to end.** Your server only stores scrambled data; the key lives on your devices.
 * **Translation stays on your device.** Language packs download once from Mozilla. Book text is only sent anywhere if you choose your own translation server or DeepL.
+* **Free book searches send only your words.** Nothing is fetched for Home's free picks from a source you keep out of suggestions, or when the picks are turned off.
 * **Lookups are on request.** Searching Open Library or Google Books only sends the title, author or ISBN in the search box.
 
 <br>

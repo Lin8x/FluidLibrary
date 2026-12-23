@@ -7,7 +7,7 @@ function ring(p, label, sub) {
 }
 const goalText = () => ({minutes:`${S.goal.amount} min a day`, pages:`${S.goal.amount} pages a day`, chapters:`${S.goal.amount} chapter${S.goal.amount > 1 ? 's' : ''} a day`, books:`${S.goal.yearly} books this year`}[S.goal.type]);
 views.home = () => {
-  if (S.demo === 'empty') return {title: 'Home', body: `<div class="pad">${emptyLibrary()}</div>`};
+  if (S.demo === 'empty') return {title: 'Home', body: `<div class="pad">${emptyLibrary()}${freePicks()}</div>`};
   const cur = reading(), b = cur[0], st = stats();
   const today = Math.round(st.today_minutes || 0);
   const recent = allBooks().slice().sort((x, y) => y.added - x.added).slice(0, 10);
@@ -38,6 +38,7 @@ views.home = () => {
     ${upNext.length ? `<div class="secthead"><h2>Up next in your series</h2></div><div class="hscroll">${upNext.map(mini).join('')}</div>` : ''}
     <div class="secthead"><h2>Recently added</h2><span class="grow"></span><a href="#library" class="sm">See all</a></div><div class="hscroll">${recent.map(mini).join('')}</div>
     ${more.length ? `<div class="secthead"><h2>Because you finished ${esc(lastDone.t)}</h2></div><div class="hscroll">${more.map(mini).join('')}</div>` : ''}
+    ${freePicks()}
   </div>`};
 };
 let _stats = null, _statsAt = 0;
@@ -51,7 +52,7 @@ function banners() {
 }
 function emptyLibrary() {
   return `<div class="empty"><div class="drop" id="drop">${logo(64)}<h2 style="margin-top:10px">Bring your books in</h2><p class="muted">Drop EPUB, PDF, Word, CBZ, FB2 or TXT files here. They stay on this device, and nothing needs an account.</p>
-    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn pri" data-act="pick">${ico('plus', 18)}Choose files</button><button class="btn" data-act="scan">${ico('cam', 18)}Scan a print book</button></div></div>
+    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn pri" data-act="pick">${ico('plus', 18)}Choose files</button><button class="btn" data-act="scan">${ico('cam', 18)}Scan a print book</button><button class="btn" data-ol="find">${ico('globe', 18)}Find free books online</button></div></div>
     <p class="muted sm">Already use FluidLibrary on another device? <a href="#prefs-devices">Link it</a> and your library syncs here.</p></div>`;
 }
 

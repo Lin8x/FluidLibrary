@@ -124,6 +124,9 @@ impl App {
         let check_kind = || if KINDS.contains(&kind) { Ok(()) } else { Err(format!("Unknown kind {kind}")) };
         Ok(match cmd {
             "version" => json!(crate::VERSION),
+            // Find online for free: read a catalog or a web page the app fetched
+            "online_feed" => json!(crate::opds::parse_feed(s(a, "body"), s(a, "url"))?),
+            "online_page" => json!(crate::opds::page_links(s(a, "body"), s(a, "url"), s(a, "filter"))),
             "list" => {
                 check_kind()?;
                 let mut v = self.st.store.list_json(kind);

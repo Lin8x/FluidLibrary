@@ -241,17 +241,16 @@ struct RangeRes {
 /// pieces keep each IPC message small and let the progress bar move.
 #[tauri::command]
 async fn http_get_range(url: String, start: u64, len: u64) -> Result<RangeRes, String> {
-    use base64::Engine;
     if !url.starts_with("https://") {
         return Err("Only https:// is allowed".into());
     }
+    get_range(client().get(&url), start, len).await
+}
+
+async fn get_range(req: reqwest::RequestBuilder, start: u64, len: u64) -> Result<RangeRes, String> {
+    use base64::Engine;
     let len = len.clamp(1, 8 * 1024 * 1024);
-    let res = client()
-        .get(&url)
-        .header("range", format!("bytes={}-{}", start, start + len - 1))
-        .send()
-        .await
-        .map_err(|e| format!("Network error: {}", e.without_url()))?;
+    let res = req.header("range", format!("bytes={}-{}", start, start + len - 1)).send().await.map_err(|e| format!("Network error: {}", e.without_url()))?;
     let status = res.status().as_u16();
     let enc = |b: &[u8]| base64::engine::general_purpose::STANDARD.encode(b);
     if status == 416 {
@@ -273,6 +272,58 @@ async fn http_get_range(url: String, start: u64, len: u64) -> Result<RangeRes, S
     let from = (start as usize).min(body.len());
     let to = from.saturating_add(len as usize).min(body.len());
     Ok(RangeRes { status, total: body.len() as u64, data: enc(&body[from..to]) })
+}
+
+// ---------- Find online for free: catalogs, web pages and book files ----------
+// The reader's own sources can be plain http:// (a Calibre server at home), so these allow http too.
+// They only ever GET what the reader asked for, with the sign-in the reader gave for that source.
+
+fn web_client() -> reqwest::Client {
+    reqwest::Client::builder()
+        .user_agent(concat!("FluidLibrary/", env!("CARGO_PKG_VERSION"), " (ebook reader; +https://github.com/Lin8x/FluidLibrary)"))
+        .timeout(Duration::from_secs(90))
+        .redirect(reqwest::redirect::Policy::limited(8))
+        .build()
+        .expect("http client")
+}
+
+fn web_req(url: &str, headers: Option<std::collections::HashMap<String, String>>) -> Result<reqwest::RequestBuilder, String> {
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return Err("Only web addresses (https:// or http://) can be opened".into());
+    }
+    let mut r = web_client().get(url);
+    for (k, v) in headers.unwrap_or_default() {
+        r = r.header(k, v);
+    }
+    Ok(r)
+}
+
+#[derive(Serialize)]
+struct WebRes {
+    status: u16,
+    /// Where the request ended up after redirects (links on the page are relative to this)
+    url: String,
+    #[serde(rename = "type")]
+    content_type: String,
+    body: String,
+}
+
+/// A catalog or a web page, as text (at most 8 MB).
+#[tauri::command]
+async fn web_get(url: String, headers: Option<std::collections::HashMap<String, String>>) -> Result<WebRes, String> {
+    let res = web_req(&url, headers)?.send().await.map_err(|e| format!("Network error: {}", e.without_url()))?;
+    let status = res.status().as_u16();
+    let final_url = res.url().to_string();
+    let content_type = res.headers().get("content-type").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+    let bytes = res.bytes().await.map_err(|e| e.to_string())?;
+    let body = String::from_utf8_lossy(&bytes[..bytes.len().min(8 * 1024 * 1024)]).into_owned();
+    Ok(WebRes { status, url: final_url, content_type, body })
+}
+
+/// A piece of a book file, like http_get_range, for the reader's own sources.
+#[tauri::command]
+async fn web_get_range(url: String, start: u64, len: u64, headers: Option<std::collections::HashMap<String, String>>) -> Result<RangeRes, String> {
+    get_range(web_req(&url, headers)?, start, len).await
 }
 
 #[derive(serde::Deserialize)]
@@ -349,6 +400,8 @@ pub fn run() {
         delete_file,
         http_request,
         http_get_range,
+        web_get,
+        web_get_range,
         export_files,
         #[cfg(desktop)]
         remind::remind_plan,

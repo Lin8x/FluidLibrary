@@ -49,6 +49,8 @@ All configuration is environment variables.
 | `FL_WEB_DIR` | `/app/web` | The web app files to serve (empty to serve none) |
 | `FL_INVITE` | *(empty)* | Invite code needed by every device after the first. Set this on any server reachable from the internet. |
 | `FL_MAX_DEVICES` | `20` | Maximum linked devices |
+| `FL_FETCH` | `on` | Fetch book catalogs, pages and free book files for the web app's **Find online for free** (browsers can't read most of those sites themselves). Only GET, never addresses on the server's own network, at most 400 MB a file, rate limited. `off` turns it off. |
+| `FL_FETCH_LAN` | `off` | Let that fetch reach the server's own network, for example a Calibre server at home |
 | `FL_TRUST_PROXY` | `false` | Trust `X-Forwarded-For` from your reverse proxy |
 | `FL_METRICS` | `false` | Prometheus metrics at `/metrics` |
 | `FL_LOG` | `info` | `error`, `warn`, `info`, `debug` |

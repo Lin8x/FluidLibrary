@@ -41,6 +41,10 @@ struct Config {
     backup_cron: String,
     self_update: bool,
     max_devices: usize,
+    /// /v1/fetch for the web app's Find online for free (FL_FETCH=off turns it off)
+    fetch: bool,
+    /// Let /v1/fetch reach addresses on the server's own network (FL_FETCH_LAN=on), for a Calibre server at home
+    fetch_lan: bool,
 }
 
 impl Config {
@@ -58,6 +62,8 @@ impl Config {
             backup_cron: e("FL_BACKUP_CRON", "0 3 * * *"),
             self_update: b("FL_SELF_UPDATE"),
             max_devices: e("FL_MAX_DEVICES", "20").parse().unwrap_or(20),
+            fetch: !matches!(e("FL_FETCH", "on").to_lowercase().as_str(), "0" | "false" | "no" | "off"),
+            fetch_lan: b("FL_FETCH_LAN"),
         }
     }
 }
@@ -405,6 +411,144 @@ async fn translate_model(State(s): State<S>, Path(path): Path<String>) -> ApiRes
     Ok(out)
 }
 
+// ---------- Find online for free (web app) ----------
+// Browsers can't read most book catalogs and sites (no CORS), so the web app asks its own server to
+// fetch a catalog, a page or a book file. Only GET, only http(s), never the server's own network
+// (unless FL_FETCH_LAN is on), each redirect checked again, at most 400 MB, rate limited per client.
+
+#[derive(Deserialize)]
+struct FetchQ {
+    url: String,
+}
+
+const FETCH_MAX: u64 = 400 * 1024 * 1024;
+
+fn public_ip(ip: std::net::IpAddr) -> bool {
+    use std::net::IpAddr;
+    match ip {
+        IpAddr::V4(v) => {
+            let o = v.octets();
+            !(v.is_private()
+                || v.is_loopback()
+                || v.is_link_local()
+                || v.is_broadcast()
+                || v.is_documentation()
+                || v.is_unspecified()
+                || v.is_multicast()
+                || o[0] == 0
+                || o[0] >= 240
+                || (o[0] == 100 && (64..128).contains(&o[1]))
+                || (o[0] == 192 && o[1] == 0 && o[2] == 0)
+                || (o[0] == 198 && (18..20).contains(&o[1])))
+        }
+        IpAddr::V6(v) => {
+            if let Some(m) = v.to_ipv4_mapped() {
+                return public_ip(IpAddr::V4(m));
+            }
+            let s = v.segments();
+            !(v.is_loopback()
+                || v.is_unspecified()
+                || v.is_multicast()
+                || (s[0] & 0xfe00) == 0xfc00
+                || (s[0] & 0xffc0) == 0xfe80
+                || s[0] == 0x2001 && s[1] == 0xdb8)
+        }
+    }
+}
+
+/// Where `url` may be fetched from: its host pinned to an address that passed the check.
+async fn fetch_target(s: &S, url: &str) -> Result<(reqwest::Url, SocketAddr), (StatusCode, String)> {
+    let u = reqwest::Url::parse(url).map_err(|_| bad(StatusCode::BAD_REQUEST, "Not a web address"))?;
+    if !matches!(u.scheme(), "http" | "https") || !u.username().is_empty() || u.password().is_some() {
+        return Err(bad(StatusCode::BAD_REQUEST, "Only http:// and https:// addresses can be fetched"));
+    }
+    let host = u.host_str().ok_or_else(|| bad(StatusCode::BAD_REQUEST, "Not a web address"))?.trim_matches(['[', ']']).to_string();
+    let port = u.port_or_known_default().unwrap_or(443);
+    let addrs: Vec<SocketAddr> =
+        tokio::net::lookup_host((host.as_str(), port)).await.map_err(|_| bad(StatusCode::BAD_GATEWAY, "That site's name couldn't be found"))?.collect();
+    let ok = addrs.into_iter().find(|a| s.cfg.fetch_lan || public_ip(a.ip()));
+    let addr = ok.ok_or_else(|| bad(StatusCode::FORBIDDEN, "That address is on the server's own network. Set FL_FETCH_LAN=on to allow it."))?;
+    Ok((u, addr))
+}
+
+async fn web_fetch(State(s): State<S>, ConnectInfo(addr): ConnectInfo<SocketAddr>, h: HeaderMap, Query(q): Query<FetchQ>) -> ApiResult {
+    if !s.cfg.fetch {
+        return Err(bad(StatusCode::NOT_IMPLEMENTED, "This server doesn't fetch for the web app (FL_FETCH is off)"));
+    }
+    rate_limit(&s, &format!("fetch:{}", client_ip(&s, &h, addr)), 1.0, 40.0)?;
+    rate_limit(&s, "fetch-all", 10.0, 200.0)?;
+    // The reader's sign-in for their own source, if any, travels in x-fl-auth.
+    let auth = h.get("x-fl-auth").and_then(|v| v.to_str().ok()).map(String::from);
+    let mut url = q.url;
+    let mut res = None;
+    for _ in 0..6 {
+        let (u, pin) = fetch_target(&s, &url).await?;
+        let client = reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .connect_timeout(Duration::from_secs(20))
+            .timeout(Duration::from_secs(600))
+            .resolve(u.host_str().unwrap_or("").trim_matches(['[', ']']), pin)
+            .user_agent(concat!("FluidLibrary-server/", env!("CARGO_PKG_VERSION"), " (ebook reader; +https://github.com/Lin8x/FluidLibrary)"))
+            .build()
+            .map_err(|e| bad(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()))?;
+        let mut rq = client.get(u.clone());
+        if let Some(a) = &auth {
+            rq = rq.header("authorization", a);
+        }
+        let r = rq.send().await.map_err(|e| bad(StatusCode::BAD_GATEWAY, &format!("Couldn't reach the site: {}", e.without_url())))?;
+        if r.status().is_redirection() {
+            let loc = r.headers().get("location").and_then(|v| v.to_str().ok()).unwrap_or("");
+            url = u.join(loc).map_err(|_| bad(StatusCode::BAD_GATEWAY, "The site sent a broken redirect"))?.to_string();
+            continue;
+        }
+        res = Some((u, r));
+        break;
+    }
+    let (final_url, r) = res.ok_or_else(|| bad(StatusCode::BAD_GATEWAY, "Too many redirects"))?;
+    let status = r.status();
+    if r.content_length().is_some_and(|n| n > FETCH_MAX) {
+        return Err(bad(StatusCode::PAYLOAD_TOO_LARGE, "That file is over 400 MB"));
+    }
+    let ty = r.headers().get("content-type").cloned();
+    let len = r.content_length();
+    let mut sent = 0u64;
+    let stream = futures_util::stream::unfold((r, false), move |(mut r, done)| async move {
+        if done {
+            return None;
+        }
+        match r.chunk().await {
+            Ok(Some(b)) => {
+                sent += b.len() as u64;
+                if sent > FETCH_MAX {
+                    return Some((Err(std::io::Error::other("over 400 MB")), (r, true)));
+                }
+                Some((Ok::<Bytes, std::io::Error>(b), (r, false)))
+            }
+            Ok(None) => None,
+            Err(e) => Some((Err(std::io::Error::other(e.without_url().to_string())), (r, true))),
+        }
+    });
+    // fused: the compression layer can poll again after the end
+    let mut out = Response::new(Body::from_stream(futures_util::StreamExt::fuse(stream)));
+    *out.status_mut() = StatusCode::from_u16(status.as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
+    let hd = out.headers_mut();
+    if let Some(t) = ty {
+        if let Ok(v) = axum::http::HeaderValue::from_bytes(t.as_bytes()) {
+            hd.insert(axum::http::header::CONTENT_TYPE, v);
+        }
+    }
+    if let Some(n) = len {
+        hd.insert(axum::http::header::CONTENT_LENGTH, n.into());
+    }
+    if let Ok(v) = axum::http::HeaderValue::from_str(final_url.as_str()) {
+        hd.insert("x-fl-url", v);
+    }
+    hd.insert("x-content-type-options", axum::http::HeaderValue::from_static("nosniff"));
+    hd.insert("content-security-policy", axum::http::HeaderValue::from_static("sandbox"));
+    hd.insert(axum::http::header::CACHE_CONTROL, axum::http::HeaderValue::from_static("no-store"));
+    Ok(out)
+}
+
 // ---------- backups via rclone ----------
 
 fn rclone(s: &S) -> Result<tokio::process::Command, (StatusCode, String)> {
@@ -566,6 +710,7 @@ fn router(s: S) -> Router {
         .route("/v1/backup/{remote}/{*path}", put(backup_put).delete(backup_delete))
         .route("/v1/server/update", get(update_status).post(update_now))
         .route("/v1/translate/{*path}", get(translate_model))
+        .route("/v1/fetch", get(web_fetch))
         .layer(axum::middleware::from_fn_with_state(s.clone(), count))
         .with_state(s);
     let static_files = tower_http::services::ServeDir::new(&web).append_index_html_on_directories(true).precompressed_gzip();
@@ -668,6 +813,29 @@ mod tests {
         assert!(!relay_allowed("http://openlibrary.org/"));
         assert!(!relay_allowed("https://evil.com/?x=openlibrary.org"));
         assert!(!relay_allowed("https://openlibrary.org.evil.com/"));
+    }
+
+    #[test]
+    fn fetch_never_reaches_private_addresses() {
+        let ip = |s: &str| s.parse::<std::net::IpAddr>().unwrap();
+        assert!(public_ip(ip("93.184.216.34")));
+        assert!(public_ip(ip("2606:2800:220:1:248:1893:25c8:1946")));
+        for p in [
+            "127.0.0.1",
+            "10.1.2.3",
+            "192.168.1.20",
+            "172.16.0.1",
+            "169.254.169.254",
+            "100.64.0.1",
+            "0.0.0.0",
+            "::1",
+            "fd00::1",
+            "fe80::1",
+            "::ffff:127.0.0.1",
+            "::ffff:10.0.0.1",
+        ] {
+            assert!(!public_ip(ip(p)), "{p}");
+        }
     }
 
     #[test]

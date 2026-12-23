@@ -8,6 +8,7 @@ export * as updates from "./updates";
 export * as voices from "./voices";
 export * as translate from "./translate";
 export * as reminders from "./reminders";
+export * as online from "./online";
 export const VERSION: string = __APP_VERSION__;
 import qrcode from "qrcode-generator";
 /** A QR code as an SVG string (black on white). */
