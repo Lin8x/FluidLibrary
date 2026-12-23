@@ -222,7 +222,11 @@ export async function shareFiles(files: OutFile[]): Promise<void> {
 export function pickFiles(accept: string, multiple = true): Promise<File[]> {
   return new Promise((res) => {
     const i = Object.assign(document.createElement("input"), { type: "file", accept, multiple });
-    i.onchange = () => res([...(i.files ?? [])]);
+    const done = () => { res([...(i.files ?? [])]); i.remove(); };
+    i.onchange = i.oncancel = done;
+    // It has to be on the page: on Linux the webview never reports the choice of a detached input.
+    i.style.display = "none";
+    document.body.append(i);
     i.click();
   });
 }
