@@ -29,6 +29,7 @@ split_commits = false
 protect_breaking_commits = true
 tag_pattern = "v[0-9].*"
 sort_commits = "oldest"
+commit_preprocessors = [{ pattern = " \\[skip ci\\]", replace = "" }]
 commit_parsers = [
   { message = "^feat", group = "<!-- 0 -->Features" },
   { message = "^fix", group = "<!-- 1 -->Fixes" },
