@@ -51,8 +51,7 @@ def launchers():
 
 
 def in_front():
-    # Android names it after the activity or after the entry that opened it, depending on the version.
-    return f"{PKG}/." in "".join(l for l in sh("dumpsys activity activities").splitlines() if "ResumedActivity" in l)
+    return f"{PKG}/.AppActivity" in "".join(l for l in sh("dumpsys activity activities").splitlines() if "ResumedActivity" in l)
 
 
 def wait(what, f, secs=60):
@@ -109,6 +108,7 @@ if launchers() != [".MainActivity"]:
 
 sh(f"am start -W -n {PKG}/.MainActivity")
 wait("the app to open", in_front)
+pid = sh(f"pidof {PKG}").strip()
 tap("Settings")
 shot("settings")
 tap("Appearance")
@@ -118,6 +118,12 @@ wait("the launcher entry to change", lambda: launchers() == [".Icon_ocean"], 20)
 time.sleep(5)
 if not in_front():
     fail("the app closed when the icon changed")
+sh("input keyevent HOME")
+sh(f"am start -W -n {PKG}/.Icon_ocean")
+wait("the new icon to bring the open app back", in_front)
+wait("Appearance to still be on screen", lambda: find("Ocean"))
+if sh(f"pidof {PKG}").strip() != pid:
+    fail("the app started over after the icon changed")
 
 sh("input keyevent HOME")
 sh(f"am force-stop {PKG}")

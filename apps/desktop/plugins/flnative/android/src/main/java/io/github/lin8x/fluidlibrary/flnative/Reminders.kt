@@ -100,7 +100,7 @@ object Reminders {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         channel(nm)
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        val launch = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName) ?: return
+        val launch = openApp(ctx)
         val open = PendingIntent.getActivity(ctx, 4720, launch.putExtra(EXTRA_BOOK, e.optString("book")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), flags)
         fun button(action: String, label: String, code: Int): Notification.Action {
             val i = Intent(ctx, ReminderReceiver::class.java).setAction(action).putExtra("entry", e.toString())
