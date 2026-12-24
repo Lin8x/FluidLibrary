@@ -111,6 +111,12 @@ def pick(name, entry):
 
 adb("logcat", "-G", "16M")
 sh("settings put global hide_error_dialogs 1")  # a slow emulator's own "isn't responding" boxes
+# A freshly booted emulator still changes its theme, which makes Android reload whatever app is open.
+steady, seen, end = 0, None, time.time() + 150
+while steady < 10 and time.time() < end:
+    now = re.findall(r"mGlobalConfiguration=.*", sh("dumpsys window", check=False))
+    steady, seen = (steady + 1 if now == seen else 0), now
+    time.sleep(3)
 adb("install", "-r", sys.argv[1])
 if launchers() != [".MainActivity"]:
     fail(f"a fresh install should have one launcher entry, .MainActivity, not {launchers()}")
