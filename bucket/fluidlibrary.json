@@ -1,12 +1,12 @@
 {
-    "version": "0.3.0",
+    "version": "0.4.0",
     "description": "Your ebook library and reader, private and offline",
     "homepage": "https://github.com/Lin8x/FluidLibrary",
     "license": "Apache-2.0",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/Lin8x/FluidLibrary/releases/download/v0.3.0/FluidLibrary-windows-x64-portable.zip",
-            "hash": "cff20e0b27d7e0452504ec1420f61dff08711efa0e10b9fee052cc5ed2968f10"
+            "url": "https://github.com/Lin8x/FluidLibrary/releases/download/v0.4.0/FluidLibrary-windows-x64-portable.zip",
+            "hash": "2627c8f9cbe2c03dd0f18e05760f886ccb70a39f6e3b59ffa2a9b3c3e0b413d4"
         }
     },
     "pre_install": "Remove-Item \"$dir\\portable.txt\" -ErrorAction SilentlyContinue",
