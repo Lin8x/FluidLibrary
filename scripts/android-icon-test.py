@@ -34,12 +34,13 @@ def shot(name):
 
 def fail(msg):
     shot("failed")
-    log = adb("logcat", "-d", "-t", "3000")
+    log = adb("logcat", "-d")
     (OUT / "android-log.txt").write_text(log)
     print("In front:", *[ln.strip() for ln in sh("dumpsys activity activities").splitlines() if "ResumedActivity" in ln], sep="\n  ")
     print("Launcher entries:", launchers())
     print("On screen:", texts())
-    print("Log:", *[ln for ln in log.splitlines() if re.search(r"AndroidRuntime|F DEBUG|RustStdoutStderr|chromium|ActivityTaskManager.*fluidlibrary|ANR in", ln)][-60:], sep="\n  ")
+    print("Log:", *[ln for ln in log.splitlines() if re.search(r"AndroidRuntime|F DEBUG|RustStdoutStderr|chromium|ActivityTaskManager.*fluidlibrary|ANR in|(Process|Killing|died|has died).*fluidlibrary", ln)][-60:], sep="\n  ")
+    print("Crashes:", adb("logcat", "-d", "-b", "crash")[-6000:], sh("dumpsys webviewupdate | head -5", check=False), sep="\n")
     sys.exit("FAIL: " + msg)
 
 
@@ -49,7 +50,8 @@ def launchers():
 
 
 def in_front():
-    return f"{PKG}/.AppActivity" in "".join(l for l in sh("dumpsys activity activities").splitlines() if "ResumedActivity" in l)
+    # Android names it after the activity or after the entry that opened it, depending on the version.
+    return f"{PKG}/." in "".join(l for l in sh("dumpsys activity activities").splitlines() if "ResumedActivity" in l)
 
 
 def wait(what, f, secs=60):
@@ -64,7 +66,9 @@ def wait(what, f, secs=60):
 
 def screen():
     """Everything on screen, as accessibility nodes."""
-    sh("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml", check=False)
+    said = sh("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml 2>&1", check=False)
+    if "dumped" not in said:
+        print("uiautomator:", said.strip())
     try:
         return list(ET.fromstring(adb("exec-out", "cat", "/sdcard/ui.xml", check=False)).iter("node"))
     except ET.ParseError:
@@ -97,6 +101,7 @@ def tap(*labels, scroll=False):
     time.sleep(2)
 
 
+adb("logcat", "-G", "16M")
 adb("install", "-r", sys.argv[1])
 if launchers() != [".MainActivity"]:
     fail(f"a fresh install should have one launcher entry, .MainActivity, not {launchers()}")
