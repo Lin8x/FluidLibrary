@@ -8,7 +8,7 @@ on:
       run_id: { description: CI run that built the APK, required: true }
       api: { description: Android API level, default: "34" }
       cores: { description: Emulator CPU cores, default: "4" }
-      options: { description: Emulator options, default: "-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim" }
+      options: { description: Emulator options, default: "-no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim" }
 
 permissions:
   contents: read
@@ -31,6 +31,7 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      # The emulator's other software renderer, swiftshader_indirect, crashes when a web view draws.
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ inputs.api || '34' }}
@@ -39,7 +40,7 @@ jobs:
           profile: pixel_7
           cores: ${{ inputs.cores || '4' }}
           ram-size: 4096M
-          emulator-options: ${{ inputs.options || '-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim' }}
+          emulator-options: ${{ inputs.options || '-no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim' }}
           disable-animations: true
           script: python3 scripts/android-icon-test.py dist/FluidLibrary.apk
       - if: always()

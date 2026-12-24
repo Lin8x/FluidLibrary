@@ -39,7 +39,7 @@ def fail(msg):
     print("In front:", *[ln.strip() for ln in sh("dumpsys activity activities").splitlines() if "ResumedActivity" in ln], sep="\n  ")
     print("Launcher entries:", launchers())
     print("On screen:", texts())
-    print("Log:", *[ln for ln in log.splitlines() if re.search(r"AndroidRuntime|F DEBUG|RustStdoutStderr|chromium|ActivityTaskManager.*fluidlibrary|ANR in|(Process|Killing|died|has died).*fluidlibrary", ln)][-60:], sep="\n  ")
+    print("Log:", *[ln for ln in log.splitlines() if re.search(r"E AndroidRuntime|F DEBUG|RustStdoutStderr|chromium|ActivityTaskManager.*fluidlibrary|ANR in|(Process|Killing|died|has died).*fluidlibrary", ln)][-60:], sep="\n  ")
     print("Crashes:", adb("logcat", "-d", "-b", "crash")[-6000:], sh("dumpsys webviewupdate | head -5", check=False), sep="\n")
     sys.exit("FAIL: " + msg)
 
@@ -82,7 +82,7 @@ def texts():
 def find(*labels):
     """Middle of the first thing on screen with one of these labels."""
     for n in screen():
-        if any(lb in ((n.get("text") or "").strip(), (n.get("content-desc") or "").strip()) for lb in labels):
+        if any((n.get(k) or "").strip(" ›") in labels for k in ("text", "content-desc")):
             x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
             if x2 > x1 and y2 > y1:
                 return (x1 + x2) // 2, (y1 + y2) // 2
