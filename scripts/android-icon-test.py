@@ -34,7 +34,12 @@ def shot(name):
 
 def fail(msg):
     shot("failed")
-    (OUT / "android-log.txt").write_text(adb("logcat", "-d", "-t", "800"))
+    log = adb("logcat", "-d", "-t", "3000")
+    (OUT / "android-log.txt").write_text(log)
+    print("In front:", *[ln.strip() for ln in sh("dumpsys activity activities").splitlines() if "ResumedActivity" in ln], sep="\n  ")
+    print("Launcher entries:", launchers())
+    print("On screen:", texts())
+    print("Log:", *[ln for ln in log.splitlines() if re.search(r"AndroidRuntime|F DEBUG|RustStdoutStderr|chromium|ActivityTaskManager.*fluidlibrary|ANR in", ln)][-60:], sep="\n  ")
     sys.exit("FAIL: " + msg)
 
 
@@ -57,14 +62,22 @@ def wait(what, f, secs=60):
     fail(f"timed out waiting for {what}")
 
 
+def screen():
+    """Everything on screen, as accessibility nodes."""
+    sh("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml", check=False)
+    try:
+        return list(ET.fromstring(adb("exec-out", "cat", "/sdcard/ui.xml", check=False)).iter("node"))
+    except ET.ParseError:
+        return []
+
+
+def texts():
+    return [t for n in screen() if (t := (n.get("text") or n.get("content-desc") or "").strip())][:60]
+
+
 def find(*labels):
     """Middle of the first thing on screen with one of these labels."""
-    sh("uiautomator dump /sdcard/ui.xml", check=False)
-    try:
-        root = ET.fromstring(adb("exec-out", "cat", "/sdcard/ui.xml", check=False))
-    except ET.ParseError:
-        return None
-    for n in root.iter("node"):
+    for n in screen():
         if any(lb in ((n.get("text") or "").strip(), (n.get("content-desc") or "").strip()) for lb in labels):
             x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
             if x2 > x1 and y2 > y1:
