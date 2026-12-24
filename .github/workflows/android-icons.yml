@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       run_id: { description: CI run that built the APK, required: true }
-      api: { description: Android API level, default: "34" }
+      api: { description: Android API level, default: "35" }
       cores: { description: Emulator CPU cores, default: "4" }
       options: { description: Emulator options, default: "-no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim" }
 
@@ -34,8 +34,9 @@ jobs:
       # The emulator's other software renderer, swiftshader_indirect, crashes when a web view draws.
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: ${{ inputs.api || '34' }}
-          target: google_apis
+          api-level: ${{ inputs.api || '35' }}
+          # No Play services: when they update themselves, Android closes apps that use them, and the check fails.
+          target: default
           arch: x86_64
           profile: pixel_7
           cores: ${{ inputs.cores || '4' }}
