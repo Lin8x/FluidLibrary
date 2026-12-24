@@ -89,19 +89,28 @@ def find(*labels):
     return None
 
 
-def tap(*labels, scroll=False):
-    def look():
-        at = find(*labels)
-        if not at and scroll:
+def tap(label, until, scroll=False):
+    """Taps it again until it worked: a tap is lost if the screen is still loading."""
+    def attempt():
+        at = find(label)
+        if at:
+            sh(f"input tap {at[0]} {at[1]}")
+            time.sleep(2)
+        elif scroll:
             sh("input swipe 500 1500 500 1000 400")
-        return at
+        return until()
 
-    x, y = wait(" / ".join(labels), look)
-    sh(f"input tap {x} {y}")
-    time.sleep(2)
+    wait(f"a tap on {label} to work", attempt, 90)
+
+
+def pick(name, entry):
+    tap("Settings", lambda: find("Appearance"))
+    tap("Appearance", lambda: find("White or black"))
+    tap(name, lambda: launchers() == [entry], scroll=True)
 
 
 adb("logcat", "-G", "16M")
+sh("settings put global hide_error_dialogs 1")  # a slow emulator's own "isn't responding" boxes
 adb("install", "-r", sys.argv[1])
 if launchers() != [".MainActivity"]:
     fail(f"a fresh install should have one launcher entry, .MainActivity, not {launchers()}")
@@ -109,12 +118,8 @@ if launchers() != [".MainActivity"]:
 sh(f"am start -W -n {PKG}/.MainActivity")
 wait("the app to open", in_front)
 pid = sh(f"pidof {PKG}").strip()
-tap("Settings")
-shot("settings")
-tap("Appearance")
-tap("Ocean", scroll=True)
+pick("Ocean", ".Icon_ocean")
 shot("picked")
-wait("the launcher entry to change", lambda: launchers() == [".Icon_ocean"], 20)
 time.sleep(5)
 if not in_front():
     fail("the app closed when the icon changed")
@@ -129,10 +134,7 @@ sh("input keyevent HOME")
 sh(f"am force-stop {PKG}")
 sh(f"am start -W -n {PKG}/.Icon_ocean")
 wait("the app to open from the new icon", in_front)
-tap("Settings")
-tap("Appearance")
-tap("Default", scroll=True)
-wait("the default icon to come back", lambda: launchers() == [".MainActivity"], 20)
+pick("Default", ".MainActivity")
 sh("input keyevent HOME")
 time.sleep(3)
 shot("home")
