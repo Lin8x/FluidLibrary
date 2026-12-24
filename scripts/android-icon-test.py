@@ -39,7 +39,8 @@ def fail(msg):
     print("In front:", *[ln.strip() for ln in sh("dumpsys activity activities").splitlines() if "ResumedActivity" in ln], sep="\n  ")
     print("Launcher entries:", launchers())
     print("On screen:", texts())
-    print("Log:", *[ln for ln in log.splitlines() if re.search(r"E AndroidRuntime|F DEBUG|RustStdoutStderr|chromium|ActivityTaskManager.*fluidlibrary|ANR in|(Process|Killing|died|has died).*fluidlibrary", ln)][-60:], sep="\n  ")
+    print("Log:", *[ln for ln in log.splitlines() if re.search(r"E AndroidRuntime|F DEBUG|RustStdoutStderr: thread|ActivityTaskManager.*|chromium|ActivityTaskManager.*fluidlibrary|ANR in|(Process|Killing|died|has died).*fluidlibrary", ln)][-60:], sep="\n  ")
+    print("Events:", *[ln for ln in adb("logcat", "-d", "-b", "events").splitlines() if re.search(r"(wm|am)_.*fluidlibrary", ln)][-40:], sep="\n  ")
     print("Crashes:", adb("logcat", "-d", "-b", "crash")[-6000:], sh("dumpsys webviewupdate | head -5", check=False), sep="\n")
     sys.exit("FAIL: " + msg)
 
